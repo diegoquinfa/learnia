@@ -1,0 +1,81 @@
+import type { CourseCoverColor, CourseRole } from '@learnia/domain'
+import { queryOptions, type QueryClient } from '@tanstack/react-query'
+import { api } from '#/shared/api/client'
+import type { OutlineModule, Step } from '../lib/outline'
+import { learningKeys } from './learning.keys'
+
+export type OverviewCourse = {
+  id: string
+  title: string
+  description: string
+  coverColor: CourseCoverColor
+  myRole: CourseRole
+  completedCount: number
+  totalLessons: number
+  next: Step | null
+  lastActivityAt: string | null
+}
+
+export type CourseOutline = {
+  course: {
+    id: string
+    title: string
+    description: string
+    coverColor: CourseCoverColor
+  }
+  /** Null for a super admin who is not a member. */
+  myRole: CourseRole | null
+  canInvite: boolean
+  modules: OutlineModule[]
+}
+
+export type CourseProgress = {
+  completedCount: number
+  totalLessons: number
+  completedLessonIds: string[]
+  attemptedQuizLessonIds: string[]
+  next: Step | null
+}
+
+export const coursePath = (courseId: string) => `/courses/${encodeURIComponent(courseId)}` as const
+
+export const overviewQuery = queryOptions({
+  queryKey: learningKeys.overview,
+  queryFn: () => api.get<{ courses: OverviewCourse[] }>('/learning/overview'),
+})
+
+export const courseQuery = (courseId: string) =>
+  queryOptions({
+    queryKey: learningKeys.course(courseId),
+    queryFn: () => api.get<CourseOutline>(coursePath(courseId)),
+  })
+
+export const progressQuery = (courseId: string) =>
+  queryOptions({
+    queryKey: learningKeys.progress(courseId),
+    queryFn: () => api.get<CourseProgress>(`${coursePath(courseId)}/progress`),
+  })
+
+/** Loader for the course page and everything below it. */
+export function loadCourse(queryClient: QueryClient, courseId: string) {
+  return Promise.all([
+    queryClient.ensureQueryData(courseQuery(courseId)),
+    queryClient.ensureQueryData(progressQuery(courseId)),
+  ])
+}
+
+export function invalidateOverview(queryClient: QueryClient) {
+  return queryClient.invalidateQueries({ queryKey: learningKeys.overview, exact: true })
+}
+
+export function invalidateProgress(queryClient: QueryClient, courseId: string) {
+  return Promise.all([
+    invalidateOverview(queryClient),
+    queryClient.invalidateQueries({ queryKey: learningKeys.progress(courseId), exact: true }),
+  ])
+}
+
+export function forgetCourse(queryClient: QueryClient, courseId: string) {
+  queryClient.removeQueries({ queryKey: learningKeys.course(courseId) })
+  return invalidateOverview(queryClient)
+}
