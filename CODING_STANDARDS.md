@@ -6,6 +6,8 @@ Apply every relevant rule below when writing or reviewing code, tests, translati
 
 - **Per-request Worker bindings:** Cloudflare bindings arrive on `c.env`. Instantiate Drizzle and Better Auth per request via factories so module scope stays stateless.
 - **Inward vertical slicing:** Inside `apps/api/src/modules/<feature>/`, point dependencies inward (`presentation` → `application` → `domain` ← `infrastructure`). Keep `domain/` pure TypeScript and `@learnia/domain`; confine Hono to `presentation/` and Drizzle to `infrastructure/`.
+- **Web feature layout:** Place page components directly in `apps/web/src/routes/`. Inside `apps/web/src/features/<feature>/`, group code into `api/` (`*.keys.ts`, `*.queries.ts`, colocated `*.queries.test.ts`), `components/`, `lib/` (pure rules, schemas, helpers, and colocated `*.test.ts`), and `hooks/` when the feature defines custom hooks.
+- **TanStack Query seams:** Centralize feature query keys in `api/*.keys.ts` factories (and cross-feature resource keys in `apps/web/src/shared/<domain>/`), URL-encode dynamic path segments, and invalidate through explicit key prefixes.
 - **File budget:** Keep authored files under 5,000 tokens (20,000 bytes). Split large files by vertical slice or domain entity.
 
 ## Errors & Internationalization

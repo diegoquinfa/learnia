@@ -9,8 +9,11 @@
   "error_invite_expired": "Esta invitación ha expirado.",
   "error_invite_revoked": "Esta invitación fue revocada.",
   "error_invite_max_uses_reached": "Esta invitación alcanzó el límite máximo de usos ({maxUses}).",
+  "error_invite_requires_new_account": "Esta invitación es para crear una cuenta nueva. Cierra sesión antes de aceptarla.",
   "error_course_not_found": "Curso no encontrado.",
   "error_course_forbidden": "No tienes acceso a este curso.",
   "error_lesson_not_found": "Lección no encontrada.",
+  "error_user_not_found": "Usuario no encontrado.",
+  "error_member_not_found": "Miembro del curso no encontrado.",
   "error_ai_not_configured": "No hay un proveedor de IA configurado. Agrega tu API key o conéctate por MCP."
 }

@@ -16,7 +16,7 @@ Learnia (working title) is an open-source, self-hosted AI learning platform depl
 | **Access model** | First visitor creates `super_admin`; closed registration via invite (`invite_only` setting) | Safe default for self-hosted instances; extensible to open registration later via config |
 | **Authorization** | Two-level RBAC (Instance role + Course role) + `can_invite` flag | Avoids global role explosion; one user can own Course A and be a student in Course B |
 | **AI key resolution** | `User BYOK` → optional `Instance Key` → `MCP-only` mode | Supports both zero-config friend groups and zero-cost self-hosting |
-| **Course generation** | Two-phase: generate editable outline first, then lessons/quizzes on demand | Avoids Worker execution limits, reduces token waste, keeps user in control |
+| **In-app AI vs. MCP** | Read-only in-app AI drafting/tutoring; full 12-tool read/write surface over OAuth 2.1 MCP | In-app AI drafts outlines, lessons, and quizzes that the author reviews and saves in Studio; external MCP clients keep the full 12-tool surface behind per-request RBAC |
 | **Dashboard UX** | Single capability-driven workspace (no separate role dashboards) | Prevents duplicated UI; backend `/api/me` drives navigation and route guards |
 | **Env & tooling** | Generated Cloudflare Worker `Env` types (no T3Env) + `oxlint` + `oxfmt` | Matches Workers `c.env` runtime model with fast zero-bloat linting/formatting |
 
@@ -102,14 +102,14 @@ Course content (shared template) is strictly separated from per-user learning st
 
 ### Unified Tool Surface (`@tanstack/ai` + `@tanstack/ai-mcp` + `@better-auth/mcp`)
 
-Tools are authored once using TanStack AI `toolDefinition()` and exposed through:
-- **In-app AI (`@tanstack/ai`)**: `chat()` with streaming (`@tanstack/ai-react`) for course generation, lesson Q&A, and Socratic tutoring.
-- **External MCP server (`@tanstack/ai-mcp` `createMCPServer`)**: mounted on Hono at `/api/mcp` behind `@better-auth/mcp` OAuth 2.1 authorization (`jwt()` + `mcp()`).
+Tools are authored once using TanStack AI `toolDefinition()` in `apps/api/src/modules/mcp/presentation/learnia-tools.ts` and exposed through:
+- **In-app AI (`POST /api/ai/chat`)**: strictly read-only. `mode: "tutor"` (`tutorStyle: "socratic" | "qa"`) registers only the 5 read tools; `mode: "author"` registers only 3 read tools (`list_my_courses`, `get_course_outline`, `get_lesson_content`) and drafts content for the author to review and save in Studio. No write tools are registered in-app.
+- **External MCP server (`@tanstack/ai-mcp` `createMCPServer`)**: mounted at `/api/mcp` behind `@better-auth/mcp` OAuth 2.1 authorization (`jwt()` + `mcp()`), with `/.well-known/*` discovery routes served by the Worker with public CORS. Dynamic client registration (`/api/auth/oauth2/register`) is open for public PKCE clients; every token grant requires PKCE, login (`/login`), and explicit user consent (`/consent`), and banned users receive `401` on every request.
 
-Initial tool surface:
+Tool surface (12 tools on MCP; read-only subset in-app):
 - **Read & Navigate**: `list_my_courses`, `get_course_outline`, `get_next_lesson`, `get_lesson_content`, `get_my_progress`
-- **Learn & Track**: `submit_quiz_attempt`, `mark_lesson_completed`, `save_lesson_note`
-- **Authoring** (requires `creator`/`super_admin` or course `owner`/`editor`): `create_course`, `upsert_module`, `upsert_lesson`, `upsert_quiz`
+- **Learn & Track** (MCP): `submit_quiz_attempt`, `mark_lesson_completed`, `save_lesson_note`
+- **Authoring** (MCP, requires `creator`/`super_admin` or course `owner`/`editor`): `create_course`, `upsert_module`, `upsert_lesson`, `upsert_quiz`
 
 ## Capability-Driven Workspace UI
 
@@ -121,6 +121,7 @@ Instead of separate role-based dashboards, TanStack Start renders one unified wo
   "capabilities": {
     "canCreateCourses": true,
     "canManageInstance": false,
+    "canAccessStudio": true,
     "hasInAppAi": true
   }
 }
@@ -145,8 +146,8 @@ apps/
       shared/   # Auth client, layout, base UI components
   api/          # Hono app (@learnia/api: REST + OpenAPI/Scalar + Better Auth + MCP server)
     src/
-      shared/   # Cross-cutting infra (error handler, crypto, Hono factory, middlewares)
-      modules/  # Business vertical slices (system/, auth/, invites/, courses/, learning/, ai/, mcp/)
+      shared/   # Cross-cutting infra (error handler, OpenAPIHono factory, crypto, types)
+      modules/  # Business vertical slices (system/, auth/, admin/, invites/, courses/, learning/, ai/, mcp/)
                 # Each module: domain/ -> application/ -> infrastructure/ -> presentation/
 packages/
   domain/       # Shared types, Zod schemas, RBAC capabilities, ErrorCode & DomainError
@@ -165,15 +166,11 @@ docs/
 
 ## v1 Readiness Checklist
 
-- [ ] Replace starter `apps/web` with TanStack Start (Cloudflare Workers) and remove unused starter `apps/docs`
-- [ ] Configure `oxlint` and `oxfmt` at the monorepo root
-- [ ] Create `packages/db` (Drizzle + local D1) and `packages/domain` (Zod + RBAC capabilities)
-- [ ] Create `packages/api` (Hono + OpenAPI/Scalar + Better Auth + `@better-auth/mcp`) and mount it at `apps/web` `/api/$`
-- [ ] Implement first-run Super Admin setup, `/api/me`, unified `invites`, and two-level RBAC middleware
-- [ ] Build Course → Module → Lesson → Quiz CRUD + per-user progress tracking
-- [ ] Add encrypted BYOK / Instance AI layer (`@tanstack/ai`) with 2-phase course generation + Socratic tutor
-- [ ] Expose shared `toolDefinition()` tools via `@tanstack/ai-mcp` (`createMCPServer`) behind `@better-auth/mcp`
-
-## Next Step
-
-Scaffold the monorepo foundation: `oxlint`/`oxfmt`, TanStack Start in `apps/web`, Hono mounted on `/api/*` from `packages/api`, and Drizzle + D1 in `packages/db`.
+- [x] Replace starter `apps/web` with TanStack Start (Cloudflare Workers) and remove unused starter `apps/docs`
+- [x] Configure `oxlint` and `oxfmt` at the monorepo root
+- [x] Create `packages/db` (Drizzle + local D1) and `packages/domain` (Zod + RBAC capabilities)
+- [x] Create `apps/api` (Hono + OpenAPI/Scalar + Better Auth + `@better-auth/mcp`) and mount it at `apps/web` `/api/$` and `/.well-known/$`
+- [x] Implement first-run Super Admin setup, `/api/me` (with `canAccessStudio`), unified `invites`, admin settings/users, and two-level RBAC middleware
+- [x] Build Course → Module → Lesson → Quiz CRUD, atomic outline reordering, course members, and per-user progress, persisted quiz attempts, and notes tracking
+- [x] Add encrypted BYOK / Instance AI layer (`@tanstack/ai`) with read-only in-app drafting + Socratic/Q&A tutor
+- [x] Expose shared `toolDefinition()` tools (all 12) via `@tanstack/ai-mcp` (`createMCPServer`) behind `@better-auth/mcp` with open PKCE DCR and explicit user consent

@@ -1,12 +1,33 @@
-import { OpenAPIHono } from '@hono/zod-openapi'
 import { Scalar } from '@scalar/hono-api-reference'
+import { adminRoutes } from './modules/admin/presentation/admin.routes'
+import { aiChatRoutes } from './modules/ai/presentation/ai-chat.routes'
+import { aiConfigRoutes } from './modules/ai/presentation/ai-config.routes'
+import { authRoutes } from './modules/auth/presentation/auth.routes'
+import { courseContentRoutes } from './modules/courses/presentation/course-content.routes'
+import { courseMembersRoutes } from './modules/courses/presentation/course-members.routes'
+import { courseRoutes } from './modules/courses/presentation/course.routes'
+import { inviteRoutes } from './modules/invites/presentation/invite.routes'
+import { learningRoutes } from './modules/learning/presentation/learning.routes'
+import { mcpRoutes } from './modules/mcp/presentation/mcp.routes'
+import { handleWellKnownRequest } from './modules/mcp/presentation/well-known.handler'
 import { systemRoutes } from './modules/system/presentation/system.routes'
 import { handleApiError } from './shared/errors'
+import { createOpenApiApp } from './shared/openapi'
 import type { ApiBindings, AppEnv } from './shared/types'
 
-export const api = new OpenAPIHono<AppEnv>()
+export const api = createOpenApiApp()
   .basePath('/api')
   .route('/', systemRoutes)
+  .route('/', authRoutes)
+  .route('/', adminRoutes)
+  .route('/', inviteRoutes)
+  .route('/', courseRoutes)
+  .route('/', courseMembersRoutes)
+  .route('/', courseContentRoutes)
+  .route('/', learningRoutes)
+  .route('/', aiConfigRoutes)
+  .route('/', aiChatRoutes)
+  .route('/', mcpRoutes)
 
 api.onError(handleApiError)
 
@@ -22,12 +43,16 @@ api.doc('/openapi.json', {
 api.get(
   '/docs',
   Scalar({
-    url: '/api/openapi.json',
     pageTitle: 'Learnia API Reference',
+    sources: [
+      { title: 'Learnia API', url: '/api/openapi.json' },
+      { title: 'Better Auth', url: '/api/auth/open-api/generate-schema' },
+    ],
   }),
 )
 
 export type AppType = typeof api
 export type { ApiBindings, AppEnv }
+export { handleWellKnownRequest }
 
 export default api
