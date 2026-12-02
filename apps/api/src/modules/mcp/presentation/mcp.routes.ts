@@ -1,9 +1,8 @@
 import { requireMcpAuth } from '@better-auth/mcp'
-import { OpenAPIHono } from '@hono/zod-openapi'
 import type { D1Binding } from '@learnia/db'
 import { DomainError, ERROR_CODES } from '@learnia/domain'
 import { createMCPServer } from '@tanstack/ai-mcp/server'
-import type { AppEnv } from '../../../shared/types'
+import { createOpenApiApp } from '../../../shared/openapi'
 import { normalizeInstanceRole } from '../../auth/domain/auth.policy'
 import { createAuthRepository } from '../../auth/infrastructure/auth.repository'
 import { createAuth } from '../../auth/infrastructure/better-auth.factory'
@@ -20,7 +19,7 @@ export function createLearniaMcpServer(binding: D1Binding, actor: McpActor) {
   })
 }
 
-export const mcpRoutes = new OpenAPIHono<AppEnv>()
+export const mcpRoutes = createOpenApiApp()
 
 mcpRoutes.all('/mcp', async (c) => {
   if (!c.env.DB) {

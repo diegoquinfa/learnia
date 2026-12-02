@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
+import { createRoute, z } from '@hono/zod-openapi'
 import { DomainError, ERROR_CODES } from '@learnia/domain'
 import {
   chat,
@@ -6,8 +6,11 @@ import {
   toServerSentEventsResponse,
   type ModelMessage,
 } from '@tanstack/ai'
-import { apiErrorSchema, jsonContent } from '../../../shared/openapi'
-import type { AppEnv } from '../../../shared/types'
+import {
+  apiErrorSchema,
+  createOpenApiApp,
+  jsonContent,
+} from '../../../shared/openapi'
 import { requireAuth } from '../../auth/presentation/auth.middleware'
 import {
   assertCanCreateCourse,
@@ -67,7 +70,7 @@ const aiChatRoute = createRoute({
   },
 })
 
-export const aiChatRoutes = new OpenAPIHono<AppEnv>().openapi(
+export const aiChatRoutes = createOpenApiApp().openapi(
   aiChatRoute,
   async (c) => {
     const authUser = c.get('authUser')

@@ -1,7 +1,10 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi'
+import { createRoute } from '@hono/zod-openapi'
 import { DomainError, ERROR_CODES } from '@learnia/domain'
-import { apiErrorSchema, jsonContent } from '../../../shared/openapi'
-import type { AppEnv } from '../../../shared/types'
+import {
+  apiErrorSchema,
+  createOpenApiApp,
+  jsonContent,
+} from '../../../shared/openapi'
 import {
   requireAuth,
   requireInstanceRole,
@@ -87,7 +90,7 @@ const updateAdminUserRoute = createRoute({
   },
 })
 
-export const adminRoutes = new OpenAPIHono<AppEnv>()
+export const adminRoutes = createOpenApiApp()
   .openapi(getAdminSettingsRoute, async (c) => {
     if (!c.env.DB) {
       throw new DomainError(ERROR_CODES.INTERNAL_ERROR, 500)

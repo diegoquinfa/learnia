@@ -378,6 +378,9 @@ describe('AI chat integration & adapter factory', () => {
       env,
     )
     expect(invalidStyle.status).toBe(400)
+    expect(await invalidStyle.json()).toMatchObject({
+      error: { code: 'VALIDATION_ERROR' },
+    })
   })
 
   it('scopes in-app chat tools per mode with zero write tools and never exposes quiz answers to students (T1c)', async () => {

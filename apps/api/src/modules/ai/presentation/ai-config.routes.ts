@@ -1,8 +1,11 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi'
+import { createRoute } from '@hono/zod-openapi'
 import { DomainError, ERROR_CODES } from '@learnia/domain'
 import { encryptSecret } from '../../../shared/crypto'
-import { apiErrorSchema, jsonContent } from '../../../shared/openapi'
-import type { AppEnv } from '../../../shared/types'
+import {
+  apiErrorSchema,
+  createOpenApiApp,
+  jsonContent,
+} from '../../../shared/openapi'
 import {
   requireAuth,
   requireInstanceRole,
@@ -148,7 +151,7 @@ async function buildEffectiveResponse(
   }
 }
 
-export const aiConfigRoutes = new OpenAPIHono<AppEnv>()
+export const aiConfigRoutes = createOpenApiApp()
   .openapi(getUserAiConfigRoute, async (c) => {
     const authUser = c.get('authUser')
     if (!authUser || !c.env.DB) {

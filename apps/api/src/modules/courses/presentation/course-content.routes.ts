@@ -1,7 +1,10 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi'
+import { createRoute } from '@hono/zod-openapi'
 import { canEditCourse, DomainError, ERROR_CODES } from '@learnia/domain'
-import { apiErrorSchema, jsonContent } from '../../../shared/openapi'
-import type { AppEnv } from '../../../shared/types'
+import {
+  apiErrorSchema,
+  createOpenApiApp,
+  jsonContent,
+} from '../../../shared/openapi'
 import { requireAuth } from '../../auth/presentation/auth.middleware'
 import {
   assertCanEditCourse,
@@ -156,7 +159,7 @@ const upsertQuizRoute = createRoute({
   },
 })
 
-export const courseContentRoutes = new OpenAPIHono<AppEnv>()
+export const courseContentRoutes = createOpenApiApp()
   .openapi(createModuleRoute, async (c) => {
     const authUser = c.get('authUser')
     if (!authUser || !c.env.DB) {

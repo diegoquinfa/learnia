@@ -1,4 +1,3 @@
-import { OpenAPIHono } from '@hono/zod-openapi'
 import { Scalar } from '@scalar/hono-api-reference'
 import { adminRoutes } from './modules/admin/presentation/admin.routes'
 import { aiChatRoutes } from './modules/ai/presentation/ai-chat.routes'
@@ -13,9 +12,10 @@ import { mcpRoutes } from './modules/mcp/presentation/mcp.routes'
 import { handleWellKnownRequest } from './modules/mcp/presentation/well-known.handler'
 import { systemRoutes } from './modules/system/presentation/system.routes'
 import { handleApiError } from './shared/errors'
+import { createOpenApiApp } from './shared/openapi'
 import type { ApiBindings, AppEnv } from './shared/types'
 
-export const api = new OpenAPIHono<AppEnv>()
+export const api = createOpenApiApp()
   .basePath('/api')
   .route('/', systemRoutes)
   .route('/', authRoutes)

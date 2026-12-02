@@ -1,7 +1,10 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi'
+import { createRoute } from '@hono/zod-openapi'
 import { DomainError, ERROR_CODES } from '@learnia/domain'
-import { apiErrorSchema, jsonContent } from '../../../shared/openapi'
-import type { AppEnv } from '../../../shared/types'
+import {
+  apiErrorSchema,
+  createOpenApiApp,
+  jsonContent,
+} from '../../../shared/openapi'
 import { createAuth } from '../../auth/infrastructure/better-auth.factory'
 import { requireAuth } from '../../auth/presentation/auth.middleware'
 import {
@@ -138,7 +141,7 @@ const acceptInviteRoute = createRoute({
   },
 })
 
-export const inviteRoutes = new OpenAPIHono<AppEnv>()
+export const inviteRoutes = createOpenApiApp()
   .openapi(createInviteRoute, async (c) => {
     const authUser = c.get('authUser')
     if (!authUser || !c.env.DB) {
