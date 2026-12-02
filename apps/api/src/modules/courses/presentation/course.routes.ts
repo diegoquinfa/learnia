@@ -19,6 +19,7 @@ import {
   courseSummarySchema,
   createCourseBodySchema,
   deletedResponseSchema,
+  listCoursesQuerySchema,
   listCoursesResponseSchema,
   updateCourseBodySchema,
 } from './course.schemas'
@@ -43,9 +44,13 @@ const listCoursesRoute = createRoute({
   path: '/courses',
   tags: ['Courses'],
   middleware: [requireAuth] as const,
+  request: {
+    query: listCoursesQuerySchema,
+  },
   responses: {
     200: jsonContent(listCoursesResponseSchema, 'Courses for authenticated user'),
     401: jsonContent(apiErrorSchema, 'Authentication required'),
+    403: jsonContent(apiErrorSchema, 'Super admin required for scope=all'),
   },
 })
 
@@ -131,8 +136,17 @@ export const courseRoutes = createOpenApiApp()
       throw new DomainError(ERROR_CODES.AUTH_UNAUTHORIZED, 401)
     }
 
+    const { scope } = c.req.valid('query')
     const repo = createCourseRepository(c.env.DB)
-    const courses = await repo.listCoursesForUser(authUser.id)
+    let courses: Awaited<ReturnType<typeof repo.listAllCoursesForAdmin>>
+    if (scope === 'all') {
+      if (authUser.instanceRole !== 'super_admin') {
+        throw new DomainError(ERROR_CODES.AUTH_FORBIDDEN, 403)
+      }
+      courses = await repo.listAllCoursesForAdmin(authUser.id)
+    } else {
+      courses = await repo.listCoursesForUser(authUser.id)
+    }
     return c.json(
       {
         courses: courses.map((course) => ({

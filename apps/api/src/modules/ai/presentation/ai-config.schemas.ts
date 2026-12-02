@@ -11,7 +11,7 @@ export const upsertAiConfigBodySchema = z
   .object({
     provider: aiProviderSchema,
     model: z.string().trim().min(1).max(120),
-    apiKey: z.string().trim().min(8).max(512),
+    apiKey: z.string().trim().min(8).max(512).optional(),
   })
   .openapi('UpsertAiConfigInput')
 

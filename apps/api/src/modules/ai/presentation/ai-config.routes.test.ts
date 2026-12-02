@@ -163,4 +163,90 @@ describe('AI config integration (AES-GCM at rest + BYOK -> Instance fallback)', 
       hasInstanceConfig: true,
     })
   })
+
+  it('allows omitting apiKey on PUT /api/ai/config and /api/admin/ai-config only when key exists and provider is unchanged (B13)', async () => {
+    const env = createTestEnv()
+    const adminSignUp = await api.request(
+      '/api/auth/sign-up/email',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Admin',
+          email: 'admin@learnia.dev',
+          password: 'password-123456',
+        }),
+      },
+      env,
+    )
+    const adminCookie = adminSignUp.headers.get('set-cookie')!.split(';')[0]!
+
+    for (const endpoint of ['/api/ai/config', '/api/admin/ai-config']) {
+      // 1. No key stored yet -> omitting apiKey fails with 400 VALIDATION_ERROR
+      const noKeyInitial = await api.request(
+        endpoint,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+          body: JSON.stringify({ provider: 'openai', model: 'gpt-4o-mini' }),
+        },
+        env,
+      )
+      expect(noKeyInitial.status, endpoint).toBe(400)
+      expect(await noKeyInitial.json()).toMatchObject({
+        error: { code: 'VALIDATION_ERROR' },
+      })
+
+      // 2. Save initial config with apiKey
+      const initial = await api.request(
+        endpoint,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+          body: JSON.stringify({
+            provider: 'openai',
+            model: 'gpt-4o-mini',
+            apiKey: 'sk-test-keep-this-secret-1234',
+          }),
+        },
+        env,
+      )
+      expect(initial.status, endpoint).toBe(200)
+
+      // 3. Same provider, updated model, NO apiKey -> 200 and preserves key
+      const updateModel = await api.request(
+        endpoint,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+          body: JSON.stringify({ provider: 'openai', model: 'gpt-4o' }),
+        },
+        env,
+      )
+      expect(updateModel.status, endpoint).toBe(200)
+      expect(await updateModel.json()).toMatchObject({
+        configured: true,
+        provider: 'openai',
+        model: 'gpt-4o',
+      })
+
+      // 4. Different provider WITHOUT apiKey -> 400 VALIDATION_ERROR
+      const switchProvider = await api.request(
+        endpoint,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+          body: JSON.stringify({
+            provider: 'anthropic',
+            model: 'claude-sonnet-4-5',
+          }),
+        },
+        env,
+      )
+      expect(switchProvider.status, endpoint).toBe(400)
+      expect(await switchProvider.json()).toMatchObject({
+        error: { code: 'VALIDATION_ERROR' },
+      })
+    }
+  })
 })

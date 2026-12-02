@@ -21,8 +21,10 @@ import {
   moduleIdParamSchema,
   moduleResponseSchema,
   quizDetailSchema,
+  reorderCourseBodySchema,
   updateLessonBodySchema,
   updateModuleBodySchema,
+  updatedResponseSchema,
   upsertQuizBodySchema,
 } from './course.schemas'
 
@@ -156,6 +158,40 @@ const upsertQuizRoute = createRoute({
     401: jsonContent(apiErrorSchema, 'Authentication required'),
     403: jsonContent(apiErrorSchema, 'Insufficient course permissions'),
     404: jsonContent(apiErrorSchema, 'Lesson not found'),
+  },
+})
+
+const deleteQuizRoute = createRoute({
+  method: 'delete',
+  path: '/courses/{courseId}/lessons/{lessonId}/quiz',
+  tags: ['Courses'],
+  middleware: [requireAuth] as const,
+  request: {
+    params: lessonIdParamSchema,
+  },
+  responses: {
+    200: jsonContent(deletedResponseSchema, 'Quiz deleted'),
+    401: jsonContent(apiErrorSchema, 'Authentication required'),
+    403: jsonContent(apiErrorSchema, 'Course edit access required'),
+    404: jsonContent(apiErrorSchema, 'Lesson or quiz not found'),
+  },
+})
+
+const reorderCourseRoute = createRoute({
+  method: 'put',
+  path: '/courses/{courseId}/order',
+  tags: ['Courses'],
+  middleware: [requireAuth] as const,
+  request: {
+    params: courseIdParamSchema,
+    body: jsonContent(reorderCourseBodySchema, 'Full module and lesson order'),
+  },
+  responses: {
+    200: jsonContent(updatedResponseSchema, 'Course outline reordered'),
+    400: jsonContent(apiErrorSchema, 'Invalid module or lesson set'),
+    401: jsonContent(apiErrorSchema, 'Authentication required'),
+    403: jsonContent(apiErrorSchema, 'Course edit access required'),
+    404: jsonContent(apiErrorSchema, 'Course not found'),
   },
 })
 
@@ -368,4 +404,39 @@ export const courseContentRoutes = createOpenApiApp()
       throw new DomainError(ERROR_CODES.LESSON_NOT_FOUND, 404)
     }
     return c.json(quiz, 200)
+  })
+  .openapi(deleteQuizRoute, async (c) => {
+    const authUser = c.get('authUser')
+    if (!authUser || !c.env.DB) {
+      throw new DomainError(ERROR_CODES.AUTH_UNAUTHORIZED, 401)
+    }
+
+    const { courseId, lessonId } = c.req.valid('param')
+    const repo = createCourseRepository(c.env.DB)
+    const courseRole = await repo.getCourseRole(courseId, authUser.id)
+    assertCanEditCourse({ actorRole: authUser.instanceRole, courseRole })
+
+    const deleted = await repo.deleteLessonQuiz(courseId, lessonId)
+    if (!deleted) {
+      throw new DomainError(ERROR_CODES.LESSON_NOT_FOUND, 404)
+    }
+    return c.json({ deleted: true as const }, 200)
+  })
+  .openapi(reorderCourseRoute, async (c) => {
+    const authUser = c.get('authUser')
+    if (!authUser || !c.env.DB) {
+      throw new DomainError(ERROR_CODES.AUTH_UNAUTHORIZED, 401)
+    }
+
+    const { courseId } = c.req.valid('param')
+    const { modules } = c.req.valid('json')
+    const repo = createCourseRepository(c.env.DB)
+    const courseRole = await repo.getCourseRole(courseId, authUser.id)
+    assertCanEditCourse({ actorRole: authUser.instanceRole, courseRole })
+
+    const updated = await repo.reorderCourseOutline(courseId, modules, new Date())
+    if (!updated) {
+      throw new DomainError(ERROR_CODES.COURSE_NOT_FOUND, 404)
+    }
+    return c.json({ updated: true as const }, 200)
   })

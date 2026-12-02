@@ -8,6 +8,7 @@ import {
   type D1Binding,
 } from '@learnia/db'
 import type { CourseCoverColor, CourseRole } from '@learnia/domain'
+import { assertValidCourseOrder } from '../domain/course.policy'
 
 export type QuizQuestionInput = {
   prompt: string
@@ -167,6 +168,29 @@ export function createCourseRepository(binding: D1Binding) {
         ...row.course,
         myRole: row.role,
         canInvite: row.canInvite,
+      }))
+    },
+
+    async listAllCoursesForAdmin(userId: string) {
+      const rows = await db
+        .select({
+          course: schema.courses,
+          role: schema.courseMembers.role,
+        })
+        .from(schema.courses)
+        .leftJoin(
+          schema.courseMembers,
+          and(
+            eq(schema.courseMembers.courseId, schema.courses.id),
+            eq(schema.courseMembers.userId, userId),
+          ),
+        )
+        .orderBy(desc(schema.courses.updatedAt))
+
+      return rows.map((row) => ({
+        ...row.course,
+        myRole: row.role ?? null,
+        canInvite: true,
       }))
     },
 
@@ -503,6 +527,79 @@ export function createCourseRepository(binding: D1Binding) {
           position: q.position,
         })),
       }
+    },
+
+    async deleteLessonQuiz(
+      courseId: string,
+      lessonId: string,
+    ): Promise<boolean> {
+      const existing = await this.getLessonDetail(courseId, lessonId)
+      if (!existing?.quiz) return false
+
+      const deleted = await db
+        .delete(schema.quizzes)
+        .where(eq(schema.quizzes.id, existing.quiz.id))
+        .returning({ id: schema.quizzes.id })
+      return deleted.length > 0
+    },
+
+    async reorderCourseOutline(
+      courseId: string,
+      requestedModules: Array<{ id: string; lessonIds: string[] }>,
+      now: Date,
+    ): Promise<boolean> {
+      const course = await this.findCourseById(courseId)
+      if (!course) return false
+
+      const [currentModules, currentLessons] = await Promise.all([
+        db
+          .select({ id: schema.modules.id })
+          .from(schema.modules)
+          .where(eq(schema.modules.courseId, courseId)),
+        db
+          .select({ id: schema.lessons.id })
+          .from(schema.lessons)
+          .innerJoin(
+            schema.modules,
+            eq(schema.lessons.moduleId, schema.modules.id),
+          )
+          .where(eq(schema.modules.courseId, courseId)),
+      ])
+
+      assertValidCourseOrder({
+        currentModuleIds: currentModules.map((m) => m.id),
+        currentLessonIds: currentLessons.map((l) => l.id),
+        requestedModules,
+      })
+
+      const statements = requestedModules.flatMap((mod, modIndex) => [
+        db
+          .update(schema.modules)
+          .set({ position: modIndex })
+          .where(
+            and(
+              eq(schema.modules.id, mod.id),
+              eq(schema.modules.courseId, courseId),
+            ),
+          ),
+        ...mod.lessonIds.map((lessonId, lessonIndex) =>
+          db
+            .update(schema.lessons)
+            .set({
+              moduleId: mod.id,
+              position: lessonIndex,
+              updatedAt: now,
+            })
+            .where(eq(schema.lessons.id, lessonId)),
+        ),
+      ])
+
+      const [first, ...rest] = statements
+      if (first) {
+        await db.batch([first, ...rest])
+      }
+
+      return true
     },
   }
 }

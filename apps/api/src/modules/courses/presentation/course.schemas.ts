@@ -43,9 +43,13 @@ export const courseSummarySchema = z
   })
   .openapi('CourseSummary')
 
+export const listCoursesQuerySchema = z.object({
+  scope: z.enum(['mine', 'all']).optional(),
+})
+
 export const myCourseItemSchema = courseSummarySchema
   .extend({
-    myRole: courseRoleSchema,
+    myRole: courseRoleSchema.nullable(),
     canInvite: z.boolean(),
   })
   .openapi('MyCourseItem')
@@ -188,6 +192,23 @@ export const deletedResponseSchema = z
     deleted: z.literal(true),
   })
   .openapi('DeletedResponse')
+
+export const reorderCourseBodySchema = z
+  .object({
+    modules: z.array(
+      z.object({
+        id: z.string().min(1),
+        lessonIds: z.array(z.string().min(1)),
+      }),
+    ),
+  })
+  .openapi('ReorderCourseInput')
+
+export const updatedResponseSchema = z
+  .object({
+    updated: z.literal(true),
+  })
+  .openapi('UpdatedResponse')
 
 export const courseMemberParamSchema = z.object({
   courseId: z.string().min(1),

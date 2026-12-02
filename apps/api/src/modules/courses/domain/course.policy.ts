@@ -86,3 +86,36 @@ export function assertTargetMemberMutable(targetRole: CourseRole): void {
     throw new DomainError(ERROR_CODES.COURSE_FORBIDDEN, 403)
   }
 }
+
+export function assertValidCourseOrder(params: {
+  currentModuleIds: string[]
+  currentLessonIds: string[]
+  requestedModules: Array<{ id: string; lessonIds: string[] }>
+}): void {
+  const currentModules = new Set(params.currentModuleIds)
+  const seenModules = new Set<string>()
+  const currentLessons = new Set(params.currentLessonIds)
+  const seenLessons = new Set<string>()
+
+  if (params.requestedModules.length !== currentModules.size) {
+    throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
+  }
+
+  for (const mod of params.requestedModules) {
+    if (!currentModules.has(mod.id) || seenModules.has(mod.id)) {
+      throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
+    }
+    seenModules.add(mod.id)
+
+    for (const lessonId of mod.lessonIds) {
+      if (!currentLessons.has(lessonId) || seenLessons.has(lessonId)) {
+        throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
+      }
+      seenLessons.add(lessonId)
+    }
+  }
+
+  if (seenLessons.size !== currentLessons.size) {
+    throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
+  }
+}
