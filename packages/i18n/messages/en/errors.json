@@ -12,6 +12,8 @@
   "error_invite_requires_new_account": "This invitation is for creating a new account. Sign out before accepting it.",
   "error_course_not_found": "Course not found.",
   "error_course_forbidden": "You do not have access to this course.",
+  "error_program_not_found": "Program not found.",
+  "error_program_forbidden": "You do not have access to this program.",
   "error_lesson_not_found": "Lesson not found.",
   "error_user_not_found": "User not found.",
   "error_member_not_found": "Course member not found.",

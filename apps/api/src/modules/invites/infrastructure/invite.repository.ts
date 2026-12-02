@@ -14,6 +14,7 @@ import type { CourseMembership, InviteRecord } from '../domain/invite.policy'
 
 export type InviteWithCourse = InviteRecord & {
   courseTitle: string | null
+  programTitle: string | null
 }
 
 export function createInviteRepository(binding: D1Binding) {
@@ -65,9 +66,11 @@ export function createInviteRepository(binding: D1Binding) {
         .select({
           invite: schema.invites,
           courseTitle: schema.courses.title,
+          programTitle: sql<string | null>`${schema.programs.title}`.as('program_title'),
         })
         .from(schema.invites)
         .leftJoin(schema.courses, eq(schema.invites.courseId, schema.courses.id))
+        .leftJoin(schema.programs, eq(schema.invites.programId, schema.programs.id))
         .where(eq(schema.invites.tokenHash, tokenHash))
         .limit(1)
 
@@ -75,21 +78,26 @@ export function createInviteRepository(binding: D1Binding) {
       return {
         ...row.invite,
         courseTitle: row.courseTitle ?? null,
+        programTitle: row.programTitle ?? null,
       }
     },
 
-    async list(courseId?: string): Promise<InviteRecord[]> {
-      if (courseId) {
-        return db
-          .select()
-          .from(schema.invites)
-          .where(eq(schema.invites.courseId, courseId))
-          .orderBy(desc(schema.invites.createdAt))
-      }
+    /** Without a target, lists instance invites. */
+    async list(target: {
+      courseId?: string
+      programId?: string
+    }): Promise<InviteRecord[]> {
+      const { courseId, programId } = target
       return db
         .select()
         .from(schema.invites)
-        .where(isNull(schema.invites.courseId))
+        .where(
+          courseId
+            ? eq(schema.invites.courseId, courseId)
+            : programId
+              ? eq(schema.invites.programId, programId)
+              : and(isNull(schema.invites.courseId), isNull(schema.invites.programId)),
+        )
         .orderBy(desc(schema.invites.createdAt))
     },
 

@@ -7,6 +7,8 @@ import {
 } from '../../../shared/openapi'
 import { createAuth } from '../../auth/infrastructure/better-auth.factory'
 import { requireAuth } from '../../auth/presentation/auth.middleware'
+import { assertCanManageProgram, canManageProgram } from '../../programs/domain/program.policy'
+import { createProgramRepository } from '../../programs/infrastructure/program.repository'
 import {
   assertCanManageCourseInvites,
   assertCanRevokeInvite,
@@ -35,6 +37,7 @@ function serializeInvite(invite: InviteRecord) {
   return {
     id: invite.id,
     courseId: invite.courseId,
+    programId: invite.programId,
     instanceRole: invite.instanceRole,
     courseRole: invite.courseRole,
     canInvite: invite.canInvite,
@@ -62,7 +65,7 @@ const createInviteRoute = createRoute({
     ),
     401: jsonContent(apiErrorSchema, 'Authentication required'),
     403: jsonContent(apiErrorSchema, 'Insufficient permissions'),
-    404: jsonContent(apiErrorSchema, 'Target course not found'),
+    404: jsonContent(apiErrorSchema, 'Target course or program not found'),
   },
 })
 
@@ -150,6 +153,7 @@ export const inviteRoutes = createOpenApiApp()
 
     const body = c.req.valid('json')
     const courseId = body.courseId ?? null
+    const programId = body.programId ?? null
     const repo = createInviteRepository(c.env.DB)
 
     if (courseId !== null && !(await repo.courseExists(courseId))) {
@@ -161,14 +165,21 @@ export const inviteRoutes = createOpenApiApp()
         ? await repo.getCourseMembership(courseId, authUser.id)
         : null
 
-    const resolved = resolveCreateInvitePolicy({
-      actorRole: authUser.instanceRole,
-      courseId,
-      membership,
-      requestedInstanceRole: body.instanceRole,
-      requestedCourseRole: body.courseRole,
-      requestedCanInvite: body.canInvite,
-    })
+    let resolved: ReturnType<typeof resolveCreateInvitePolicy>
+    if (programId !== null) {
+      const program = await createProgramRepository(c.env.DB).findById(programId)
+      assertCanManageProgram(authUser, program)
+      resolved = { instanceRole: 'learner', courseRole: 'student', canInvite: false }
+    } else {
+      resolved = resolveCreateInvitePolicy({
+        actorRole: authUser.instanceRole,
+        courseId,
+        membership,
+        requestedInstanceRole: body.instanceRole,
+        requestedCourseRole: body.courseRole,
+        requestedCanInvite: body.canInvite,
+      })
+    }
 
     const now = new Date()
     const token = generateInviteToken()
@@ -178,6 +189,7 @@ export const inviteRoutes = createOpenApiApp()
       id: crypto.randomUUID(),
       tokenHash,
       courseId,
+      programId,
       instanceRole: resolved.instanceRole,
       courseRole: resolved.courseRole,
       canInvite: resolved.canInvite,
@@ -197,7 +209,7 @@ export const inviteRoutes = createOpenApiApp()
       throw new DomainError(ERROR_CODES.AUTH_UNAUTHORIZED, 401)
     }
 
-    const { courseId } = c.req.valid('query')
+    const { courseId, programId } = c.req.valid('query')
     const repo = createInviteRepository(c.env.DB)
 
     if (courseId) {
@@ -206,11 +218,14 @@ export const inviteRoutes = createOpenApiApp()
         actorRole: authUser.instanceRole,
         membership,
       })
+    } else if (programId) {
+      const program = await createProgramRepository(c.env.DB).findById(programId)
+      assertCanManageProgram(authUser, program)
     } else if (authUser.instanceRole !== 'super_admin') {
       throw new DomainError(ERROR_CODES.AUTH_FORBIDDEN, 403)
     }
 
-    const invites = await repo.list(courseId)
+    const invites = await repo.list({ courseId, programId })
     return c.json({ invites: invites.map(serializeInvite) }, 200)
   })
   .openapi(revokeInviteRoute, async (c) => {
@@ -232,11 +247,17 @@ export const inviteRoutes = createOpenApiApp()
         ? await repo.getCourseMembership(invite.courseId, authUser.id)
         : null
 
+    const program =
+      invite.programId !== null
+        ? await createProgramRepository(c.env.DB).findById(invite.programId)
+        : null
+
     assertCanRevokeInvite({
       actorId: authUser.id,
       actorRole: authUser.instanceRole,
       invite,
       membership,
+      managesProgram: program !== null && canManageProgram(authUser, program),
     })
 
     const revoked = await repo.revoke(id, new Date())
@@ -261,10 +282,16 @@ export const inviteRoutes = createOpenApiApp()
     return c.json(
       {
         valid: true as const,
-        type: invite.courseId ? ('course' as const) : ('instance' as const),
+        type: invite.courseId
+          ? ('course' as const)
+          : invite.programId
+            ? ('program' as const)
+            : ('instance' as const),
         instanceRole: invite.instanceRole,
         courseId: invite.courseId,
         courseTitle: invite.courseTitle,
+        programId: invite.programId,
+        programTitle: invite.programTitle,
         courseRole: invite.courseRole,
         expiresAt: invite.expiresAt.toISOString(),
       },
@@ -278,11 +305,33 @@ export const inviteRoutes = createOpenApiApp()
 
     const { token } = c.req.valid('param')
     const repo = createInviteRepository(c.env.DB)
+    const programRepo = createProgramRepository(c.env.DB)
     const tokenHash = await hashInviteToken(token)
     const invite = await repo.findByTokenHash(tokenHash)
     const now = new Date()
 
     assertInviteNotRevokedOrExpired(invite, now)
+
+    const isMember = async (userId: string) => {
+      if (invite.courseId) {
+        return Boolean(await repo.getCourseMembership(invite.courseId, userId))
+      }
+      return invite.programId ? programRepo.isMember(invite.programId, userId) : false
+    }
+
+    const enroll = async (userId: string) => {
+      if (invite.courseId) {
+        await repo.enrollMember({
+          courseId: invite.courseId,
+          userId,
+          role: invite.courseRole ?? 'student',
+          canInvite: invite.canInvite,
+          now,
+        })
+      } else if (invite.programId) {
+        await programRepo.addMember(invite.programId, userId, now)
+      }
+    }
 
     const sessionAuth = createAuth(c.env)
     const session = await sessionAuth.api.getSession({
@@ -290,20 +339,17 @@ export const inviteRoutes = createOpenApiApp()
     })
 
     if (session?.user) {
-      if (!invite.courseId) {
+      if (!invite.courseId && !invite.programId) {
         throw new DomainError(ERROR_CODES.INVITE_REQUIRES_NEW_ACCOUNT, 409)
       }
 
-      const existingMembership = await repo.getCourseMembership(
-        invite.courseId,
-        session.user.id,
-      )
-      if (existingMembership) {
+      if (await isMember(session.user.id)) {
         return c.json(
           {
             joined: true as const,
             userId: session.user.id,
             courseId: invite.courseId,
+            programId: invite.programId,
           },
           200,
         )
@@ -317,13 +363,7 @@ export const inviteRoutes = createOpenApiApp()
       }
 
       try {
-        await repo.enrollMember({
-          courseId: invite.courseId,
-          userId: session.user.id,
-          role: invite.courseRole ?? 'student',
-          canInvite: invite.canInvite,
-          now,
-        })
+        await enroll(session.user.id)
       } catch (error) {
         await repo.releaseUse(invite.id)
         throw error
@@ -334,6 +374,7 @@ export const inviteRoutes = createOpenApiApp()
           joined: true as const,
           userId: session.user.id,
           courseId: invite.courseId,
+          programId: invite.programId,
         },
         200,
       )
@@ -354,7 +395,8 @@ export const inviteRoutes = createOpenApiApp()
     let userId: string | undefined
     let setCookie: string | null = null
     try {
-      const invitedRole = invite.courseId ? 'learner' : invite.instanceRole
+      const invitedRole =
+        invite.courseId || invite.programId ? 'learner' : invite.instanceRole
       const inviteAuth = createAuth(c.env, { invitedRole })
       const signUpRes = await inviteAuth.api.signUpEmail({
         body: {
@@ -375,15 +417,7 @@ export const inviteRoutes = createOpenApiApp()
         throw new DomainError(ERROR_CODES.INTERNAL_ERROR, 500)
       }
 
-      if (invite.courseId) {
-        await repo.enrollMember({
-          courseId: invite.courseId,
-          userId,
-          role: invite.courseRole ?? 'student',
-          canInvite: invite.canInvite,
-          now,
-        })
-      }
+      await enroll(userId)
 
       setCookie = signUpRes.headers.get('set-cookie')
     } catch (error) {
@@ -400,6 +434,7 @@ export const inviteRoutes = createOpenApiApp()
         joined: true as const,
         userId,
         courseId: invite.courseId,
+        programId: invite.programId,
       },
       201,
     )

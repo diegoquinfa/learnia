@@ -23,6 +23,8 @@ const ERROR_TRANSLATORS: Record<ErrorCode, ErrorTranslator> = {
     m.error_invite_requires_new_account({}, { locale }),
   COURSE_NOT_FOUND: (_, locale) => m.error_course_not_found({}, { locale }),
   COURSE_FORBIDDEN: (_, locale) => m.error_course_forbidden({}, { locale }),
+  PROGRAM_NOT_FOUND: (_, locale) => m.error_program_not_found({}, { locale }),
+  PROGRAM_FORBIDDEN: (_, locale) => m.error_program_forbidden({}, { locale }),
   LESSON_NOT_FOUND: (_, locale) => m.error_lesson_not_found({}, { locale }),
   USER_NOT_FOUND: (_, locale) => m.error_user_not_found({}, { locale }),
   MEMBER_NOT_FOUND: (_, locale) => m.error_member_not_found({}, { locale }),
