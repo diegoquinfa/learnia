@@ -63,9 +63,10 @@ Local test accounts (disposable local D1 only, password `learnia-dev-1234`): `ad
 - [x] T3b (F2): /register for open mode, mutation network mode, SSR status, auth tests — opus low
 - [x] T4b/T6b: UI for B11-B14 — opus low
 - [x] T6 (F5): studio — delegated: opus low — commit: pending
-- [ ] T8 (B, architecture AI & MCP): MCP tools follow the same rules as HTTP — antigravity neon medium (be2) | risk: item 2
-- [ ] T9 (F1, F2, F4): visual and accessibility pass, learning and public pages — opus low (fe5)
-- [ ] T10 (F3, F5): visual and accessibility pass, admin and studio — opus low (fe6)
+- [x] T8 (B, architecture AI & MCP): MCP tools follow the same rules as HTTP — antigravity neon medium (be2) | risk: item 2
+- [x] T9b: credential forms never submit by GET, page titles, 404 landmark — fe5, fe6 | risk: item 2
+- [x] T9 (F1, F2, F4): visual and accessibility pass, learning and public pages — opus low (fe5)
+- [x] T10 (F3, F5): visual and accessibility pass, admin and studio — opus low (fe6)
 - [ ] T7: cross-role end-to-end pass, independent verification, docs sync — commit: pending
 
 ## Log
@@ -84,3 +85,7 @@ Local test accounts (disposable local D1 only, password `learnia-dev-1234`): `ad
 - L13 (2026-12-02): T4b and T6b accepted. fe2 scripted repeated form attempts with eval after browse had detached (11 of 12 detached), against rule 5; the blank-key save through both forms counts as NOT validated (API and schema tests only).
 - L14 (2026-12-02): T7a docs committed (f5bdb1f). Production build passes. Hydration: dev server failed 2 of 16 loads with a quiet tree (then self-reloaded), production preview 30 of 30 OK; seen only in dev, cause not proven. Role pass on the production build: learner, creator and super_admin reach or are redirected from /studio and /admin as specified. Open: Tooltip switches between controlled and uncontrolled in the rail.
 - L15 (2026-12-02): user: "Mata y lanza agentes nuevo". be1, fe1-fe4 were idle with all code committed; killed. New agents be2, fe5, fe6. The independent verifier keeps running.
+- L16 (2026-12-02): independent verification (gentle-ai-verify) at 4cf9383: no blockers; B1-B14 pass, 130/130 tests, lint and types clean, 18 adversarial probes passed. Not verifiable by it: F1-F5 visuals, real AI provider, real MCP client. Later commits (T8-T10) are not covered by it.
+- L17 (2026-12-02): T8 committed (MCP tools moved to mcp/presentation). T9 accepted: TanStack Form does not ignore a second submit, guarded in SubmitButton. Found by the orchestrator: settings/password-form.tsx has no method="post", so a submit before hydration would put the password in the URL; assigned as T9b with page titles.
+- L18 (2026-12-02): correction to L17: password-form.tsx already had method="post" (since 4947757); the orchestrator's one-line grep missed it. T9b adds a test that guards it. T9b and T10 committed after the full suite (136/136), lint and types passed.
+- L19 (2026-12-02): user: "haz commit de lo que hay, crea un @handoff session sumary en engram pausa el trabajo". Work paused. T7 stays open: production build not rerun after f5bdb1f, commits after 4cf9383 not independently verified, native review not started (needs the user's consent), and the NOT validated items above. Minor, not fixed: stale tab title after a rename, focus after leaving a course, es wording differs between admin and studio, profile/course-invite/quiz forms without method="post".
