@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { adjacentSteps, courseSteps, type OutlineModule } from './outline'
 import { collectAnswers } from './quiz-answers'
-import { toChatMessages } from './tutor-request'
+import { requestTutor, toChatMessages } from './tutor-request'
 
 const modules: OutlineModule[] = [
   {
@@ -74,5 +74,31 @@ describe('toChatMessages', () => {
     expect(sent.length).toBeLessThanOrEqual(100)
     expect(sent[0]?.role).toBe('user')
     expect(sent.at(-1)?.content).toBe('last')
+  })
+})
+
+describe('requestTutor', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('sends plain tutor turns and lesson context, and returns the stream', async () => {
+    const response = new Response('data: event\n\n')
+    const fetch = vi.fn().mockResolvedValue(response)
+    vi.stubGlobal('fetch', fetch)
+    const { signal } = new AbortController()
+    const input = { courseId: 'course', lessonId: 'lesson', tutorStyle: 'qa' } as const
+
+    expect(
+      await requestTutor({ ...input, messages: [text('user', 'Question')] }, signal),
+    ).toBe(response)
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      signal,
+      body: JSON.stringify({
+        messages: [{ role: 'user', content: 'Question' }],
+        mode: 'tutor',
+        ...input,
+      }),
+    })
   })
 })

@@ -1,6 +1,7 @@
 import { m } from '@learnia/i18n/messages'
 import { useChat } from '@tanstack/ai-react'
 import { useId } from 'react'
+import { postAiChat } from '#/shared/ai'
 import { errorMessage } from '#/shared/api/client'
 import { draftText } from './ai-draft'
 
@@ -12,28 +13,19 @@ export function useAiDraft(target: { courseId?: string; lessonId?: string } = {}
   const threadId = useId()
   const chat = useChat({
     threadId,
-    // Top-level body, as the API reads it; the stock adapters nest it in `forwardedProps`.
-    fetcher: async ({ messages }, { signal }) => {
+    fetcher: ({ messages }, { signal }) => {
       const content = messages
         .at(-1)
         ?.parts.map((part) => (part.type === 'text' ? part.content : ''))
         .join('')
-      const response = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
+      return postAiChat(
+        {
           mode: 'author',
           ...target,
           messages: [{ role: 'user', content }],
-        }),
+        },
         signal,
-      })
-      if (response.ok) return response
-      const payload = (await response.json().catch(() => null)) as {
-        error?: { code?: string }
-      } | null
-      // `errorMessage` translates a code carried in `message`.
-      throw new Error(payload?.error?.code ?? 'VALIDATION_ERROR')
+      )
     },
   })
 

@@ -7,9 +7,9 @@ import {
 } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { z } from 'zod'
+import { aiKeySchema, PROVIDERS, providerLabel } from '#/shared/ai'
 import { api } from '#/shared/api/client'
 import { meQuery } from '#/shared/auth/session'
-import { aiKeySchema } from '#/shared/lib/ai-key-schema'
 import { Button } from '#/shared/ui/button'
 import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { InlineError } from '#/shared/ui/feedback'
@@ -26,15 +26,8 @@ export const aiConfigQuery = queryOptions({
   queryFn: () => api.get<AiConfig>('/ai/config'),
 })
 
-const PROVIDERS = [
-  { value: 'anthropic', label: 'Anthropic' },
-  { value: 'openai', label: 'OpenAI' },
-  { value: 'gemini', label: 'Google Gemini' },
-  { value: 'openrouter', label: 'OpenRouter' },
-]
-
-const providerLabel = (value: string | null) =>
-  PROVIDERS.find((provider) => provider.value === value)?.label ?? value ?? ''
+const [openai, anthropic, ...otherProviders] = PROVIDERS
+const settingsProviders = [anthropic, openai, ...otherProviders]
 
 export function AiSection() {
   const queryClient = useQueryClient()
@@ -128,7 +121,10 @@ export function AiSection() {
       >
         <form.AppField name="provider">
           {(field) => (
-            <field.SelectField label={m.settings_ai_provider()} options={PROVIDERS} />
+            <field.SelectField
+              label={m.settings_ai_provider()}
+              options={settingsProviders}
+            />
           )}
         </form.AppField>
         <form.AppField name="model">

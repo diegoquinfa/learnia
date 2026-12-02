@@ -1,4 +1,7 @@
 import type { UIMessage } from '@tanstack/ai-react'
+import { postAiChat, type TutorStyle } from '#/shared/ai'
+
+export type { TutorStyle } from '#/shared/ai'
 
 // Limits of the /api/ai/chat body.
 const MAX_MESSAGES = 100
@@ -23,9 +26,7 @@ export function toChatMessages(messages: ReadonlyArray<Pick<UIMessage, 'role' | 
   return turns.slice(turns.findIndex(({ role }) => role === 'user'))
 }
 
-export type TutorStyle = 'socratic' | 'qa'
-
-export async function requestTutor(
+export function requestTutor(
   input: {
     messages: ReadonlyArray<Pick<UIMessage, 'role' | 'parts'>>
     courseId: string
@@ -34,22 +35,14 @@ export async function requestTutor(
   },
   signal: AbortSignal,
 ): Promise<Response> {
-  const response = await fetch('/api/ai/chat', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    signal,
-    body: JSON.stringify({
+  return postAiChat(
+    {
       messages: toChatMessages(input.messages),
       mode: 'tutor',
       courseId: input.courseId,
       lessonId: input.lessonId,
       tutorStyle: input.tutorStyle,
-    }),
-  })
-  if (response.ok) return response
-  const payload = (await response.json().catch(() => null)) as {
-    error?: { code?: string }
-  } | null
-  // useChat rebuilds errors from `message` alone, so that is where the code goes.
-  throw new Error(payload?.error?.code)
+    },
+    signal,
+  )
 }

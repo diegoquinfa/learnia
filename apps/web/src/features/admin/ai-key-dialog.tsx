@@ -1,8 +1,8 @@
 import { m } from '@learnia/i18n/messages'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { aiKeySchema, PROVIDERS } from '#/shared/ai'
 import { api } from '#/shared/api/client'
-import { aiKeySchema } from '#/shared/lib/ai-key-schema'
 import { Button } from '#/shared/ui/button'
 import {
   Dialog,
@@ -15,16 +15,7 @@ import { InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
 import type { InstanceAiConfig } from './queries'
 
-const PROVIDERS = [
-  { value: 'openai', label: 'OpenAI' },
-  { value: 'anthropic', label: 'Anthropic' },
-  { value: 'gemini', label: 'Google Gemini' },
-  { value: 'openrouter', label: 'OpenRouter' },
-]
-
-export function providerLabel(provider: string): string {
-  return PROVIDERS.find(({ value }) => value === provider)?.label ?? provider
-}
+export { providerLabel } from '#/shared/ai'
 
 export function AiKeyDialog({ config }: { config: InstanceAiConfig }) {
   const [open, setOpen] = useState(false)
