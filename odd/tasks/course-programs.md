@@ -12,11 +12,11 @@ Objective: Add an optional Program container above courses, with live program-wi
 - S8: MCP: create programs and assign courses to them.
 
 ## Tasks
-- [ ] T1 (S1, S3, S5): Schema, migration, `course_access` view, membership reads — route: inline — commit: pending (Risk: items 1, 2)
-- [ ] T2 (S1, S2, S4): Programs API and program invites — route: inline — commit: pending (Risk: item 2)
-- [ ] T3 (S8): MCP tools — route: inline — commit: pending (Risk: item 2)
-- [ ] T4 (S2, S5, S6): Studio UI and invite page — route: inline — commit: pending
-- [ ] T5 (S7): My courses grouping, docs — route: inline — commit: pending
+- [x] T1 (S1, S3, S5): Schema, migration, `course_access` view, membership reads — route: inline — commit: d8fe969 (Risk: items 1, 2)
+- [x] T2 (S1, S2, S4): Programs API and program invites — route: inline — commit: 4a01f45 (Risk: item 2)
+- [x] T3 (S8): MCP tools — route: inline — commit: a01308f (Risk: item 2)
+- [x] T4 (S2, S5, S6): Studio UI and invite page — route: inline — commit: fcb582f (plus API follow-up before it)
+- [x] T5 (S7): My courses grouping, docs — route: inline — commit: 4a5df19
 - [ ] T6 (S1-S8): Independent verification of the whole feature — route: delegated (Risk: item 2)
 
 ## Log
@@ -25,3 +25,7 @@ Objective: Add an optional Program container above courses, with live program-wi
 - L3 (2026-12-02): "me gustaria que se pueda invitar por programa, porque eso permitiria que tengan acceso a todos los cursos del programa, aunque me gusta que pueda ser solo por curso"
 - L4 (2026-12-02): "Desde una nueva basada en develop, y sincroniza develop con los cambios que no tenga de main" — approves the proposed design (live access) and implementation.
 - L5 (2026-12-02): Merged origin/main into local develop (57ff0f9, merge commit only, not pushed). Baseline: 44 files / 185 tests pass. Inline route: tasks depend on each other.
+- L6 (2026-12-02): RED then GREEN observed for T1-T3, the API follow-up, and the T5 overview contract. drizzle-kit dropped ON DELETE from the two `ALTER TABLE ADD` columns; fixed by hand in 0004 and covered by tests. Web grouping and query helpers were written together with their tests (no separate RED).
+- L7 (2026-12-02): Found while reading the invite page: program access made `GET /courses` report "already a member" and blocked direct course invites. Fixed with `viaProgram` in the list.
+- L8 (2026-12-02): pnpm test 198/198, check-types 6/6, web build OK. Manual run of the build on a temporary D1 (127.0.0.1:3100): create program, add, reorder with focus kept, invite, accept as a new student (200 on program courses, 403 on the standalone one), grouped lists.
+- L9 (2026-12-02): Native assess on T1: medium, review_due false (under_budget).
