@@ -22,31 +22,45 @@ export function createMemoryD1(): D1Binding {
     }
   }
 
+  const MAX_D1_BOUND_PARAMS = 100
+
   const makeStatement = (query: string, params: unknown[] = []) => {
     const normalized = params.map((value) =>
       value === undefined ? null : value,
     ) as SQLInputValue[]
+
+    const assertParamLimit = () => {
+      if (normalized.length > MAX_D1_BOUND_PARAMS) {
+        throw new Error(
+          `D1_ERROR: too many SQL variables (max ${MAX_D1_BOUND_PARAMS}, got ${normalized.length})`,
+        )
+      }
+    }
 
     return {
       bind(...nextParams: unknown[]) {
         return makeStatement(query, nextParams)
       },
       async all() {
+        assertParamLimit()
         const stmt = sqlite.prepare(query)
         return { results: stmt.all(...normalized), success: true, meta: {} }
       },
       async first<T = Record<string, unknown>>(colName?: string) {
+        assertParamLimit()
         const stmt = sqlite.prepare(query)
         const row = stmt.get(...normalized) as Record<string, unknown> | undefined
         if (!row) return null
         return (colName ? row[colName] : row) as T
       },
       async run() {
+        assertParamLimit()
         const stmt = sqlite.prepare(query)
         const info = stmt.run(...normalized)
         return { results: [], success: true, meta: info }
       },
       async raw() {
+        assertParamLimit()
         const stmt = sqlite.prepare(query)
         const rows = stmt.all(...normalized) as Record<string, unknown>[]
         return rows.map((row) => Object.values(row))
@@ -56,8 +70,20 @@ export function createMemoryD1(): D1Binding {
 
   return {
     prepare: (query: string) => makeStatement(query),
-    batch: async (statements: Array<{ all: () => Promise<unknown> }>) =>
-      Promise.all(statements.map((s) => s.all())),
+    batch: async (statements: Array<{ all: () => Promise<unknown> }>) => {
+      sqlite.exec('BEGIN')
+      try {
+        const results: unknown[] = []
+        for (const s of statements) {
+          results.push(await s.all())
+        }
+        sqlite.exec('COMMIT')
+        return results
+      } catch (error) {
+        sqlite.exec('ROLLBACK')
+        throw error
+      }
+    },
     exec: async (query: string) => {
       sqlite.exec(query)
       return { count: 1, duration: 0 }

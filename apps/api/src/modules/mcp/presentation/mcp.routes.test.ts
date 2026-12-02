@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { api } from '../../../index'
 import { createTestEnv } from '../../../test-utils/memory-d1'
+import { createAuth } from '../../auth/infrastructure/better-auth.factory'
 import { createLearniaMcpServer } from './mcp.routes'
 
 async function mcpJsonRpc(
@@ -166,5 +167,129 @@ describe('MCP server & @better-auth/mcp OAuth 2.1 protection', () => {
       arguments: { title: 'Blocked' },
     })
     expect(deniedRes.body.result.isError).toBe(true)
+  })
+
+  it('rejects banned users on /api/mcp with a still-valid token and on sign-in, and restores both on unban', async () => {
+    const env = createTestEnv()
+
+    // Bootstrap super_admin and invite a learner
+    const adminRes = await api.request(
+      '/api/auth/sign-up/email',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Admin',
+          email: 'admin@learnia.dev',
+          password: 'password-123456',
+        }),
+      },
+      env,
+    )
+    expect(adminRes.status).toBe(200)
+    const adminCookie = adminRes.headers.get('set-cookie')!.split(';')[0]!
+
+    const invRes = await api.request(
+      '/api/invites',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ instanceRole: 'learner' }),
+      },
+      env,
+    )
+    const { token: inviteToken } = (await invRes.json()) as { token: string }
+
+    const acceptRes = await api.request(
+      `/api/invites/${inviteToken}/accept`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Learner',
+          email: 'learner@learnia.dev',
+          password: 'password-123456',
+        }),
+      },
+      env,
+    )
+    expect(acceptRes.status).toBe(201)
+    const acceptBody = (await acceptRes.json()) as { userId: string }
+
+    // Mint a valid OAuth/MCP JWT for the learner using Better Auth's JWKS
+    const auth = createAuth(env)
+    const { token: accessToken } = await auth.api.signJWT({
+      body: {
+        payload: {
+          sub: acceptBody.userId,
+          iss: `${env.BETTER_AUTH_URL}/api/auth`,
+          aud: `${env.BETTER_AUTH_URL}/api/mcp`,
+          azp: 'mcp-test-client',
+        },
+      },
+    })
+
+    const callMcp = () =>
+      api.request(
+        '/api/mcp',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+        },
+        env,
+      )
+
+    const signInLearner = () =>
+      api.request(
+        '/api/auth/sign-in/email',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: 'learner@learnia.dev',
+            password: 'password-123456',
+          }),
+        },
+        env,
+      )
+
+    // Active user succeeds on /api/mcp
+    expect((await callMcp()).status).toBe(200)
+
+    // Ban the learner
+    const banRes = await api.request(
+      `/api/admin/users/${acceptBody.userId}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ banned: true }),
+      },
+      env,
+    )
+    expect(banRes.status).toBe(200)
+
+    // Banned user gets 401 on /api/mcp even with still-valid token, and cannot sign in
+    expect((await callMcp()).status).toBe(401)
+    expect((await signInLearner()).status).toBe(403)
+
+    // Unban restores sign-in and /api/mcp access
+    const unbanRes = await api.request(
+      `/api/admin/users/${acceptBody.userId}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ banned: false }),
+      },
+      env,
+    )
+    expect(unbanRes.status).toBe(200)
+
+    expect((await signInLearner()).status).toBe(200)
+    expect((await callMcp()).status).toBe(200)
   })
 })

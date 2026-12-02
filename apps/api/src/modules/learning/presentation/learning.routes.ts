@@ -12,10 +12,12 @@ import {
 import {
   computeCourseProgress,
   gradeQuizSubmission,
+  sortLearningOverviewCourses,
 } from '../domain/learning.policy'
 import { createLearningRepository } from '../infrastructure/learning.repository'
 import {
   courseProgressResponseSchema,
+  learningOverviewResponseSchema,
   lessonNoteResponseSchema,
   lessonProgressResponseSchema,
   listQuizAttemptsResponseSchema,
@@ -24,6 +26,20 @@ import {
   submitQuizAttemptBodySchema,
   upsertLessonNoteBodySchema,
 } from './learning.schemas'
+
+const getLearningOverviewRoute = createRoute({
+  method: 'get',
+  path: '/learning/overview',
+  tags: ['Learning'],
+  middleware: [requireAuth] as const,
+  responses: {
+    200: jsonContent(
+      learningOverviewResponseSchema,
+      'Caller enrolled courses with progress, next item, and recent activity',
+    ),
+    401: jsonContent(apiErrorSchema, 'Authentication required'),
+  },
+})
 
 const getCourseProgressRoute = createRoute({
   method: 'get',
@@ -131,6 +147,46 @@ const upsertLessonNoteRoute = createRoute({
 })
 
 export const learningRoutes = new OpenAPIHono<AppEnv>()
+  .openapi(getLearningOverviewRoute, async (c) => {
+    const authUser = c.get('authUser')
+    if (!authUser || !c.env.DB) {
+      throw new DomainError(ERROR_CODES.AUTH_UNAUTHORIZED, 401)
+    }
+
+    const learningRepo = createLearningRepository(c.env.DB)
+    const items = await learningRepo.getLearningOverviewData(authUser.id)
+    const sorted = sortLearningOverviewCourses(
+      items.map((item) => {
+        const progress = computeCourseProgress({
+          orderedLessons: item.orderedLessons,
+          completedLessonIds: item.completedLessonIds,
+          attemptedQuizLessonIds: item.attemptedQuizLessonIds,
+        })
+        return {
+          id: item.course.id,
+          title: item.course.title,
+          description: item.course.description,
+          coverColor: item.course.coverColor,
+          myRole: item.myRole,
+          completedCount: progress.completedCount,
+          totalLessons: progress.totalLessons,
+          next: progress.next,
+          lastActivityAt: item.lastActivityAt,
+          updatedAt: item.course.updatedAt,
+        }
+      }),
+    )
+
+    return c.json(
+      {
+        courses: sorted.map(({ updatedAt: _updatedAt, lastActivityAt, ...rest }) => ({
+          ...rest,
+          lastActivityAt: lastActivityAt ? lastActivityAt.toISOString() : null,
+        })),
+      },
+      200,
+    )
+  })
   .openapi(getCourseProgressRoute, async (c) => {
     const authUser = c.get('authUser')
     if (!authUser || !c.env.DB) {

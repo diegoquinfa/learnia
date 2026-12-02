@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi'
-import { courseRoleSchema } from '@learnia/domain'
+import { courseCoverColorSchema, courseRoleSchema } from '@learnia/domain'
 
 export const courseIdParamSchema = z.object({
   courseId: z.string().min(1),
@@ -19,6 +19,7 @@ export const createCourseBodySchema = z
   .object({
     title: z.string().trim().min(1).max(200),
     description: z.string().max(2000).default(''),
+    coverColor: courseCoverColorSchema.optional(),
   })
   .openapi('CreateCourseInput')
 
@@ -26,6 +27,7 @@ export const updateCourseBodySchema = z
   .object({
     title: z.string().trim().min(1).max(200).optional(),
     description: z.string().max(2000).optional(),
+    coverColor: courseCoverColorSchema.optional(),
   })
   .openapi('UpdateCourseInput')
 
@@ -34,6 +36,7 @@ export const courseSummarySchema = z
     id: z.string(),
     title: z.string(),
     description: z.string(),
+    coverColor: courseCoverColorSchema,
     createdByUserId: z.string(),
     createdAt: z.string(),
     updatedAt: z.string(),
@@ -85,6 +88,7 @@ export const courseOutlineResponseSchema = z
   .object({
     course: courseSummarySchema,
     myRole: courseRoleSchema.nullable(),
+    canInvite: z.boolean(),
     modules: z.array(moduleOutlineItemSchema),
   })
   .openapi('CourseOutlineResponse')
@@ -184,3 +188,32 @@ export const deletedResponseSchema = z
     deleted: z.literal(true),
   })
   .openapi('DeletedResponse')
+
+export const courseMemberParamSchema = z.object({
+  courseId: z.string().min(1),
+  userId: z.string().min(1),
+})
+
+export const courseMemberItemSchema = z
+  .object({
+    userId: z.string(),
+    name: z.string(),
+    email: z.string().nullable(),
+    role: courseRoleSchema,
+    canInvite: z.boolean(),
+    joinedAt: z.string(),
+  })
+  .openapi('CourseMemberItem')
+
+export const listCourseMembersResponseSchema = z
+  .object({
+    members: z.array(courseMemberItemSchema),
+  })
+  .openapi('ListCourseMembersResponse')
+
+export const updateCourseMemberBodySchema = z
+  .object({
+    role: z.enum(['editor', 'student']).optional(),
+    canInvite: z.boolean().optional(),
+  })
+  .openapi('UpdateCourseMemberInput')

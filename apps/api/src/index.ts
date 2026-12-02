@@ -1,9 +1,11 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { Scalar } from '@scalar/hono-api-reference'
+import { adminRoutes } from './modules/admin/presentation/admin.routes'
 import { aiChatRoutes } from './modules/ai/presentation/ai-chat.routes'
 import { aiConfigRoutes } from './modules/ai/presentation/ai-config.routes'
 import { authRoutes } from './modules/auth/presentation/auth.routes'
 import { courseContentRoutes } from './modules/courses/presentation/course-content.routes'
+import { courseMembersRoutes } from './modules/courses/presentation/course-members.routes'
 import { courseRoutes } from './modules/courses/presentation/course.routes'
 import { inviteRoutes } from './modules/invites/presentation/invite.routes'
 import { learningRoutes } from './modules/learning/presentation/learning.routes'
@@ -16,8 +18,10 @@ export const api = new OpenAPIHono<AppEnv>()
   .basePath('/api')
   .route('/', systemRoutes)
   .route('/', authRoutes)
+  .route('/', adminRoutes)
   .route('/', inviteRoutes)
   .route('/', courseRoutes)
+  .route('/', courseMembersRoutes)
   .route('/', courseContentRoutes)
   .route('/', learningRoutes)
   .route('/', aiConfigRoutes)

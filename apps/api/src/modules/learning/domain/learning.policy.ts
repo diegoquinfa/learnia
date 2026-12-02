@@ -47,32 +47,95 @@ export function gradeQuizSubmission(params: {
   return { score, maxScore, percentage, results }
 }
 
+export type OutlineLessonProgressItem = {
+  id: string
+  title: string
+  quiz: { id: string; title: string } | null
+}
+
+export type NextLearningItem = {
+  kind: 'lesson' | 'quiz'
+  lessonId: string
+  title: string
+}
+
+export function orderOutlineLessons<
+  T extends { moduleId: string; position: number },
+>(modules: Array<{ id: string; position: number }>, lessons: T[]): T[] {
+  const sortedModules = modules.toSorted((a, b) => a.position - b.position)
+  const moduleOrder = new Map(sortedModules.map((m, idx) => [m.id, idx]))
+
+  return lessons.toSorted(
+    (a, b) =>
+      (moduleOrder.get(a.moduleId) ?? 0) - (moduleOrder.get(b.moduleId) ?? 0) ||
+      a.position - b.position,
+  )
+}
+
 export function computeCourseProgress(params: {
-  orderedLessonIds: string[]
+  orderedLessons: OutlineLessonProgressItem[]
   completedLessonIds: Set<string>
+  attemptedQuizLessonIds: Set<string>
 }): {
   completedCount: number
   totalLessons: number
   percentage: number
   completedLessonIds: string[]
+  attemptedQuizLessonIds: string[]
   nextLessonId: string | null
+  next: NextLearningItem | null
 } {
-  const completedOrdered = params.orderedLessonIds.filter((id) =>
-    params.completedLessonIds.has(id),
-  )
-  const totalLessons = params.orderedLessonIds.length
+  const completedOrdered = params.orderedLessons
+    .filter((lesson) => params.completedLessonIds.has(lesson.id))
+    .map((lesson) => lesson.id)
+  const attemptedOrdered = params.orderedLessons
+    .filter(
+      (lesson) =>
+        lesson.quiz !== null && params.attemptedQuizLessonIds.has(lesson.id),
+    )
+    .map((lesson) => lesson.id)
+
+  const totalLessons = params.orderedLessons.length
   const completedCount = completedOrdered.length
   const percentage =
     totalLessons === 0 ? 0 : Math.round((completedCount / totalLessons) * 100)
   const nextLessonId =
-    params.orderedLessonIds.find((id) => !params.completedLessonIds.has(id)) ??
-    null
+    params.orderedLessons.find(
+      (lesson) => !params.completedLessonIds.has(lesson.id),
+    )?.id ?? null
+
+  let next: NextLearningItem | null = null
+  for (const lesson of params.orderedLessons) {
+    if (!params.completedLessonIds.has(lesson.id)) {
+      next = { kind: 'lesson', lessonId: lesson.id, title: lesson.title }
+      break
+    }
+    if (lesson.quiz !== null && !params.attemptedQuizLessonIds.has(lesson.id)) {
+      next = { kind: 'quiz', lessonId: lesson.id, title: lesson.quiz.title }
+      break
+    }
+  }
 
   return {
     completedCount,
     totalLessons,
     percentage,
     completedLessonIds: completedOrdered,
+    attemptedQuizLessonIds: attemptedOrdered,
     nextLessonId,
+    next,
   }
+}
+
+export function sortLearningOverviewCourses<
+  T extends { lastActivityAt: Date | null; updatedAt: Date },
+>(items: T[]): T[] {
+  return items.toSorted((a, b) => {
+    if (a.lastActivityAt && b.lastActivityAt) {
+      return b.lastActivityAt.getTime() - a.lastActivityAt.getTime()
+    }
+    if (a.lastActivityAt) return -1
+    if (b.lastActivityAt) return 1
+    return b.updatedAt.getTime() - a.updatedAt.getTime()
+  })
 }

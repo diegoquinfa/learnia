@@ -43,7 +43,7 @@ mcpRoutes.all('/mcp', async (c) => {
       }
 
       const authRepo = createAuthRepository(dbBinding)
-      const rawRole = await authRepo.findUserRoleById(userId)
+      const rawRole = await authRepo.findActiveUserRoleById(userId)
       if (!rawRole) {
         return new Response(JSON.stringify({ error: 'invalid_token' }), {
           status: 401,

@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi'
+import { courseCoverColorSchema, courseRoleSchema } from '@learnia/domain'
 
 export const setLessonProgressBodySchema = z
   .object({
@@ -15,6 +16,14 @@ export const lessonProgressResponseSchema = z
   })
   .openapi('LessonProgressResponse')
 
+export const nextLearningItemSchema = z
+  .object({
+    kind: z.enum(['lesson', 'quiz']),
+    lessonId: z.string(),
+    title: z.string(),
+  })
+  .openapi('NextLearningItem')
+
 export const courseProgressResponseSchema = z
   .object({
     courseId: z.string(),
@@ -22,7 +31,9 @@ export const courseProgressResponseSchema = z
     totalLessons: z.number().int(),
     percentage: z.number().int(),
     completedLessonIds: z.array(z.string()),
+    attemptedQuizLessonIds: z.array(z.string()),
     nextLessonId: z.string().nullable(),
+    next: nextLearningItemSchema.nullable(),
   })
   .openapi('CourseProgressResponse')
 
@@ -80,3 +91,23 @@ export const lessonNoteResponseSchema = z
     updatedAt: z.string().nullable(),
   })
   .openapi('LessonNoteResponse')
+
+export const learningOverviewCourseSchema = z
+  .object({
+    id: z.string(),
+    title: z.string(),
+    description: z.string(),
+    coverColor: courseCoverColorSchema,
+    myRole: courseRoleSchema,
+    completedCount: z.number().int(),
+    totalLessons: z.number().int(),
+    next: nextLearningItemSchema.nullable(),
+    lastActivityAt: z.string().nullable(),
+  })
+  .openapi('LearningOverviewCourse')
+
+export const learningOverviewResponseSchema = z
+  .object({
+    courses: z.array(learningOverviewCourseSchema),
+  })
+  .openapi('LearningOverviewResponse')

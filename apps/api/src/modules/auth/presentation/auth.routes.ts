@@ -53,10 +53,14 @@ export const authRoutes = new OpenAPIHono<AppEnv>()
     }
 
     const repo = createAuthRepository(c.env.DB)
-    const aiConfig = await repo.getAiConfigStatus(authUser.id)
+    const [aiConfig, hasEditableCourse] = await Promise.all([
+      repo.getAiConfigStatus(authUser.id),
+      repo.hasEditableCourse(authUser.id),
+    ])
     const result = getMeUseCase({
       user: authUser,
       ...aiConfig,
+      hasEditableCourse,
     })
 
     return c.json(result, 200)

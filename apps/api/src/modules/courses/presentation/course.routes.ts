@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi'
-import { DomainError, ERROR_CODES } from '@learnia/domain'
+import { canInviteToCourse, DomainError, ERROR_CODES } from '@learnia/domain'
 import { apiErrorSchema, jsonContent } from '../../../shared/openapi'
 import type { AppEnv } from '../../../shared/types'
 import { requireAuth } from '../../auth/presentation/auth.middleware'
@@ -108,6 +108,7 @@ export const courseRoutes = new OpenAPIHono<AppEnv>()
     const course = await repo.createCourse({
       title: body.title,
       description: body.description,
+      coverColor: body.coverColor,
       userId: authUser.id,
       now: new Date(),
     })
@@ -148,13 +149,22 @@ export const courseRoutes = new OpenAPIHono<AppEnv>()
 
     const { courseId } = c.req.valid('param')
     const repo = createCourseRepository(c.env.DB)
-    const courseRole = await repo.getCourseRole(courseId, authUser.id)
+    const membership = await repo.getCourseMembership(courseId, authUser.id)
+    const courseRole = membership?.role ?? null
     assertCanReadCourse({ actorRole: authUser.instanceRole, courseRole })
 
     const outline = await repo.getCourseOutline(courseId)
     if (!outline) {
       throw new DomainError(ERROR_CODES.COURSE_NOT_FOUND, 404)
     }
+
+    const canInvite =
+      authUser.instanceRole === 'super_admin' ||
+      (membership !== null &&
+        canInviteToCourse({
+          courseRole: membership.role,
+          canInviteFlag: membership.canInvite,
+        }))
 
     return c.json(
       {
@@ -164,6 +174,7 @@ export const courseRoutes = new OpenAPIHono<AppEnv>()
           updatedAt: outline.course.updatedAt.toISOString(),
         },
         myRole: courseRole,
+        canInvite,
         modules: outline.modules.map((mod) => ({
           id: mod.id,
           courseId: mod.courseId,

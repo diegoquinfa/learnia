@@ -4,10 +4,13 @@ import {
   createDb,
   desc,
   eq,
-  inArray,
   schema,
   type D1Binding,
 } from '@learnia/db'
+import {
+  orderOutlineLessons,
+  type OutlineLessonProgressItem,
+} from '../domain/learning.policy'
 
 export function createLearningRepository(binding: D1Binding) {
   const db = createDb(binding)
@@ -68,55 +71,324 @@ export function createLearningRepository(binding: D1Binding) {
     },
 
     async getCourseProgressData(courseId: string, userId: string) {
-      const courseModules = await db
-        .select({ id: schema.modules.id })
-        .from(schema.modules)
-        .where(eq(schema.modules.courseId, courseId))
-        .orderBy(asc(schema.modules.position))
+      const [courseModules, rawLessons, quizRows, progressRows, attemptRows] =
+        await Promise.all([
+          db
+            .select({
+              id: schema.modules.id,
+              position: schema.modules.position,
+            })
+            .from(schema.modules)
+            .where(eq(schema.modules.courseId, courseId))
+            .orderBy(asc(schema.modules.position)),
+          db
+            .select({
+              id: schema.lessons.id,
+              moduleId: schema.lessons.moduleId,
+              title: schema.lessons.title,
+              position: schema.lessons.position,
+            })
+            .from(schema.lessons)
+            .innerJoin(
+              schema.modules,
+              eq(schema.lessons.moduleId, schema.modules.id),
+            )
+            .where(eq(schema.modules.courseId, courseId))
+            .orderBy(asc(schema.lessons.position)),
+          db
+            .select({
+              id: schema.quizzes.id,
+              lessonId: schema.quizzes.lessonId,
+              title: schema.quizzes.title,
+            })
+            .from(schema.quizzes)
+            .innerJoin(
+              schema.lessons,
+              eq(schema.quizzes.lessonId, schema.lessons.id),
+            )
+            .innerJoin(
+              schema.modules,
+              eq(schema.lessons.moduleId, schema.modules.id),
+            )
+            .where(eq(schema.modules.courseId, courseId)),
+          db
+            .select({ lessonId: schema.lessonProgress.lessonId })
+            .from(schema.lessonProgress)
+            .innerJoin(
+              schema.lessons,
+              eq(schema.lessonProgress.lessonId, schema.lessons.id),
+            )
+            .innerJoin(
+              schema.modules,
+              eq(schema.lessons.moduleId, schema.modules.id),
+            )
+            .where(
+              and(
+                eq(schema.lessonProgress.userId, userId),
+                eq(schema.lessonProgress.completed, true),
+                eq(schema.modules.courseId, courseId),
+              ),
+            ),
+          db
+            .select({ lessonId: schema.quizzes.lessonId })
+            .from(schema.quizAttempts)
+            .innerJoin(
+              schema.quizzes,
+              eq(schema.quizAttempts.quizId, schema.quizzes.id),
+            )
+            .innerJoin(
+              schema.lessons,
+              eq(schema.quizzes.lessonId, schema.lessons.id),
+            )
+            .innerJoin(
+              schema.modules,
+              eq(schema.lessons.moduleId, schema.modules.id),
+            )
+            .where(
+              and(
+                eq(schema.quizAttempts.userId, userId),
+                eq(schema.modules.courseId, courseId),
+              ),
+            ),
+        ])
 
-      if (courseModules.length === 0) {
-        return { orderedLessonIds: [] as string[], completedLessonIds: new Set<string>() }
+      if (courseModules.length === 0 || rawLessons.length === 0) {
+        return {
+          orderedLessons: [] as OutlineLessonProgressItem[],
+          completedLessonIds: new Set<string>(),
+          attemptedQuizLessonIds: new Set<string>(),
+        }
       }
 
-      const moduleIds = courseModules.map((m) => m.id)
-      const moduleOrder = new Map(moduleIds.map((id, idx) => [id, idx]))
+      const sortedLessons = orderOutlineLessons(courseModules, rawLessons)
+      const quizByLesson = new Map(quizRows.map((q) => [q.lessonId, q]))
 
-      const lessons = await db
-        .select({
-          id: schema.lessons.id,
-          moduleId: schema.lessons.moduleId,
-          position: schema.lessons.position,
-        })
-        .from(schema.lessons)
-        .where(inArray(schema.lessons.moduleId, moduleIds))
-        .orderBy(asc(schema.lessons.position))
-
-      lessons.sort(
-        (a, b) =>
-          (moduleOrder.get(a.moduleId) ?? 0) -
-            (moduleOrder.get(b.moduleId) ?? 0) || a.position - b.position,
+      const orderedLessons: OutlineLessonProgressItem[] = sortedLessons.map(
+        (lesson) => {
+          const quiz = quizByLesson.get(lesson.id)
+          return {
+            id: lesson.id,
+            title: lesson.title,
+            quiz: quiz ? { id: quiz.id, title: quiz.title } : null,
+          }
+        },
       )
 
-      const orderedLessonIds = lessons.map((l) => l.id)
-      if (orderedLessonIds.length === 0) {
-        return { orderedLessonIds, completedLessonIds: new Set<string>() }
-      }
-
-      const progressRows = await db
-        .select({ lessonId: schema.lessonProgress.lessonId })
-        .from(schema.lessonProgress)
-        .where(
-          and(
-            eq(schema.lessonProgress.userId, userId),
-            eq(schema.lessonProgress.completed, true),
-            inArray(schema.lessonProgress.lessonId, orderedLessonIds),
-          ),
-        )
-
       return {
-        orderedLessonIds,
+        orderedLessons,
         completedLessonIds: new Set(progressRows.map((r) => r.lessonId)),
+        attemptedQuizLessonIds: new Set(attemptRows.map((r) => r.lessonId)),
       }
+    },
+
+    async getLearningOverviewData(userId: string) {
+      const [
+        memberships,
+        allModules,
+        allLessons,
+        allQuizzes,
+        progressRows,
+        noteRows,
+        attemptRows,
+      ] = await Promise.all([
+        db
+          .select({
+            course: schema.courses,
+            myRole: schema.courseMembers.role,
+          })
+          .from(schema.courseMembers)
+          .innerJoin(
+            schema.courses,
+            eq(schema.courseMembers.courseId, schema.courses.id),
+          )
+          .where(eq(schema.courseMembers.userId, userId)),
+        db
+          .select({
+            id: schema.modules.id,
+            courseId: schema.modules.courseId,
+            position: schema.modules.position,
+          })
+          .from(schema.modules)
+          .innerJoin(
+            schema.courseMembers,
+            eq(schema.modules.courseId, schema.courseMembers.courseId),
+          )
+          .where(eq(schema.courseMembers.userId, userId)),
+        db
+          .select({
+            id: schema.lessons.id,
+            moduleId: schema.lessons.moduleId,
+            title: schema.lessons.title,
+            position: schema.lessons.position,
+          })
+          .from(schema.lessons)
+          .innerJoin(
+            schema.modules,
+            eq(schema.lessons.moduleId, schema.modules.id),
+          )
+          .innerJoin(
+            schema.courseMembers,
+            eq(schema.modules.courseId, schema.courseMembers.courseId),
+          )
+          .where(eq(schema.courseMembers.userId, userId)),
+        db
+          .select({
+            id: schema.quizzes.id,
+            lessonId: schema.quizzes.lessonId,
+            title: schema.quizzes.title,
+          })
+          .from(schema.quizzes)
+          .innerJoin(
+            schema.lessons,
+            eq(schema.quizzes.lessonId, schema.lessons.id),
+          )
+          .innerJoin(
+            schema.modules,
+            eq(schema.lessons.moduleId, schema.modules.id),
+          )
+          .innerJoin(
+            schema.courseMembers,
+            eq(schema.modules.courseId, schema.courseMembers.courseId),
+          )
+          .where(eq(schema.courseMembers.userId, userId)),
+        db
+          .select({
+            lessonId: schema.lessonProgress.lessonId,
+            completed: schema.lessonProgress.completed,
+            updatedAt: schema.lessonProgress.updatedAt,
+          })
+          .from(schema.lessonProgress)
+          .innerJoin(
+            schema.lessons,
+            eq(schema.lessonProgress.lessonId, schema.lessons.id),
+          )
+          .innerJoin(
+            schema.modules,
+            eq(schema.lessons.moduleId, schema.modules.id),
+          )
+          .innerJoin(
+            schema.courseMembers,
+            eq(schema.modules.courseId, schema.courseMembers.courseId),
+          )
+          .where(
+            and(
+              eq(schema.lessonProgress.userId, userId),
+              eq(schema.courseMembers.userId, userId),
+            ),
+          ),
+        db
+          .select({
+            lessonId: schema.lessonNotes.lessonId,
+            updatedAt: schema.lessonNotes.updatedAt,
+          })
+          .from(schema.lessonNotes)
+          .innerJoin(
+            schema.lessons,
+            eq(schema.lessonNotes.lessonId, schema.lessons.id),
+          )
+          .innerJoin(
+            schema.modules,
+            eq(schema.lessons.moduleId, schema.modules.id),
+          )
+          .innerJoin(
+            schema.courseMembers,
+            eq(schema.modules.courseId, schema.courseMembers.courseId),
+          )
+          .where(
+            and(
+              eq(schema.lessonNotes.userId, userId),
+              eq(schema.courseMembers.userId, userId),
+            ),
+          ),
+        db
+          .select({
+            lessonId: schema.quizzes.lessonId,
+            createdAt: schema.quizAttempts.createdAt,
+          })
+          .from(schema.quizAttempts)
+          .innerJoin(
+            schema.quizzes,
+            eq(schema.quizAttempts.quizId, schema.quizzes.id),
+          )
+          .innerJoin(
+            schema.lessons,
+            eq(schema.quizzes.lessonId, schema.lessons.id),
+          )
+          .innerJoin(
+            schema.modules,
+            eq(schema.lessons.moduleId, schema.modules.id),
+          )
+          .innerJoin(
+            schema.courseMembers,
+            eq(schema.modules.courseId, schema.courseMembers.courseId),
+          )
+          .where(
+            and(
+              eq(schema.quizAttempts.userId, userId),
+              eq(schema.courseMembers.userId, userId),
+            ),
+          ),
+      ])
+
+      if (memberships.length === 0) return []
+
+      const quizByLesson = new Map(allQuizzes.map((q) => [q.lessonId, q]))
+      const completedLessonIds = new Set(
+        progressRows.filter((r) => r.completed).map((r) => r.lessonId),
+      )
+      const attemptedQuizLessonIds = new Set<string>()
+      const latestActivityByLesson = new Map<string, Date>()
+
+      const recordActivity = (lessonId: string, at: Date) => {
+        const prev = latestActivityByLesson.get(lessonId)
+        if (!prev || at.getTime() > prev.getTime()) {
+          latestActivityByLesson.set(lessonId, at)
+        }
+      }
+
+      for (const row of progressRows) {
+        recordActivity(row.lessonId, row.updatedAt)
+      }
+      for (const row of noteRows) {
+        recordActivity(row.lessonId, row.updatedAt)
+      }
+      for (const row of attemptRows) {
+        attemptedQuizLessonIds.add(row.lessonId)
+        recordActivity(row.lessonId, row.createdAt)
+      }
+
+      return memberships.map(({ course, myRole }) => {
+        const courseModules = allModules.filter((m) => m.courseId === course.id)
+        const courseModuleIds = new Set(courseModules.map((m) => m.id))
+        const courseLessons = allLessons.filter((l) =>
+          courseModuleIds.has(l.moduleId),
+        )
+        const sortedLessons = orderOutlineLessons(courseModules, courseLessons)
+
+        let lastActivityAt: Date | null = null
+        const orderedLessons: OutlineLessonProgressItem[] = []
+        for (const lesson of sortedLessons) {
+          const at = latestActivityByLesson.get(lesson.id)
+          if (at && (!lastActivityAt || at.getTime() > lastActivityAt.getTime())) {
+            lastActivityAt = at
+          }
+          const quiz = quizByLesson.get(lesson.id)
+          orderedLessons.push({
+            id: lesson.id,
+            title: lesson.title,
+            quiz: quiz ? { id: quiz.id, title: quiz.title } : null,
+          })
+        }
+
+        return {
+          course,
+          myRole,
+          orderedLessons,
+          completedLessonIds,
+          attemptedQuizLessonIds,
+          lastActivityAt,
+        }
+      })
     },
 
     async getQuizWithQuestions(lessonId: string) {
