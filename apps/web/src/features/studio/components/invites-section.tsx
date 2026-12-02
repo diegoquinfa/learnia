@@ -5,9 +5,10 @@ import { useState } from 'react'
 import { api } from '#/shared/api/client'
 import { getLocale } from '#/shared/i18n/locale'
 import {
-  invalidateCourseInvites,
+  invalidateInvites,
   inviteStatus,
   type InviteStatus,
+  type InviteTarget,
 } from '#/shared/invites'
 import { Button } from '#/shared/ui/button'
 import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
@@ -28,15 +29,15 @@ const STATUS: Record<InviteStatus, () => string> = {
   expired: () => m.studio_invite_expired(),
 }
 
-export function InvitesList({ courseId }: { courseId: string }) {
-  const { data, error, refetch } = useQuery(invitesQuery(courseId))
+export function InvitesList({ target }: { target: InviteTarget }) {
+  const { data, error, refetch } = useQuery(invitesQuery(target))
   const queryClient = useQueryClient()
   if (error) return <InlineError error={error} onRetry={() => void refetch()} />
   if (!data) return <RowsSkeleton />
   if (data.invites.length === 0) {
     return (
       <EmptyState title={m.studio_invites_empty_title()}>
-        {m.studio_invites_empty_body()}
+        {'courseId' in target ? m.studio_invites_empty_body() : m.programs_invites_empty()}
       </EmptyState>
     )
   }
@@ -58,9 +59,7 @@ export function InvitesList({ courseId }: { courseId: string }) {
               </span>
               <span className="label-mono flex flex-wrap gap-x-6 gap-y-2 text-muted-foreground tabular-nums">
                 <span>{STATUS[status]()}</span>
-                <span>
-                  {m.studio_invite_uses({ used: invite.usesCount, max: invite.maxUses })}
-                </span>
+                <span>{m.studio_invite_uses({ used: invite.usesCount, max: invite.maxUses })}</span>
                 <span>
                   {m.studio_invite_expires({
                     date: formatDate(invite.expiresAt, getLocale()),
@@ -79,12 +78,15 @@ export function InvitesList({ courseId }: { courseId: string }) {
                 }
                 copy={{
                   title: m.studio_invite_revoke(),
-                  description: m.studio_invite_revoke_body(),
+                  description:
+                    'courseId' in target
+                      ? m.studio_invite_revoke_body()
+                      : m.programs_invite_revoke_body(),
                   confirm: m.studio_invite_revoke(),
                 }}
                 onConfirm={async () => {
                   await api.delete(`/invites/${invite.id}`)
-                  await invalidateCourseInvites(queryClient, courseId)
+                  await invalidateInvites(queryClient, target)
                 }}
               />
             ) : null}
@@ -95,7 +97,7 @@ export function InvitesList({ courseId }: { courseId: string }) {
   )
 }
 
-export function CreateInvite({ courseId }: { courseId: string }) {
+export function CreateInvite({ target }: { target: InviteTarget }) {
   const [open, setOpen] = useState(false)
   const [link, setLink] = useState<string>()
   return (
@@ -123,7 +125,7 @@ export function CreateInvite({ courseId }: { courseId: string }) {
         {link ? (
           <InviteLink link={link} onDone={() => setOpen(false)} />
         ) : (
-          <InviteForm courseId={courseId} onCreated={setLink} />
+          <InviteForm target={target} onCreated={setLink} />
         )}
       </DialogContent>
     </Dialog>
@@ -153,10 +155,10 @@ function InviteLink({ link, onDone }: { link: string; onDone: () => void }) {
 }
 
 function InviteForm({
-  courseId,
+  target,
   onCreated,
 }: {
-  courseId: string
+  target: InviteTarget
   onCreated: (link: string) => void
 }) {
   const queryClient = useQueryClient()
@@ -174,7 +176,7 @@ function InviteForm({
       setError(undefined)
       try {
         const { token } = await api.post<{ token: string; invite: Invite }>('/invites', {
-          courseId,
+          ...target,
           courseRole: value.role,
           // Editors can always invite; the flag only means something for students.
           canInvite: value.role === 'student' && value.canInvite,
@@ -182,7 +184,7 @@ function InviteForm({
           expiresInHours: Number(value.expiresInHours),
         })
         onCreated(`${window.location.origin}/invite/${token}`)
-        void invalidateCourseInvites(queryClient, courseId)
+        void invalidateInvites(queryClient, target)
       } catch (caught) {
         setError(caught)
       }
@@ -199,23 +201,21 @@ function InviteForm({
         void form.handleSubmit()
       }}
     >
-      <form.AppField name="role">
-        {(field) => (
-          <field.SelectField
-            label={m.studio_invite_role()}
-            hint={
-              role === 'editor'
-                ? m.studio_role_editor_hint()
-                : m.studio_role_student_hint()
-            }
-            options={[
-              { value: 'student', label: courseRoleName('student') },
-              { value: 'editor', label: courseRoleName('editor') },
-            ]}
-          />
-        )}
-      </form.AppField>
-      {role === 'student' ? (
+      {'courseId' in target ? (
+        <form.AppField name="role">
+          {(field) => (
+            <field.SelectField
+              label={m.studio_invite_role()}
+              hint={role === 'editor' ? m.studio_role_editor_hint() : m.studio_role_student_hint()}
+              options={[
+                { value: 'student', label: courseRoleName('student') },
+                { value: 'editor', label: courseRoleName('editor') },
+              ]}
+            />
+          )}
+        </form.AppField>
+      ) : null}
+      {'courseId' in target && role === 'student' ? (
         <form.AppField name="canInvite">
           {(field) => (
             <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-soft">
@@ -231,9 +231,7 @@ function InviteForm({
         </form.AppField>
       ) : null}
       <form.AppField name="maxUses">
-        {(field) => (
-          <field.TextField label={m.studio_invite_max_uses()} inputMode="numeric" />
-        )}
+        {(field) => <field.TextField label={m.studio_invite_max_uses()} inputMode="numeric" />}
       </form.AppField>
       <form.AppField name="expiresInHours">
         {(field) => (

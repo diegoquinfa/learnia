@@ -33,15 +33,23 @@ export function inviteMaxUsesSchema(error: () => string) {
   )
 }
 
+/** What an invite link opens: one course, or every course of a program. */
+export type InviteTarget = { courseId: string } | { programId: string }
+
 export const inviteKeys = {
   instance: ['invites', 'instance'] as const,
   course: (courseId: string) => ['invites', 'course', courseId] as const,
+  program: (programId: string) => ['invites', 'program', programId] as const,
+  target: (target: InviteTarget) =>
+    'courseId' in target
+      ? inviteKeys.course(target.courseId)
+      : inviteKeys.program(target.programId),
 }
 
 export function invalidateInstanceInvites(client: QueryClient) {
   return client.invalidateQueries({ queryKey: inviteKeys.instance })
 }
 
-export function invalidateCourseInvites(client: QueryClient, courseId: string) {
-  return client.invalidateQueries({ queryKey: inviteKeys.course(courseId) })
+export function invalidateInvites(client: QueryClient, target: InviteTarget) {
+  return client.invalidateQueries({ queryKey: inviteKeys.target(target) })
 }

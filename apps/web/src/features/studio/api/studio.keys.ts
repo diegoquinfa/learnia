@@ -7,5 +7,8 @@ export const studioKeys = {
   allCourses: [...courses, 'all'] as const,
   course: (courseId: string) => [...all, 'course', courseId] as const,
   lesson: (courseId: string, lessonId: string) => [...all, 'lesson', courseId, lessonId] as const,
+  programs: (scope: 'mine' | 'all') => [...all, 'programs', scope] as const,
+  program: (programId: string) => [...all, 'program', programId] as const,
+  programMembers: (programId: string) => [...all, 'program', programId, 'members'] as const,
   members: (courseId: string) => [...all, 'members', courseId] as const,
 }

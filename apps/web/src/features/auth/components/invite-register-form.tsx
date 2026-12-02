@@ -36,11 +36,11 @@ export function InviteRegisterForm({ token }: { token: string }) {
           await router.invalidate()
           return
         }
-        const { courseId } = await acceptInvite(token, {
+        const joined = await acceptInvite(token, {
           ...value,
           name: value.name.trim(),
         })
-        openJoined(courseId)
+        openJoined(joined)
       } catch (cause) {
         if (isUnusableInvite(cause)) {
           await queryClient.invalidateQueries(inviteQuery(token))

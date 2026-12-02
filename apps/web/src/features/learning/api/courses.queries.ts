@@ -26,6 +26,7 @@ export type CourseOutline = {
   /** Null for a super admin who is not a member. */
   myRole: CourseRole | null
   canInvite: boolean
+  viaProgram: boolean
   modules: OutlineModule[]
 }
 

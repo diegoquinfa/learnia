@@ -29,7 +29,7 @@ function CoursePage() {
   const { data: me } = useSuspenseQuery(meQuery)
   const { data } = useSuspenseQuery(courseQuery(courseId))
   const { data: progress } = useSuspenseQuery(progressQuery(courseId))
-  const { course, modules, myRole, canInvite } = data
+  const { course, modules, myRole, canInvite, viaProgram } = data
   const editable = canEdit(me, myRole)
   return (
     <Page>
@@ -71,7 +71,8 @@ function CoursePage() {
             </Button>
           ) : null}
           {canInvite ? <CourseInviteDialog courseId={courseId} canManage={editable} /> : null}
-          {myRole === 'editor' || myRole === 'student' ? (
+          {/* Program access cannot be left course by course. */}
+          {!viaProgram && (myRole === 'editor' || myRole === 'student') ? (
             <CourseLeaveDialog courseId={courseId} title={course.title} userId={me.user.id} />
           ) : null}
         </div>

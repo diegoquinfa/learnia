@@ -1,7 +1,7 @@
 import type { CourseRole } from '@learnia/domain'
 import { queryOptions } from '@tanstack/react-query'
 import { api } from '#/shared/api/client'
-import { inviteKeys, type InviteLifecycle } from '#/shared/invites'
+import { inviteKeys, type InviteLifecycle, type InviteTarget } from '#/shared/invites'
 import { studioKeys } from './studio.keys'
 
 export type Member = {
@@ -10,6 +10,8 @@ export type Member = {
   email: string | null
   role: CourseRole
   canInvite: boolean
+  /** Joined the program, not the course: managed from the program. */
+  viaProgram: boolean
   joinedAt: string
 }
 
@@ -26,9 +28,13 @@ export const membersQuery = (courseId: string) =>
       api.get<{ members: Member[] }>(`/courses/${encodeURIComponent(courseId)}/members`),
   })
 
-export const invitesQuery = (courseId: string) =>
+export const invitesQuery = (target: InviteTarget) =>
   queryOptions({
-    queryKey: inviteKeys.course(courseId),
+    queryKey: inviteKeys.target(target),
     queryFn: () =>
-      api.get<{ invites: Invite[] }>(`/invites?courseId=${encodeURIComponent(courseId)}`),
+      api.get<{ invites: Invite[] }>(
+        'courseId' in target
+          ? `/invites?courseId=${encodeURIComponent(target.courseId)}`
+          : `/invites?programId=${encodeURIComponent(target.programId)}`,
+      ),
   })
