@@ -16,17 +16,20 @@ export function Tooltip({
   children: ReactNode
 }) {
   return (
-    <Primitive.Root open={disabled ? false : undefined}>
+    <Primitive.Root>
       <Primitive.Trigger asChild>{children}</Primitive.Trigger>
-      <Primitive.Portal>
-        <Primitive.Content
-          side={side}
-          sideOffset={8}
-          className="label-mono z-50 border border-line-strong bg-popover px-3 py-2 text-ink animate-in fade-in"
-        >
-          {content}
-        </Primitive.Content>
-      </Primitive.Portal>
+      {/* Root stays uncontrolled, so toggling `disabled` never remounts the trigger. */}
+      {disabled ? null : (
+        <Primitive.Portal>
+          <Primitive.Content
+            side={side}
+            sideOffset={8}
+            className="label-mono z-50 border border-line-strong bg-popover px-3 py-2 text-ink animate-in fade-in"
+          >
+            {content}
+          </Primitive.Content>
+        </Primitive.Portal>
+      )}
     </Primitive.Root>
   )
 }
