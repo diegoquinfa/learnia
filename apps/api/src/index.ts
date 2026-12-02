@@ -1,6 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { Scalar } from '@scalar/hono-api-reference'
 import { authRoutes } from './modules/auth/presentation/auth.routes'
+import { inviteRoutes } from './modules/invites/presentation/invite.routes'
 import { systemRoutes } from './modules/system/presentation/system.routes'
 import { handleApiError } from './shared/errors'
 import type { ApiBindings, AppEnv } from './shared/types'
@@ -9,6 +10,7 @@ export const api = new OpenAPIHono<AppEnv>()
   .basePath('/api')
   .route('/', systemRoutes)
   .route('/', authRoutes)
+  .route('/', inviteRoutes)
 
 api.onError(handleApiError)
 
