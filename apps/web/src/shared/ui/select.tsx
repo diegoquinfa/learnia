@@ -39,9 +39,12 @@ export function Select<T extends string>({
         {...trigger}
       >
         <span className="truncate">
+          {/* Explicit label: Radix alone renders nothing until hydration. */}
           <Primitive.Value
             placeholder={placeholder ?? m.common_select_placeholder()}
-          />
+          >
+            {options.find((option) => option.value === value)?.label}
+          </Primitive.Value>
         </span>
         <ChevronDownIcon
           aria-hidden
