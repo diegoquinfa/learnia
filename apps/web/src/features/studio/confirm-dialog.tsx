@@ -1,6 +1,6 @@
 import { m } from '@learnia/i18n/messages'
 import { useMutation } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Button } from '#/shared/ui/button'
 import {
   Dialog,
@@ -10,6 +10,7 @@ import {
   DialogTrigger,
 } from '#/shared/ui/dialog'
 import { InlineError } from '#/shared/ui/feedback'
+import { focusStatic } from './focus'
 
 export function ConfirmDialog({
   trigger,
@@ -25,6 +26,8 @@ export function ConfirmDialog({
   onConfirm: () => Promise<unknown>
 }) {
   const [open, setOpen] = useState(false)
+  const opener = useRef<Element>(null)
+  const heading = useRef<Element>(null)
   const action = useMutation({
     mutationFn: onConfirm,
     onSuccess: () => setOpen(false),
@@ -38,7 +41,26 @@ export function ConfirmDialog({
       }}
     >
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent title={title} description={description} className="break-words">
+      <DialogContent
+        title={title}
+        description={description}
+        className="break-words"
+        onOpenAutoFocus={() => {
+          opener.current = document.activeElement
+          heading.current =
+            document.activeElement?.closest('section')?.querySelector('h2') ?? null
+        }}
+        onCloseAutoFocus={(event) => {
+          if (opener.current?.isConnected) return
+          // The action removed its own button: stay in the section, or on the new page.
+          event.preventDefault()
+          focusStatic(
+            heading.current?.isConnected
+              ? heading.current
+              : document.querySelector('main h1'),
+          )
+        }}
+      >
         {action.error ? <InlineError error={action.error} /> : null}
         <DialogFooter>
           <DialogClose asChild>

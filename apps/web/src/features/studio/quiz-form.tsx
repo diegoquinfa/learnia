@@ -12,7 +12,8 @@ import { useRefresh, type Quiz } from './api'
 import { ConfirmDialog } from './confirm-dialog'
 import { SaveStatus } from './course-form'
 import type { LessonSectionProps } from './lesson-form'
-import { MoveButtons } from './move-buttons'
+import { focusBefore } from './focus'
+import { MoveButtons, moveButtonId } from './move-buttons'
 import { correctIndexAfterRemoval } from './rules'
 import { quizFormSchema } from './schemas'
 import { AiUnavailable } from './status'
@@ -112,12 +113,21 @@ export function QuizForm({
                           name={number}
                           isFirst={i === 0}
                           isLast={i === questions.length - 1}
-                          onMove={(step) => void list.moveValue(i, i + step)}
+                          onMove={(step) => {
+                            void list.moveValue(i, i + step)
+                            // Rows are keyed by index, so the focus has to follow the question.
+                            document
+                              .getElementById(moveButtonId(`question-${i + step}`, step))
+                              ?.focus()
+                          }}
                         />
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => void list.removeValue(i)}
+                          onClick={(event) => {
+                            focusBefore(event.currentTarget.closest('fieldset'))
+                            void list.removeValue(i)
+                          }}
                         >
                           <Trash2Icon aria-hidden />
                           <span className="sr-only">
@@ -173,7 +183,8 @@ export function QuizForm({
                                   variant="ghost"
                                   size="icon"
                                   className="mt-6"
-                                  onClick={() => {
+                                  onClick={(event) => {
+                                    focusBefore(event.currentTarget.parentElement)
                                     correct.handleChange(
                                       correctIndexAfterRemoval(correct.state.value, j),
                                     )

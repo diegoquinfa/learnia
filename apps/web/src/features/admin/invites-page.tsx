@@ -2,9 +2,10 @@ import { m } from '@learnia/i18n/messages'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { api } from '#/shared/api/client'
 import { cn } from '#/shared/lib/utils'
+import { Button } from '#/shared/ui/button'
 import { EmptyState } from '#/shared/ui/feedback'
 import { rowsClass } from '#/shared/ui/page'
-import { AdminLayout } from './admin-layout'
+import { AdminLayout, AdminRowsPending } from './admin-layout'
 import { ConfirmDialog } from './confirm-dialog'
 import { CreateInviteDialog } from './create-invite-dialog'
 import { inviteStatus, type Invite, type InviteStatus } from './invite'
@@ -41,6 +42,16 @@ export function InvitesPage() {
   )
 }
 
+export function InvitesPending() {
+  return (
+    <AdminRowsPending
+      title={m.common_invites()}
+      actions={<Button disabled>{m.admin_invite_create()}</Button>}
+      rowClass="max-md:h-26"
+    />
+  )
+}
+
 function InviteRow({ invite }: { invite: Invite }) {
   const queryClient = useQueryClient()
   const status = inviteStatus(invite)
@@ -72,6 +83,7 @@ function InviteRow({ invite }: { invite: Invite }) {
         <ConfirmDialog
           destructive
           trigger={m.admin_invite_revoke()}
+          triggerLabel={`${m.admin_invite_revoke()}: ${role}`}
           copy={{
             title: m.admin_invite_revoke_title({ role }),
             description: m.admin_invite_revoke_body(),

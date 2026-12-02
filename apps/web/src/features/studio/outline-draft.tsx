@@ -2,7 +2,7 @@ import { m } from '@learnia/i18n/messages'
 import { useStore } from '@tanstack/react-form'
 import { useNavigate } from '@tanstack/react-router'
 import { PlusIcon, XIcon } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEventHandler, type ReactNode } from 'react'
 import { api } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
 import { InlineError, Skeleton } from '#/shared/ui/feedback'
@@ -12,6 +12,7 @@ import { Textarea } from '#/shared/ui/input'
 import { outlinePrompt, parseOutlineDraft, type OutlineDraft } from './ai-draft'
 import { useRefresh } from './api'
 import { ConfirmDialog } from './confirm-dialog'
+import { focusBefore, focusStatic } from './focus'
 import { saveOutline } from './save-outline'
 import { outlineFormSchema } from './schemas'
 import { useAiDraft } from './use-ai-draft'
@@ -37,7 +38,9 @@ export function OutlineGenerator({
       className="flex max-w-2xl flex-col items-start gap-6"
       onSubmit={(event) => {
         event.preventDefault()
-        if (brief.trim()) ai.generate(outlinePrompt(brief.trim()))
+        if (!brief.trim()) return
+        focusStatic(event.currentTarget)
+        ai.generate(outlinePrompt(brief.trim()))
       }}
     >
       <div className="w-full">
@@ -57,7 +60,14 @@ export function OutlineGenerator({
       {isDone && !ai.error ? <InlineError>{m.studio_ai_unreadable()}</InlineError> : null}
       {/* Keys: a reused DOM button turns into type=submit mid-click and sends again. */}
       {ai.isLoading ? (
-        <Button key="stop" variant="outline" onClick={ai.clear}>
+        <Button
+          key="stop"
+          variant="outline"
+          onClick={(event) => {
+            focusStatic(event.currentTarget.form)
+            ai.clear()
+          }}
+        >
           {m.studio_ai_stop()}
         </Button>
       ) : (
@@ -108,6 +118,11 @@ function OutlineForm({
       }
     },
   })
+  const ready = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    // Replaces the brief form. Someone typing elsewhere on the page keeps their place.
+    if (document.activeElement === document.body) focusStatic(ready.current)
+  }, [])
   const modules = useStore(form.store, (state) => state.values.modules)
 
   return (
@@ -120,7 +135,7 @@ function OutlineForm({
         void form.handleSubmit()
       }}
     >
-      <p role="status" className="max-w-prose text-base text-soft">
+      <p ref={ready} role="status" className="max-w-prose text-base text-soft">
         {m.studio_ai_outline_ready()}
       </p>
       <form.AppField name="title">
@@ -141,7 +156,10 @@ function OutlineForm({
                 <legend className="sr-only">{m.studio_module_number({ number: i + 1 })}</legend>
                 <DraftRow
                   removeLabel={m.studio_remove_named({ name: mod.title })}
-                  onRemove={() => void list.removeValue(i)}
+                  onRemove={(event) => {
+                    focusBefore(event.currentTarget.closest('fieldset'))
+                    void list.removeValue(i)
+                  }}
                 >
                   <form.AppField name={`modules[${i}].title`}>
                     {(field) => (
@@ -157,7 +175,10 @@ function OutlineForm({
                           // oxlint-disable-next-line react/no-array-index-key -- rows have no id until saved
                           key={j}
                           removeLabel={m.studio_remove_named({ name: lesson.title })}
-                          onRemove={() => void lessons.removeValue(j)}
+                          onRemove={(event) => {
+                            focusBefore(event.currentTarget.parentElement)
+                            void lessons.removeValue(j)
+                          }}
                         >
                           <form.AppField name={`modules[${i}].lessons[${j}].title`}>
                             {(field) => (
@@ -221,7 +242,7 @@ function DraftRow({
   children,
 }: {
   removeLabel: string
-  onRemove: () => void
+  onRemove: MouseEventHandler<HTMLButtonElement>
   children: ReactNode
 }) {
   return (

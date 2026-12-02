@@ -141,7 +141,7 @@ function ModuleBlock({
     <>
       <div className="flex flex-col gap-2 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <h3 className="type-heading-sm min-w-0 break-words">
-          <span className="label-mono mr-3 text-muted-foreground tabular-nums">
+          <span aria-hidden className="label-mono mr-3 text-muted-foreground tabular-nums">
             {String(index + 1).padStart(2, '0')}
           </span>
           {mod.title}
@@ -197,7 +197,10 @@ function ModuleBlock({
               params={{ courseId, lessonId: lesson.id }}
               className="group flex min-h-11 min-w-0 flex-1 items-center gap-4 text-base text-soft transition-colors hover:text-ink"
             >
-              <span className="label-mono shrink-0 text-muted-foreground tabular-nums">
+              <span
+                aria-hidden
+                className="label-mono shrink-0 text-muted-foreground tabular-nums"
+              >
                 {index + 1}.{position + 1}
               </span>
               <span className="min-w-0 break-words">{lesson.title}</span>

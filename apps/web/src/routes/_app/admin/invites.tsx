@@ -1,11 +1,12 @@
 import { m } from '@learnia/i18n/messages'
 import { createFileRoute } from '@tanstack/react-router'
-import { AdminRowsPending } from '#/features/admin/admin-layout'
-import { InvitesPage } from '#/features/admin/invites-page'
+import { InvitesPage, InvitesPending } from '#/features/admin/invites-page'
 import { globalInvitesQuery } from '#/features/admin/queries'
+import { pageTitle } from '#/shared/lib/page-title'
 
 export const Route = createFileRoute('/_app/admin/invites')({
   loader: ({ context }) => context.queryClient.ensureQueryData(globalInvitesQuery),
-  pendingComponent: () => <AdminRowsPending title={m.common_invites()} />,
+  head: () => pageTitle(m.common_invites()),
+  pendingComponent: InvitesPending,
   component: InvitesPage,
 })

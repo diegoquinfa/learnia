@@ -1,9 +1,10 @@
 import { m } from '@learnia/i18n/messages'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '#/shared/ui/button'
 import { InlineError } from '#/shared/ui/feedback'
 import { Field } from '#/shared/ui/field'
 import { Textarea } from '#/shared/ui/input'
+import { focusStatic } from './focus'
 import type { useAiDraft } from './use-ai-draft'
 
 /** Phase two: generates on demand, shows the draft, and copies it into the form only when asked. */
@@ -28,9 +29,22 @@ export function AiDraftBox({
 }) {
   const [instructions, setInstructions] = useState('')
   const isDone = !ai.isLoading && ai.text !== ''
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // The Stop button is gone by now; only take the focus if it was there.
+    if (isDone && document.activeElement === document.body) focusStatic(box.current)
+  }, [isDone])
+
+  function close() {
+    focusStatic(box.current)
+    ai.clear()
+  }
 
   return (
-    <div className="flex flex-col items-start gap-6 border border-line-strong p-5 md:p-6">
+    <div
+      ref={box}
+      className="flex flex-col items-start gap-6 border border-line-strong p-5 md:p-6"
+    >
       {isDone ? null : (
         <div className="w-full">
           <Field label={m.studio_ai_instructions()} hint={m.common_optional()}>
@@ -63,31 +77,44 @@ export function AiDraftBox({
         <p className="text-sm text-muted-foreground">{blockedReason}</p>
       ) : null}
       <div className="flex flex-wrap gap-3">
+        {/* Keys: a reused DOM button would turn Stop into "Replace" under the user's finger. */}
         {ai.isLoading ? (
-          <Button variant="outline" onClick={ai.stop}>
+          <Button
+            key="stop"
+            variant="outline"
+            onClick={() => {
+              focusStatic(box.current)
+              ai.stop()
+            }}
+          >
             {m.studio_ai_stop()}
           </Button>
         ) : isDone ? (
           <>
             {preview ? (
               <Button
+                key="use"
                 onClick={() => {
                   onUse()
-                  ai.clear()
+                  close()
                 }}
               >
                 {useLabel}
               </Button>
             ) : null}
-            <Button variant="outline" onClick={ai.clear}>
+            <Button key="discard" variant="outline" onClick={close}>
               {m.studio_ai_discard()}
             </Button>
           </>
         ) : (
           <Button
+            key="generate"
             variant="outline"
             disabled={Boolean(blockedReason)}
-            onClick={() => onGenerate(instructions.trim())}
+            onClick={() => {
+              focusStatic(box.current)
+              onGenerate(instructions.trim())
+            }}
           >
             {generateLabel}
           </Button>

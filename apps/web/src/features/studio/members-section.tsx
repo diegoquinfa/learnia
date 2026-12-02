@@ -12,10 +12,16 @@ import { courseRoleName } from './labels'
 
 export function RowsSkeleton() {
   return (
-    <div aria-busy className="flex flex-col gap-px">
+    <div aria-busy>
       <span className="sr-only">{m.common_loading()}</span>
-      <Skeleton className="h-16" />
-      <Skeleton className="h-16" />
+      <div className={rowsClass}>
+        {[0, 1].map((row) => (
+          <div key={row} className="flex items-center justify-between gap-6 py-5">
+            <Skeleton className="h-12 w-1/2" />
+            <Skeleton className="h-4 w-16" />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -92,8 +98,10 @@ function MemberRow({
                 type="checkbox"
                 className="size-4 accent-ink"
                 checked={member.canInvite}
-                disabled={update.isPending}
-                onChange={(event) => update.mutate({ canInvite: event.target.checked })}
+                // Not disabled while saving: that would drop the keyboard focus.
+                onChange={(event) => {
+                  if (!update.isPending) update.mutate({ canInvite: event.target.checked })
+                }}
               />
               {m.studio_can_invite()}
               <span className="sr-only">{`: ${member.name}`}</span>
@@ -103,22 +111,26 @@ function MemberRow({
             className="sm:w-40"
             aria-label={m.studio_member_role({ name: member.name })}
             value={member.role as 'editor' | 'student'}
-            disabled={update.isPending}
             options={[
               { value: 'student', label: courseRoleName('student') },
               { value: 'editor', label: courseRoleName('editor') },
             ]}
             onValueChange={(role) => {
-              if (role !== member.role) update.mutate({ role })
+              if (!update.isPending && role !== member.role) update.mutate({ role })
             }}
           />
         </>
       ) : (
         <span className="label-mono text-muted-foreground">
           {courseRoleName(member.role)}
-          {member.role === 'student' && member.canInvite
-            ? ` / ${m.studio_can_invite()}`
-            : ''}
+          {member.role === 'student' && member.canInvite ? (
+            <>
+              <span aria-hidden className="text-faint">
+                {' / '}
+              </span>
+              {m.studio_can_invite()}
+            </>
+          ) : null}
         </span>
       )}
       {!isOwner && (canManage || isMe) ? (

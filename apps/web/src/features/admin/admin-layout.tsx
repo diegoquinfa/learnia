@@ -1,6 +1,7 @@
 import { m } from '@learnia/i18n/messages'
 import { Link, linkOptions } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { cn } from '#/shared/lib/utils'
 import { Skeleton } from '#/shared/ui/feedback'
 import { Page, PageHeader, rowsClass } from '#/shared/ui/page'
 
@@ -44,14 +45,29 @@ export function AdminLayout({
   )
 }
 
-export function AdminRowsPending({ title }: { title: string }) {
+export function AdminRowsPending({
+  title,
+  actions,
+  children,
+  rowClass,
+}: {
+  title: string
+  actions?: ReactNode
+  /** Whatever the page shows above its rows. */
+  children?: ReactNode
+  rowClass?: string
+}) {
   return (
-    <AdminLayout title={title}>
-      <div aria-busy className="py-8 md:py-12">
+    <AdminLayout title={title} actions={actions}>
+      <div aria-busy className="flex flex-col gap-8 py-8 md:py-12">
         <span className="sr-only">{m.common_loading()}</span>
+        {children}
         <div className={rowsClass}>
           {[0, 1, 2, 3].map((row) => (
-            <div key={row} className="flex items-center justify-between gap-6 py-5">
+            <div
+              key={row}
+              className={cn('flex items-center justify-between gap-6 py-5', rowClass)}
+            >
               <Skeleton className="h-10 w-1/2" />
               <Skeleton className="h-10 w-24" />
             </div>

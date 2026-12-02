@@ -2,8 +2,32 @@ import { m } from '@learnia/i18n/messages'
 import { Link, type ErrorComponentProps } from '@tanstack/react-router'
 import { ErrorPage } from '#/shared/layout/status-pages'
 import { Button } from '#/shared/ui/button'
-import { EmptyState } from '#/shared/ui/feedback'
-import { Page, PageHeader } from '#/shared/ui/page'
+import { EmptyState, Skeleton } from '#/shared/ui/feedback'
+import { Page, PageHeader, Section } from '#/shared/ui/page'
+
+/** Shape of the course and lesson editors: a title, then one block per section. */
+export function EditorPending({ sections }: { sections: string[] }) {
+  return (
+    <div aria-busy>
+      <Page>
+        <PageHeader
+          meta={<Skeleton className="h-4 w-24" />}
+          title={
+            <>
+              <span className="sr-only">{m.common_loading()}</span>
+              <Skeleton className="h-[1.05em] w-64 max-w-full" />
+            </>
+          }
+        />
+        {sections.map((title, index) => (
+          <Section key={title} index={index + 1} title={title}>
+            <Skeleton className="h-96" />
+          </Section>
+        ))}
+      </Page>
+    </div>
+  )
+}
 
 function Blocked({ title, body }: { title: string; body: string }) {
   return (

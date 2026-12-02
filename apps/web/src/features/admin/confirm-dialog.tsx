@@ -1,6 +1,6 @@
 import { m } from '@learnia/i18n/messages'
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '#/shared/ui/button'
 import {
   Dialog,
@@ -28,6 +28,7 @@ export function ConfirmDialog({
   onConfirm: () => Promise<unknown>
 }) {
   const [open, setOpen] = useState(false)
+  const opener = useRef<Element>(null)
   // Frozen while open: the action itself changes the props (Ban becomes Unban).
   const [shown, setShown] = useState(copy)
   const action = useMutation({
@@ -56,7 +57,21 @@ export function ConfirmDialog({
           {trigger}
         </Button>
       </DialogTrigger>
-      <DialogContent title={shown.title} description={shown.description}>
+      <DialogContent
+        title={shown.title}
+        description={shown.description}
+        onOpenAutoFocus={() => {
+          opener.current = document.activeElement
+        }}
+        onCloseAutoFocus={(event) => {
+          if (opener.current?.isConnected) return
+          // The action removed its own button: the page title is the nearest thing left.
+          event.preventDefault()
+          const title = document.querySelector<HTMLElement>('main h1')
+          title?.setAttribute('tabindex', '-1')
+          title?.focus({ preventScroll: true })
+        }}
+      >
         {action.error ? <InlineError error={action.error} /> : null}
         <DialogFooter>
           <DialogClose asChild>

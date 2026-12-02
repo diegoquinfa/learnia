@@ -53,10 +53,16 @@ export function InvitesList({ courseId }: { courseId: string }) {
                 {name}
                 {invite.canInvite ? `, ${m.studio_can_invite()}` : ''}
               </span>
-              <span className="label-mono text-muted-foreground tabular-nums">
-                {STATUS[status]()} /{' '}
-                {m.studio_invite_uses({ used: invite.usesCount, max: invite.maxUses })} /{' '}
-                {m.studio_invite_expires({ date: formatDate(invite.expiresAt, getLocale()) })}
+              <span className="label-mono flex flex-wrap gap-x-6 gap-y-2 text-muted-foreground tabular-nums">
+                <span>{STATUS[status]()}</span>
+                <span>
+                  {m.studio_invite_uses({ used: invite.usesCount, max: invite.maxUses })}
+                </span>
+                <span>
+                  {m.studio_invite_expires({
+                    date: formatDate(invite.expiresAt, getLocale()),
+                  })}
+                </span>
               </span>
             </div>
             {status === 'active' ? (
@@ -91,7 +97,8 @@ export function CreateInvite({ courseId }: { courseId: string }) {
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        setLink(undefined)
+        // On open, not on close: the form would flash while the dialog leaves.
+        if (next) setLink(undefined)
       }}
     >
       <DialogTrigger asChild>
@@ -119,6 +126,17 @@ export function CreateInvite({ courseId }: { courseId: string }) {
 
 function InviteLink({ link, onDone }: { link: string; onDone: () => void }) {
   const [copied, setCopied] = useState<boolean>()
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+    } catch {
+      // Plain http instances have no clipboard API.
+      setCopied(false)
+    }
+  }
+
   return (
     <>
       <Field label={m.studio_invite_link()}>
@@ -126,6 +144,7 @@ function InviteLink({ link, onDone }: { link: string; onDone: () => void }) {
           <Input
             {...control}
             readOnly
+            autoFocus
             value={link}
             className="font-mono text-sm"
             onFocus={(event) => event.target.select()}
@@ -143,16 +162,7 @@ function InviteLink({ link, onDone }: { link: string; onDone: () => void }) {
         <Button variant="outline" onClick={onDone}>
           {m.studio_invite_done()}
         </Button>
-        <Button
-          onClick={() =>
-            void navigator.clipboard.writeText(link).then(
-              () => setCopied(true),
-              () => setCopied(false),
-            )
-          }
-        >
-          {m.studio_invite_copy()}
-        </Button>
+        <Button onClick={() => void copy()}>{m.studio_invite_copy()}</Button>
       </DialogFooter>
     </>
   )

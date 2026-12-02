@@ -15,11 +15,11 @@ import {
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
 import { api } from '#/shared/api/client'
 import { cn } from '#/shared/lib/utils'
-import { EmptyState, InlineError } from '#/shared/ui/feedback'
+import { EmptyState, InlineError, Skeleton } from '#/shared/ui/feedback'
 import { Field } from '#/shared/ui/field'
 import { Input } from '#/shared/ui/input'
 import { Select } from '#/shared/ui/select'
-import { AdminLayout } from './admin-layout'
+import { AdminLayout, AdminRowsPending } from './admin-layout'
 import { ConfirmDialog } from './confirm-dialog'
 import { formatDate, roleLabel, roleOptions } from './labels'
 import { adminUsersQuery, type AdminUser, type AssignableRole } from './queries'
@@ -184,6 +184,19 @@ export function UsersPage() {
         )}
       </div>
     </AdminLayout>
+  )
+}
+
+export function UsersPending() {
+  return (
+    <AdminRowsPending title={m.common_users()} rowClass="max-md:h-52 max-md:first:h-42">
+      <div className="max-w-md">
+        <Field label={m.admin_users_search()}>
+          {(control) => <Input {...control} disabled />}
+        </Field>
+      </div>
+      <Skeleton className="h-4 w-24 md:mb-11" />
+    </AdminRowsPending>
   )
 }
 

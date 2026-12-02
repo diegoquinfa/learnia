@@ -49,6 +49,15 @@ export function StudioPage() {
   )
 }
 
+export function StudioPending() {
+  return (
+    <Page>
+      <PageHeader title={m.common_nav_studio()} />
+      <RowsSkeleton />
+    </Page>
+  )
+}
+
 function AllCourses() {
   const { data, error, refetch } = useQuery(allCoursesQuery)
   if (error) return <InlineError error={error} onRetry={() => void refetch()} />
