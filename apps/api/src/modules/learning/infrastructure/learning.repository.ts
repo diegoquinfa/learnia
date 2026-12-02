@@ -195,14 +195,14 @@ export function createLearningRepository(binding: D1Binding) {
         db
           .select({
             course: schema.courses,
-            myRole: schema.courseMembers.role,
+            myRole: schema.courseAccess.role,
           })
-          .from(schema.courseMembers)
+          .from(schema.courseAccess)
           .innerJoin(
             schema.courses,
-            eq(schema.courseMembers.courseId, schema.courses.id),
+            eq(schema.courseAccess.courseId, schema.courses.id),
           )
-          .where(eq(schema.courseMembers.userId, userId)),
+          .where(eq(schema.courseAccess.userId, userId)),
         db
           .select({
             id: schema.modules.id,
@@ -211,10 +211,10 @@ export function createLearningRepository(binding: D1Binding) {
           })
           .from(schema.modules)
           .innerJoin(
-            schema.courseMembers,
-            eq(schema.modules.courseId, schema.courseMembers.courseId),
+            schema.courseAccess,
+            eq(schema.modules.courseId, schema.courseAccess.courseId),
           )
-          .where(eq(schema.courseMembers.userId, userId)),
+          .where(eq(schema.courseAccess.userId, userId)),
         db
           .select({
             id: schema.lessons.id,
@@ -228,10 +228,10 @@ export function createLearningRepository(binding: D1Binding) {
             eq(schema.lessons.moduleId, schema.modules.id),
           )
           .innerJoin(
-            schema.courseMembers,
-            eq(schema.modules.courseId, schema.courseMembers.courseId),
+            schema.courseAccess,
+            eq(schema.modules.courseId, schema.courseAccess.courseId),
           )
-          .where(eq(schema.courseMembers.userId, userId)),
+          .where(eq(schema.courseAccess.userId, userId)),
         db
           .select({
             id: schema.quizzes.id,
@@ -248,10 +248,10 @@ export function createLearningRepository(binding: D1Binding) {
             eq(schema.lessons.moduleId, schema.modules.id),
           )
           .innerJoin(
-            schema.courseMembers,
-            eq(schema.modules.courseId, schema.courseMembers.courseId),
+            schema.courseAccess,
+            eq(schema.modules.courseId, schema.courseAccess.courseId),
           )
-          .where(eq(schema.courseMembers.userId, userId)),
+          .where(eq(schema.courseAccess.userId, userId)),
         db
           .select({
             lessonId: schema.lessonProgress.lessonId,
@@ -268,13 +268,13 @@ export function createLearningRepository(binding: D1Binding) {
             eq(schema.lessons.moduleId, schema.modules.id),
           )
           .innerJoin(
-            schema.courseMembers,
-            eq(schema.modules.courseId, schema.courseMembers.courseId),
+            schema.courseAccess,
+            eq(schema.modules.courseId, schema.courseAccess.courseId),
           )
           .where(
             and(
               eq(schema.lessonProgress.userId, userId),
-              eq(schema.courseMembers.userId, userId),
+              eq(schema.courseAccess.userId, userId),
             ),
           ),
         db
@@ -292,13 +292,13 @@ export function createLearningRepository(binding: D1Binding) {
             eq(schema.lessons.moduleId, schema.modules.id),
           )
           .innerJoin(
-            schema.courseMembers,
-            eq(schema.modules.courseId, schema.courseMembers.courseId),
+            schema.courseAccess,
+            eq(schema.modules.courseId, schema.courseAccess.courseId),
           )
           .where(
             and(
               eq(schema.lessonNotes.userId, userId),
-              eq(schema.courseMembers.userId, userId),
+              eq(schema.courseAccess.userId, userId),
             ),
           ),
         db
@@ -320,13 +320,13 @@ export function createLearningRepository(binding: D1Binding) {
             eq(schema.lessons.moduleId, schema.modules.id),
           )
           .innerJoin(
-            schema.courseMembers,
-            eq(schema.modules.courseId, schema.courseMembers.courseId),
+            schema.courseAccess,
+            eq(schema.modules.courseId, schema.courseAccess.courseId),
           )
           .where(
             and(
               eq(schema.quizAttempts.userId, userId),
-              eq(schema.courseMembers.userId, userId),
+              eq(schema.courseAccess.userId, userId),
             ),
           ),
       ])

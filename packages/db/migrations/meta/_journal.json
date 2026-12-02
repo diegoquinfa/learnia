@@ -29,6 +29,13 @@
       "when": 1796209082799,
       "tag": "0003_organic_agent_brand",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796248158264,
+      "tag": "0004_course_programs",
+      "breakpoints": true
     }
   ]
 }

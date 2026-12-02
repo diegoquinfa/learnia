@@ -1,4 +1,5 @@
-import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { sql } from 'drizzle-orm'
+import { index, integer, primaryKey, sqliteTable, sqliteView, text } from 'drizzle-orm/sqlite-core'
 
 export * from './auth.schema'
 export * from './oauth.schema'
@@ -14,19 +15,52 @@ export const instanceSettings = sqliteTable('instance_settings', {
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 })
 
-export const courses = sqliteTable('courses', {
+/** Optional container that orders courses, e.g. English -> A1, A2. */
+export const programs = sqliteTable('programs', {
   id: text('id').primaryKey(),
   title: text('title').notNull(),
   description: text('description').notNull().default(''),
-  coverColor: text('cover_color', {
-    enum: ['ink', 'signal', 'sand', 'moss', 'clay', 'ocean'],
-  })
-    .notNull()
-    .default('ink'),
   createdByUserId: text('created_by_user_id').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 })
+
+/** Students of every course in the program, including courses added later. */
+export const programMembers = sqliteTable(
+  'program_members',
+  {
+    programId: text('program_id')
+      .notNull()
+      .references(() => programs.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    joinedAt: integer('joined_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.programId, table.userId] }),
+    index('program_members_user_idx').on(table.userId),
+  ],
+)
+
+export const courses = sqliteTable(
+  'courses',
+  {
+    id: text('id').primaryKey(),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    coverColor: text('cover_color', {
+      enum: ['ink', 'signal', 'sand', 'moss', 'clay', 'ocean'],
+    })
+      .notNull()
+      .default('ink'),
+    programId: text('program_id').references(() => programs.id, { onDelete: 'set null' }),
+    /** Order inside the program; meaningless for standalone courses. */
+    position: integer('position').notNull().default(0),
+    createdByUserId: text('created_by_user_id').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [index('courses_program_idx').on(table.programId)],
+)
 
 export const modules = sqliteTable('modules', {
   id: text('id').primaryKey(),
@@ -85,10 +119,36 @@ export const courseMembers = sqliteTable(
   (table) => [primaryKey({ columns: [table.courseId, table.userId] })],
 )
 
+/**
+ * Who can read a course and with which role: direct members plus program members.
+ * Read access from here; write memberships to `course_members` or `program_members`.
+ */
+export const courseAccess = sqliteView('course_access', {
+  courseId: text('course_id').notNull(),
+  userId: text('user_id').notNull(),
+  role: text('role', { enum: ['owner', 'editor', 'student'] }).notNull(),
+  canInvite: integer('can_invite', { mode: 'boolean' }).notNull(),
+  joinedAt: integer('joined_at', { mode: 'timestamp_ms' }).notNull(),
+  viaProgram: integer('via_program', { mode: 'boolean' }).notNull(),
+}).as(sql`
+  SELECT course_id, user_id, role, can_invite, joined_at, 0 AS via_program
+  FROM course_members
+  UNION ALL
+  SELECT c.id, pm.user_id, 'student', 0, pm.joined_at, 1
+  FROM program_members pm
+  INNER JOIN courses c ON c.program_id = pm.program_id
+  WHERE NOT EXISTS (
+    SELECT 1 FROM course_members cm
+    WHERE cm.course_id = c.id AND cm.user_id = pm.user_id
+  )
+`)
+
 export const invites = sqliteTable('invites', {
   id: text('id').primaryKey(),
   tokenHash: text('token_hash').notNull().unique(),
   courseId: text('course_id').references(() => courses.id, { onDelete: 'cascade' }),
+  /** Never set together with `courseId`. */
+  programId: text('program_id').references(() => programs.id, { onDelete: 'cascade' }),
   instanceRole: text('instance_role', { enum: ['creator', 'learner'] })
     .notNull()
     .default('learner'),
