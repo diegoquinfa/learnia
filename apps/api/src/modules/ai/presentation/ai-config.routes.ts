@@ -1,8 +1,11 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi'
+import { createRoute } from '@hono/zod-openapi'
 import { DomainError, ERROR_CODES } from '@learnia/domain'
 import { encryptSecret } from '../../../shared/crypto'
-import { apiErrorSchema, jsonContent } from '../../../shared/openapi'
-import type { AppEnv } from '../../../shared/types'
+import {
+  apiErrorSchema,
+  createOpenApiApp,
+  jsonContent,
+} from '../../../shared/openapi'
 import {
   requireAuth,
   requireInstanceRole,
@@ -148,7 +151,22 @@ async function buildEffectiveResponse(
   }
 }
 
-export const aiConfigRoutes = new OpenAPIHono<AppEnv>()
+async function resolveEncryptedApiKey(params: {
+  existing: { provider: string; encryptedApiKey: string } | null
+  provider: string
+  apiKey?: string
+  secret: string
+}): Promise<string> {
+  if (params.apiKey) {
+    return encryptSecret(params.apiKey, params.secret)
+  }
+  if (params.existing && params.existing.provider === params.provider) {
+    return params.existing.encryptedApiKey
+  }
+  throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
+}
+
+export const aiConfigRoutes = createOpenApiApp()
   .openapi(getUserAiConfigRoute, async (c) => {
     const authUser = c.get('authUser')
     if (!authUser || !c.env.DB) {
@@ -167,11 +185,14 @@ export const aiConfigRoutes = new OpenAPIHono<AppEnv>()
     }
 
     const body = c.req.valid('json')
-    const encryptedApiKey = await encryptSecret(
-      body.apiKey,
-      c.env.ENCRYPTION_SECRET,
-    )
     const repo = createAiConfigRepository(c.env.DB)
+    const existing = await repo.getUserConfig(authUser.id)
+    const encryptedApiKey = await resolveEncryptedApiKey({
+      existing,
+      provider: body.provider,
+      apiKey: body.apiKey,
+      secret: c.env.ENCRYPTION_SECRET,
+    })
     await repo.upsertUserConfig({
       userId: authUser.id,
       provider: body.provider,
@@ -212,12 +233,15 @@ export const aiConfigRoutes = new OpenAPIHono<AppEnv>()
       throw new DomainError(ERROR_CODES.INTERNAL_ERROR, 500)
     }
     const body = c.req.valid('json')
-    const encryptedApiKey = await encryptSecret(
-      body.apiKey,
-      c.env.ENCRYPTION_SECRET,
-    )
     const now = new Date()
     const repo = createAiConfigRepository(c.env.DB)
+    const existing = await repo.getInstanceConfig()
+    const encryptedApiKey = await resolveEncryptedApiKey({
+      existing,
+      provider: body.provider,
+      apiKey: body.apiKey,
+      secret: c.env.ENCRYPTION_SECRET,
+    })
     await repo.upsertInstanceConfig({
       provider: body.provider,
       model: body.model,

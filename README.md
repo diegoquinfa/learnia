@@ -1,50 +1,113 @@
 # Learnia
 
-Open-source, self-hosted AI learning platform built to deploy as a **single Cloudflare Worker**. Create structured courses (reading/explanations → quizzes) with AI, study alone or invite small groups with independent per-user progress, and choose between in-app AI (BYOK) or zero-extra-API-cost learning through an OAuth-protected MCP server.
+Open-source, self-hosted AI learning platform deployed as a single Cloudflare Worker with Cloudflare D1. Users create structured courses (reading/explanations and quizzes), study individually or in invited groups with independent per-user progress, and use either in-app AI (BYOK or an optional instance key) or an OAuth 2.1 MCP server connected to external AI clients.
 
 > [!NOTE]
-> **Learnia** is a working title. See [docs/architecture.md](./docs/architecture.md) for the full product vision, RBAC model, domain schema, and MCP design.
+> **Learnia** is a working title. See [docs/architecture.md](./docs/architecture.md) for the RBAC model, D1 schema, AI/MCP design, and v1 checklist.
 
-## Quick Start
+## Required Environment Variables & Secrets
+
+| Variable | Required | Purpose |
+|----------|----------|---------|
+| `BETTER_AUTH_URL` | Yes | Public base URL of the instance (no trailing path), e.g. `http://localhost:3000` locally or `https://learnia.example.com` in production. Also sets the MCP resource identifier (`${BETTER_AUTH_URL}/api/mcp`). |
+| `BETTER_AUTH_SECRET` | Yes | Random secret (at least 32 bytes) used by Better Auth to sign sessions, cookies, and OAuth state. |
+| `ENCRYPTION_SECRET` | Yes | Random secret (at least 32 bytes) used for AES-GCM encryption at rest of user BYOK and instance AI API keys in D1. |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | No | Comma-separated list of additional trusted origins accepted by Better Auth (for example `http://localhost:3000,https://staging.example.com`). |
+
+Generate random secrets with:
 
 ```bash
-# 1. Install workspace dependencies
+openssl rand -hex 32
+```
+
+For local development, place these values in `apps/web/.dev.vars` or `apps/web/.env.local` (both are gitignored).
+
+## Local Development
+
+```bash
+# 1. Install dependencies
 pnpm install
 
 # 2. Compile Paraglide i18n messages
 pnpm --filter @learnia/i18n build
 
-# 3. Start local development (TanStack Start + Hono on Cloudflare Workers runtime)
+# 3. Apply D1 migrations locally
+cd apps/web && pnpm exec wrangler d1 migrations apply learnia-db --local && cd ../..
+
+# 4. Start local dev server (TanStack Start + Hono on Cloudflare Workers runtime, port 3000)
 pnpm --filter web dev
 ```
+
+### First-Run Setup
+
+1. Open `http://localhost:3000/setup` (an empty instance redirects there automatically).
+2. Create the first account. It is assigned the `super_admin` role automatically, while `registration_mode` defaults to `invite_only`.
+3. Create instance or course invites from `/admin` or `/studio`, or switch registration mode to `open` in `/admin`.
+
+## Self-Hosting on Cloudflare Workers
+
+Run these steps once to deploy your own instance:
+
+```bash
+# 1. Create a D1 database
+pnpm --filter web exec wrangler d1 create learnia-db
+
+# 2. Paste the returned database_id into apps/web/wrangler.jsonc
+#    (replacing the placeholder 00000000-0000-0000-0000-000000000000)
+
+# 3. Set required Worker secrets (repeat for BETTER_AUTH_TRUSTED_ORIGINS if needed)
+pnpm --filter web exec wrangler secret put BETTER_AUTH_URL
+pnpm --filter web exec wrangler secret put BETTER_AUTH_SECRET
+pnpm --filter web exec wrangler secret put ENCRYPTION_SECRET
+
+# 4. Apply D1 migrations to the remote database
+cd apps/web && pnpm exec wrangler d1 migrations apply learnia-db --remote && cd ../..
+
+# 5. Build i18n catalogs and deploy the single Worker
+pnpm --filter @learnia/i18n build
+pnpm --filter web deploy
+```
+
+Then open `https://<your-domain>/setup` to create the `super_admin` account.
+
+## Connecting External MCP Clients
+
+Point MCP clients (Claude, Gemini, Antigravity, etc.) to `<BETTER_AUTH_URL>/api/mcp`.
+
+- Unauthenticated requests return `401` with an RFC 9728 `WWW-Authenticate` header referencing `/.well-known/oauth-protected-resource/api/mcp`.
+- The Worker serves `/.well-known/oauth-protected-resource`, `/.well-known/oauth-protected-resource/api/mcp`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-authorization-server/api/auth`, `/.well-known/openid-configuration`, and `/.well-known/openid-configuration/api/auth` with public CORS.
+- Dynamic client registration (`/api/auth/oauth2/register`) is open for public PKCE clients so external clients do not need manual pre-registration. Every token grant still requires PKCE, user login at `/login`, and explicit user approval at `/consent`.
+- MCP exposes all 12 tools (read, learning, and authoring), enforced per user and per course role. Banned users are rejected with `401` on every request even if they hold an unexpired token.
+
+## In-App AI
+
+In-app chat (`POST /api/ai/chat`) is read-only in all modes:
+
+- **Tutor mode** (`mode: "tutor"`, `tutorStyle: "socratic" | "qa"`): uses only the 5 read tools (`list_my_courses`, `get_course_outline`, `get_next_lesson`, `get_lesson_content`, `get_my_progress`). Quiz answer keys are never returned to students.
+- **Author mode** (`mode: "author"`): uses only 3 read tools (`list_my_courses`, `get_course_outline`, `get_lesson_content`). It only drafts outlines, lessons, and quizzes; the author reviews and saves them in Studio.
 
 ## Common Commands
 
 | Command | Description |
 |---------|-------------|
 | `pnpm dev` | Run workspace dev tasks via Turborepo |
+| `pnpm test` | Run Vitest unit and HTTP integration tests (in-memory D1 with FK and 100-param enforcement) |
 | `pnpm build` | Build all packages and the Cloudflare Worker bundle |
 | `pnpm check-types` | Type-check all apps and packages |
 | `pnpm lint` | Lint the workspace with `oxlint` |
 | `pnpm format` | Format code with `oxfmt` |
+| `pnpm --filter @learnia/db db:generate` | Generate a Drizzle migration from `packages/db/src/schema` |
+| `pnpm --filter @learnia/i18n build` | Compile Paraglide i18n message catalogs |
 | `pnpm --filter web cf-typegen` | Regenerate Cloudflare Worker `Env` types |
 
 ## Monorepo Structure
 
 | Path | Package | Responsibility |
 |------|---------|----------------|
-| [`apps/web`](./apps/web/README.md) | `web` | TanStack Start frontend + single Cloudflare Worker entrypoint (mounts Hono at `/api/*`) |
-| [`apps/api`](./apps/api/README.md) | `@learnia/api` | Hono backend: modular vertical slices, OpenAPI/Scalar, Better Auth, and MCP server |
-| `packages/domain` | `@learnia/domain` | Shared Zod schemas, two-level RBAC/capability rules, `ErrorCode` and `DomainError` |
+| [`apps/web`](./apps/web/README.md) | `web` | TanStack Start frontend + Cloudflare Worker entrypoint (mounts Hono at `/api/$` and discovery at `/.well-known/$`) |
+| [`apps/api`](./apps/api/README.md) | `@learnia/api` | Hono API: vertical slices, OpenAPI/Scalar, Better Auth, in-app AI, and MCP server |
+| `packages/domain` | `@learnia/domain` | Shared Zod schemas, RBAC capability helpers, `ErrorCode`, and `DomainError` |
 | `packages/db` | `@learnia/db` | Drizzle ORM schema and Cloudflare D1 migrations |
-| `packages/i18n` | `@learnia/i18n` | Paraglide JS (`en`, `es`) split by module + compile-time `ErrorCode` translator |
+| `packages/i18n` | `@learnia/i18n` | Paraglide JS (`en`, `es`) message catalogs and compile-time `ErrorCode` translator |
 | `packages/ui` | `@repo/ui` | Shared React UI primitives |
-| [`docs/architecture.md`](./docs/architecture.md) | — | Product foundations, RBAC, D1 schema, AI/MCP design, and v1 checklist |
-
-## Tech Stack
-
-- **Runtime & Deployment:** Cloudflare Workers (single Worker) + Cloudflare D1
-- **Frontend:** TanStack Start, TanStack Query, TanStack Form, TanStack Table, Tailwind CSS v4
-- **Backend:** Hono, `@hono/zod-openapi`, Scalar (`/api/docs`), Drizzle ORM
-- **Auth & MCP:** Better Auth + `@better-auth/mcp` (OAuth 2.1) + `@tanstack/ai` / `@tanstack/ai-mcp`
-- **i18n & Tooling:** Paraglide JS, Turborepo, `oxlint`, `oxfmt`
+| [`docs/architecture.md`](./docs/architecture.md) | — | Product architecture, RBAC, D1 schema, AI/MCP design, and v1 checklist |

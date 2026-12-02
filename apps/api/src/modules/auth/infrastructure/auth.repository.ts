@@ -1,4 +1,12 @@
-import { count, createDb, eq, schema, type D1Binding } from '@learnia/db'
+import {
+  and,
+  count,
+  createDb,
+  eq,
+  inArray,
+  schema,
+  type D1Binding,
+} from '@learnia/db'
 import type { RegistrationMode } from '@learnia/domain'
 
 export function createAuthRepository(binding: D1Binding) {
@@ -43,13 +51,28 @@ export function createAuthRepository(binding: D1Binding) {
       }
     },
 
-    async findUserRoleById(userId: string): Promise<string | null> {
+    async hasEditableCourse(userId: string): Promise<boolean> {
       const [row] = await db
-        .select({ role: schema.user.role })
+        .select({ courseId: schema.courseMembers.courseId })
+        .from(schema.courseMembers)
+        .where(
+          and(
+            eq(schema.courseMembers.userId, userId),
+            inArray(schema.courseMembers.role, ['owner', 'editor']),
+          ),
+        )
+        .limit(1)
+      return Boolean(row)
+    },
+
+    async findActiveUserRoleById(userId: string): Promise<string | null> {
+      const [row] = await db
+        .select({ role: schema.user.role, banned: schema.user.banned })
         .from(schema.user)
         .where(eq(schema.user.id, userId))
         .limit(1)
-      return row?.role ?? null
+      if (!row || row.banned) return null
+      return row.role ?? null
     },
   }
 }

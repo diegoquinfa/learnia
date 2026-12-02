@@ -75,6 +75,7 @@ describe('getMeUseCase', () => {
     expect(adminMe.capabilities).toEqual({
       canCreateCourses: true,
       canManageInstance: true,
+      canAccessStudio: true,
       hasInAppAi: true,
     })
 
@@ -92,7 +93,22 @@ describe('getMeUseCase', () => {
     expect(learnerMe.capabilities).toEqual({
       canCreateCourses: false,
       canManageInstance: false,
+      canAccessStudio: false,
       hasInAppAi: false,
     })
+
+    const editorLearnerMe = getMeUseCase({
+      user: {
+        id: 'u3',
+        email: 'editor@learnia.dev',
+        name: 'Editor',
+        image: null,
+        instanceRole: 'learner',
+      },
+      hasUserAiConfig: false,
+      hasInstanceAiConfig: false,
+      hasEditableCourse: true,
+    })
+    expect(editorLearnerMe.capabilities.canAccessStudio).toBe(true)
   })
 })

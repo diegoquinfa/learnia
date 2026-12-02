@@ -1,7 +1,10 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi'
+import { createRoute } from '@hono/zod-openapi'
 import { DomainError, ERROR_CODES } from '@learnia/domain'
-import { apiErrorSchema, jsonContent } from '../../../shared/openapi'
-import type { AppEnv } from '../../../shared/types'
+import {
+  apiErrorSchema,
+  createOpenApiApp,
+  jsonContent,
+} from '../../../shared/openapi'
 import { getMeUseCase } from '../application/get-me.use-case'
 import { createAuthRepository } from '../infrastructure/auth.repository'
 import { createAuth } from '../infrastructure/better-auth.factory'
@@ -37,7 +40,7 @@ const meRoute = createRoute({
   },
 })
 
-export const authRoutes = new OpenAPIHono<AppEnv>()
+export const authRoutes = createOpenApiApp()
   .openapi(bootstrapStatusRoute, async (c) => {
     if (!c.env.DB) {
       throw new DomainError(ERROR_CODES.INTERNAL_ERROR, 500)
@@ -53,10 +56,14 @@ export const authRoutes = new OpenAPIHono<AppEnv>()
     }
 
     const repo = createAuthRepository(c.env.DB)
-    const aiConfig = await repo.getAiConfigStatus(authUser.id)
+    const [aiConfig, hasEditableCourse] = await Promise.all([
+      repo.getAiConfigStatus(authUser.id),
+      repo.hasEditableCourse(authUser.id),
+    ])
     const result = getMeUseCase({
       user: authUser,
       ...aiConfig,
+      hasEditableCourse,
     })
 
     return c.json(result, 200)

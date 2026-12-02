@@ -1,7 +1,32 @@
 export type AiChatMode = 'tutor' | 'author'
+export type TutorStyle = 'socratic' | 'qa'
+
+export const IN_APP_CHAT_TOOL_NAMES: Record<AiChatMode, ReadonlySet<string>> = {
+  author: new Set([
+    'list_my_courses',
+    'get_course_outline',
+    'get_lesson_content',
+  ]),
+  tutor: new Set([
+    'list_my_courses',
+    'get_course_outline',
+    'get_next_lesson',
+    'get_lesson_content',
+    'get_my_progress',
+  ]),
+}
+
+export function selectInAppChatTools<T extends { name: string }>(
+  tools: readonly T[],
+  mode: AiChatMode,
+): T[] {
+  const allowed = IN_APP_CHAT_TOOL_NAMES[mode]
+  return tools.filter((tool) => allowed.has(tool.name))
+}
 
 export function buildAiSystemPrompts(params: {
   mode: AiChatMode
+  tutorStyle?: TutorStyle
   courseId?: string
   lessonId?: string
 }): string[] {
@@ -11,7 +36,11 @@ export function buildAiSystemPrompts(params: {
 
   if (params.mode === 'author') {
     prompts.push(
-      'Mode: Course Authoring. Follow a two-phase workflow: (1) propose a concise, editable course outline (modules, lessons, quizzes) and ask for confirmation or edits before writing; (2) once confirmed, create or update content on demand using create_course, upsert_module, upsert_lesson, and upsert_quiz.',
+      'You only draft. You cannot save anything; the author reviews and saves in Studio. The user message defines the exact output format; reply with that output only, no preamble, no code fence around it, no confirmation question.',
+    )
+  } else if (params.tutorStyle === 'qa') {
+    prompts.push(
+      'Mode: Direct Q&A Tutor. Answer the learner directly with clear, concise explanations and concrete examples. Use read tools (get_course_outline, get_lesson_content, get_my_progress) when context is needed. Never reveal quiz answer keys directly before the learner submits an attempt.',
     )
   } else {
     prompts.push(

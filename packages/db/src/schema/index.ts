@@ -18,6 +18,11 @@ export const courses = sqliteTable('courses', {
   id: text('id').primaryKey(),
   title: text('title').notNull(),
   description: text('description').notNull().default(''),
+  coverColor: text('cover_color', {
+    enum: ['ink', 'signal', 'sand', 'moss', 'clay', 'ocean'],
+  })
+    .notNull()
+    .default('ink'),
   createdByUserId: text('created_by_user_id').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
@@ -120,6 +125,7 @@ export const quizAttempts = sqliteTable('quiz_attempts', {
   score: integer('score').notNull(),
   maxScore: integer('max_score').notNull(),
   answersJson: text('answers_json').notNull(),
+  resultsJson: text('results_json'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 })
 

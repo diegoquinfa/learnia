@@ -29,7 +29,7 @@ export function createAuth(env: ApiBindings, options?: CreateAuthOptions) {
     throw new DomainError(ERROR_CODES.INTERNAL_ERROR, 500)
   }
 
-  const baseURL = (env.BETTER_AUTH_URL ?? DEFAULT_BASE_URL).replace(/\/$/, '')
+  const baseURL = (env.BETTER_AUTH_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, '')
 
   return betterAuth({
     appName: 'Learnia',
@@ -60,6 +60,9 @@ export function createAuth(env: ApiBindings, options?: CreateAuthOptions) {
         loginPage: '/login',
         consentPage: '/consent',
         resource: `${baseURL}/api/mcp`,
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        clientRegistrationDefaultApplicationType: 'infer',
       }),
       openAPI({
         disableDefaultReference: true,

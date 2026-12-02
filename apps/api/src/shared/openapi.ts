@@ -1,4 +1,16 @@
-import { z } from '@hono/zod-openapi'
+import { OpenAPIHono, z } from '@hono/zod-openapi'
+import { DomainError, ERROR_CODES } from '@learnia/domain'
+import type { AppEnv } from './types'
+
+export function createOpenApiApp() {
+  return new OpenAPIHono<AppEnv>({
+    defaultHook: (result) => {
+      if (!result.success) {
+        throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
+      }
+    },
+  })
+}
 
 export const apiErrorSchema = z
   .object({

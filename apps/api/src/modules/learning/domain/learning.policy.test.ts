@@ -41,31 +41,43 @@ describe('learning.policy', () => {
     ).toThrowError(new DomainError(ERROR_CODES.VALIDATION_ERROR, 400))
   })
 
-  it('computes course progress percentage and next incomplete lesson', () => {
+  it('computes course progress percentage, attempted quizzes, and next item in outline order', () => {
     expect(
       computeCourseProgress({
-        orderedLessonIds: ['l1', 'l2', 'l3'],
+        orderedLessons: [
+          { id: 'l1', title: 'Lesson 1', quiz: { id: 'q1', title: 'Quiz 1' } },
+          { id: 'l2', title: 'Lesson 2', quiz: null },
+          { id: 'l3', title: 'Lesson 3', quiz: null },
+        ],
         completedLessonIds: new Set(['l1']),
+        attemptedQuizLessonIds: new Set(),
       }),
     ).toEqual({
       completedCount: 1,
       totalLessons: 3,
       percentage: 33,
       completedLessonIds: ['l1'],
+      attemptedQuizLessonIds: [],
       nextLessonId: 'l2',
+      next: { kind: 'quiz', lessonId: 'l1', title: 'Quiz 1' },
     })
 
     expect(
       computeCourseProgress({
-        orderedLessonIds: ['l1'],
+        orderedLessons: [
+          { id: 'l1', title: 'Lesson 1', quiz: { id: 'q1', title: 'Quiz 1' } },
+        ],
         completedLessonIds: new Set(['l1']),
+        attemptedQuizLessonIds: new Set(['l1']),
       }),
     ).toEqual({
       completedCount: 1,
       totalLessons: 1,
       percentage: 100,
       completedLessonIds: ['l1'],
+      attemptedQuizLessonIds: ['l1'],
       nextLessonId: null,
+      next: null,
     })
   })
 })

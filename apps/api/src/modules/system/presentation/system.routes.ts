@@ -1,6 +1,5 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
-import { jsonContent } from '../../../shared/openapi'
-import type { AppEnv } from '../../../shared/types'
+import { createRoute, z } from '@hono/zod-openapi'
+import { createOpenApiApp, jsonContent } from '../../../shared/openapi'
 
 const healthResponseSchema = z
   .object({
@@ -18,7 +17,7 @@ const healthRoute = createRoute({
   },
 })
 
-export const systemRoutes = new OpenAPIHono<AppEnv>().openapi(
+export const systemRoutes = createOpenApiApp().openapi(
   healthRoute,
   (c) => {
     return c.json({ status: 'ok' as const, service: 'learnia-api' as const }, 200)

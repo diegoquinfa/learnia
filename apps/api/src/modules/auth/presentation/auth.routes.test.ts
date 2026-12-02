@@ -67,6 +67,7 @@ describe('auth integration (Hono + Better Auth + D1)', () => {
     expect(meBody.capabilities).toEqual({
       canCreateCourses: true,
       canManageInstance: true,
+      canAccessStudio: true,
       hasInAppAi: false,
     })
 
@@ -124,5 +125,101 @@ describe('auth integration (Hono + Better Auth + D1)', () => {
       paths?: Record<string, unknown>
     }
     expect(Object.keys(authDoc.paths ?? {})).toContain('/sign-in/email')
+  })
+
+  it('computes canAccessStudio on /api/me for super_admin, creator, learner student, and learner editor (B6)', async () => {
+    const env = createBaseEnv()
+
+    const adminSignUp = await api.request(
+      '/api/auth/sign-up/email',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Admin',
+          email: 'admin@learnia.dev',
+          password: 'password-123456',
+        }),
+      },
+      env,
+    )
+    const adminCookie = adminSignUp.headers.get('set-cookie')!.split(';')[0]!
+
+    const courseRes = await api.request(
+      '/api/courses',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ title: 'Studio Access Course' }),
+      },
+      env,
+    )
+    const { id: courseId } = (await courseRes.json()) as { id: string }
+
+    async function inviteAndAccept(
+      email: string,
+      payload: Record<string, unknown>,
+    ) {
+      const inv = await api.request(
+        '/api/invites',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+          body: JSON.stringify(payload),
+        },
+        env,
+      )
+      const { token } = (await inv.json()) as { token: string }
+      const acc = await api.request(
+        `/api/invites/${token}/accept`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: email,
+            email,
+            password: 'password-123456',
+          }),
+        },
+        env,
+      )
+      return acc.headers.get('set-cookie')!.split(';')[0]!
+    }
+
+    const creatorCookie = await inviteAndAccept('creator@learnia.dev', {
+      instanceRole: 'creator',
+    })
+    const plainLearnerCookie = await inviteAndAccept('plain@learnia.dev', {
+      instanceRole: 'learner',
+    })
+    const studentCookie = await inviteAndAccept('student@learnia.dev', {
+      courseId,
+      courseRole: 'student',
+    })
+    const editorCookie = await inviteAndAccept('editor@learnia.dev', {
+      courseId,
+      courseRole: 'editor',
+    })
+
+    const cases = [
+      { label: 'super_admin', cookie: adminCookie, expected: true },
+      { label: 'creator', cookie: creatorCookie, expected: true },
+      { label: 'plain learner', cookie: plainLearnerCookie, expected: false },
+      { label: 'student learner', cookie: studentCookie, expected: false },
+      { label: 'editor learner', cookie: editorCookie, expected: true },
+    ]
+
+    for (const c of cases) {
+      const res = await api.request(
+        '/api/me',
+        { headers: { Cookie: c.cookie } },
+        env,
+      )
+      expect(res.status).toBe(200)
+      const body = (await res.json()) as {
+        capabilities: { canAccessStudio: boolean }
+      }
+      expect(body.capabilities.canAccessStudio, c.label).toBe(c.expected)
+    }
   })
 })

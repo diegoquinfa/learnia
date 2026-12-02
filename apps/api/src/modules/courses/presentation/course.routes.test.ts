@@ -195,4 +195,199 @@ describe('courses integration (Course -> Module -> Lesson -> Quiz + RBAC)', () =
     )
     expect(afterDelete.status).toBe(404)
   })
+
+  it('supports coverColor default, create, update, and validation (B4)', async () => {
+    const env = createTestEnv()
+    const adminCookie = await bootstrapAdmin(env)
+
+    // Default coverColor is ink
+    const defaultRes = await api.request(
+      '/api/courses',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ title: 'Default Cover' }),
+      },
+      env,
+    )
+    expect(defaultRes.status).toBe(201)
+    const defaultCourse = (await defaultRes.json()) as {
+      id: string
+      coverColor: string
+    }
+    expect(defaultCourse.coverColor).toBe('ink')
+
+    // Explicit coverColor on create
+    const mossRes = await api.request(
+      '/api/courses',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ title: 'Moss Cover', coverColor: 'moss' }),
+      },
+      env,
+    )
+    expect(mossRes.status).toBe(201)
+    const mossCourse = (await mossRes.json()) as {
+      id: string
+      coverColor: string
+    }
+    expect(mossCourse.coverColor).toBe('moss')
+
+    // Update coverColor via PATCH
+    const patchRes = await api.request(
+      `/api/courses/${defaultCourse.id}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ coverColor: 'ocean' }),
+      },
+      env,
+    )
+    expect(patchRes.status).toBe(200)
+    expect(((await patchRes.json()) as { coverColor: string }).coverColor).toBe(
+      'ocean',
+    )
+
+    // Returned on GET /api/courses and GET /api/courses/{courseId}
+    const listRes = await api.request(
+      '/api/courses',
+      { headers: { Cookie: adminCookie } },
+      env,
+    )
+    expect(listRes.status).toBe(200)
+    const listBody = (await listRes.json()) as {
+      courses: Array<{ id: string; coverColor: string }>
+    }
+    expect(
+      listBody.courses.find((c) => c.id === defaultCourse.id)?.coverColor,
+    ).toBe('ocean')
+
+    const getRes = await api.request(
+      `/api/courses/${defaultCourse.id}`,
+      { headers: { Cookie: adminCookie } },
+      env,
+    )
+    expect(getRes.status).toBe(200)
+    const getBody = (await getRes.json()) as { course: { coverColor: string } }
+    expect(getBody.course.coverColor).toBe('ocean')
+
+    // Invalid coverColor rejected
+    const invalidRes = await api.request(
+      `/api/courses/${defaultCourse.id}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ coverColor: 'neon-pink' }),
+      },
+      env,
+    )
+    expect(invalidRes.status).toBe(400)
+  })
+
+  it('returns canInvite on GET /api/courses/{courseId} for super_admin, owner, editor, and flagged/unflagged students (B5)', async () => {
+    const env = createTestEnv()
+    const adminCookie = await bootstrapAdmin(env)
+
+    // Invite a creator who owns the course (so super_admin is a non-member viewer)
+    const creatorInv = await api.request(
+      '/api/invites',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ instanceRole: 'creator' }),
+      },
+      env,
+    )
+    const { token: creatorToken } = (await creatorInv.json()) as {
+      token: string
+    }
+    const creatorAccept = await api.request(
+      `/api/invites/${creatorToken}/accept`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Owner',
+          email: 'owner@learnia.dev',
+          password: 'password-123456',
+        }),
+      },
+      env,
+    )
+    const ownerCookie = creatorAccept.headers.get('set-cookie')!.split(';')[0]!
+
+    const courseRes = await api.request(
+      '/api/courses',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+        body: JSON.stringify({ title: 'Invite Flags Course' }),
+      },
+      env,
+    )
+    const { id: courseId } = (await courseRes.json()) as { id: string }
+
+    async function inviteToCourse(
+      email: string,
+      courseRole: 'editor' | 'student',
+      canInvite = false,
+    ) {
+      const inv = await api.request(
+        '/api/invites',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+          body: JSON.stringify({ courseId, courseRole, canInvite }),
+        },
+        env,
+      )
+      const { token } = (await inv.json()) as { token: string }
+      const acc = await api.request(
+        `/api/invites/${token}/accept`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: email,
+            email,
+            password: 'password-123456',
+          }),
+        },
+        env,
+      )
+      return acc.headers.get('set-cookie')!.split(';')[0]!
+    }
+
+    const editorCookie = await inviteToCourse('editor@learnia.dev', 'editor')
+    const plainStudentCookie = await inviteToCourse(
+      'plain@learnia.dev',
+      'student',
+      false,
+    )
+    const flaggedStudentCookie = await inviteToCourse(
+      'flagged@learnia.dev',
+      'student',
+      true,
+    )
+
+    const cases = [
+      { label: 'super_admin', cookie: adminCookie, expected: true },
+      { label: 'owner', cookie: ownerCookie, expected: true },
+      { label: 'editor', cookie: editorCookie, expected: true },
+      { label: 'flagged student', cookie: flaggedStudentCookie, expected: true },
+      { label: 'plain student', cookie: plainStudentCookie, expected: false },
+    ]
+
+    for (const c of cases) {
+      const res = await api.request(
+        `/api/courses/${courseId}`,
+        { headers: { Cookie: c.cookie } },
+        env,
+      )
+      expect(res.status).toBe(200)
+      const body = (await res.json()) as { canInvite: boolean }
+      expect(body.canInvite, c.label).toBe(c.expected)
+    }
+  })
 })

@@ -55,7 +55,9 @@ describe('invite.policy', () => {
     ).toThrowError(new DomainError(ERROR_CODES.INVITE_EXPIRED, 410))
     expect(() =>
       assertInviteUsable(makeInvite({ maxUses: 2, usesCount: 2 }), now),
-    ).toThrowError(new DomainError(ERROR_CODES.INVITE_MAX_USES_REACHED, 410))
+    ).toThrowError(
+      new DomainError(ERROR_CODES.INVITE_MAX_USES_REACHED, 410, { maxUses: 2 }),
+    )
   })
 
   it('restricts instance invites to super_admin only', () => {

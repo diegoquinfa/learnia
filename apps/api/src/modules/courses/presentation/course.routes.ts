@@ -1,7 +1,10 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi'
-import { DomainError, ERROR_CODES } from '@learnia/domain'
-import { apiErrorSchema, jsonContent } from '../../../shared/openapi'
-import type { AppEnv } from '../../../shared/types'
+import { createRoute } from '@hono/zod-openapi'
+import { canInviteToCourse, DomainError, ERROR_CODES } from '@learnia/domain'
+import {
+  apiErrorSchema,
+  createOpenApiApp,
+  jsonContent,
+} from '../../../shared/openapi'
 import { requireAuth } from '../../auth/presentation/auth.middleware'
 import {
   assertCanCreateCourse,
@@ -16,6 +19,7 @@ import {
   courseSummarySchema,
   createCourseBodySchema,
   deletedResponseSchema,
+  listCoursesQuerySchema,
   listCoursesResponseSchema,
   updateCourseBodySchema,
 } from './course.schemas'
@@ -40,9 +44,13 @@ const listCoursesRoute = createRoute({
   path: '/courses',
   tags: ['Courses'],
   middleware: [requireAuth] as const,
+  request: {
+    query: listCoursesQuerySchema,
+  },
   responses: {
     200: jsonContent(listCoursesResponseSchema, 'Courses for authenticated user'),
     401: jsonContent(apiErrorSchema, 'Authentication required'),
+    403: jsonContent(apiErrorSchema, 'Super admin required for scope=all'),
   },
 })
 
@@ -95,7 +103,7 @@ const deleteCourseRoute = createRoute({
   },
 })
 
-export const courseRoutes = new OpenAPIHono<AppEnv>()
+export const courseRoutes = createOpenApiApp()
   .openapi(createCourseRoute, async (c) => {
     const authUser = c.get('authUser')
     if (!authUser || !c.env.DB) {
@@ -108,6 +116,7 @@ export const courseRoutes = new OpenAPIHono<AppEnv>()
     const course = await repo.createCourse({
       title: body.title,
       description: body.description,
+      coverColor: body.coverColor,
       userId: authUser.id,
       now: new Date(),
     })
@@ -127,8 +136,17 @@ export const courseRoutes = new OpenAPIHono<AppEnv>()
       throw new DomainError(ERROR_CODES.AUTH_UNAUTHORIZED, 401)
     }
 
+    const { scope } = c.req.valid('query')
     const repo = createCourseRepository(c.env.DB)
-    const courses = await repo.listCoursesForUser(authUser.id)
+    let courses: Awaited<ReturnType<typeof repo.listAllCoursesForAdmin>>
+    if (scope === 'all') {
+      if (authUser.instanceRole !== 'super_admin') {
+        throw new DomainError(ERROR_CODES.AUTH_FORBIDDEN, 403)
+      }
+      courses = await repo.listAllCoursesForAdmin(authUser.id)
+    } else {
+      courses = await repo.listCoursesForUser(authUser.id)
+    }
     return c.json(
       {
         courses: courses.map((course) => ({
@@ -148,13 +166,22 @@ export const courseRoutes = new OpenAPIHono<AppEnv>()
 
     const { courseId } = c.req.valid('param')
     const repo = createCourseRepository(c.env.DB)
-    const courseRole = await repo.getCourseRole(courseId, authUser.id)
+    const membership = await repo.getCourseMembership(courseId, authUser.id)
+    const courseRole = membership?.role ?? null
     assertCanReadCourse({ actorRole: authUser.instanceRole, courseRole })
 
     const outline = await repo.getCourseOutline(courseId)
     if (!outline) {
       throw new DomainError(ERROR_CODES.COURSE_NOT_FOUND, 404)
     }
+
+    const canInvite =
+      authUser.instanceRole === 'super_admin' ||
+      (membership !== null &&
+        canInviteToCourse({
+          courseRole: membership.role,
+          canInviteFlag: membership.canInvite,
+        }))
 
     return c.json(
       {
@@ -164,6 +191,7 @@ export const courseRoutes = new OpenAPIHono<AppEnv>()
           updatedAt: outline.course.updatedAt.toISOString(),
         },
         myRole: courseRole,
+        canInvite,
         modules: outline.modules.map((mod) => ({
           id: mod.id,
           courseId: mod.courseId,
