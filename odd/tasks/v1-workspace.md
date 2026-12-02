@@ -67,7 +67,7 @@ Local test accounts (disposable local D1 only, password `learnia-dev-1234`): `ad
 - [x] T9b: credential forms never submit by GET, page titles, 404 landmark — fe5, fe6 | risk: item 2
 - [x] T9 (F1, F2, F4): visual and accessibility pass, learning and public pages — opus low (fe5)
 - [x] T10 (F3, F5): visual and accessibility pass, admin and studio — opus low (fe6)
-- [ ] T7: cross-role end-to-end pass, independent verification, docs sync — commit: pending
+- [x] T7: cross-role end-to-end pass, independent verification, docs sync — commit: pending
 
 ## Log
 - L1: "pilla, vas a trabajar como orquestador. lo que es backend vas a delagar a sub agente antigravity neon medium. Lanzaras sub agentes de Opencode opus 5.5 low para implementar frontend. trabajarás toda la noche o hasta donde dure la sub. implementa lo que hace falta. Desde los roles super admin y el onboarding, como los demás roles documentados. vas a trabajar en automático, haz que los suba agentes usen browse para revisar lo que hacen, cambio en el front, cambio que tienen que validar visualmente."
