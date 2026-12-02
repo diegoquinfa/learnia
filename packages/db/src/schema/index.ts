@@ -1,5 +1,8 @@
 import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
+export * from './auth.schema'
+export * from './oauth.schema'
+
 export const instanceSettings = sqliteTable('instance_settings', {
   id: text('id').primaryKey(),
   registrationMode: text('registration_mode', { enum: ['invite_only', 'open'] })

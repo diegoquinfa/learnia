@@ -1,4 +1,5 @@
 import type { D1Binding } from '@learnia/db'
+import type { AuthUser } from '../modules/auth/domain/auth.policy'
 
 export type ApiBindings = {
   DB?: D1Binding
@@ -9,4 +10,7 @@ export type ApiBindings = {
 
 export type AppEnv = {
   Bindings: ApiBindings
+  Variables: {
+    authUser: AuthUser | null
+  }
 }

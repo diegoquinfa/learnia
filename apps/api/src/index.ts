@@ -1,5 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { Scalar } from '@scalar/hono-api-reference'
+import { authRoutes } from './modules/auth/presentation/auth.routes'
 import { systemRoutes } from './modules/system/presentation/system.routes'
 import { handleApiError } from './shared/errors'
 import type { ApiBindings, AppEnv } from './shared/types'
@@ -7,6 +8,7 @@ import type { ApiBindings, AppEnv } from './shared/types'
 export const api = new OpenAPIHono<AppEnv>()
   .basePath('/api')
   .route('/', systemRoutes)
+  .route('/', authRoutes)
 
 api.onError(handleApiError)
 
@@ -22,8 +24,11 @@ api.doc('/openapi.json', {
 api.get(
   '/docs',
   Scalar({
-    url: '/api/openapi.json',
     pageTitle: 'Learnia API Reference',
+    sources: [
+      { title: 'Learnia API', url: '/api/openapi.json' },
+      { title: 'Better Auth', url: '/api/auth/open-api/generate-schema' },
+    ],
   }),
 )
 

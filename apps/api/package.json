@@ -6,13 +6,11 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy --minify",
-    "cf-typegen": "wrangler types --env-interface CloudflareBindings",
     "lint": "oxlint",
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
+    "@better-auth/mcp": "^1.7.29",
     "@hono/zod-openapi": "^1.2.2",
     "@learnia/db": "workspace:*",
     "@learnia/domain": "workspace:*",
@@ -23,6 +21,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@types/node": "^22.10.2",
     "typescript": "^5.8.3",
     "wrangler": "^4.110.0"
   }
