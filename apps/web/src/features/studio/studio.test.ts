@@ -11,6 +11,7 @@ import {
   coursePermissions,
   inviteStatus,
   moveItem,
+  moveLesson,
   nextPosition,
 } from './rules'
 import { saveOutline } from './save-outline'
@@ -25,26 +26,34 @@ const quiz = (correctIndex: number) =>
   })
 
 describe('ordering', () => {
-  it('swaps neighbours and reports only the changed rows', () => {
-    const { items, changes } = moveItem(at(0, 1, 2), 'c', -1)
-    expect(items.map((item) => item.id)).toEqual(['a', 'c', 'b'])
-    expect(changes).toEqual([
+  it('swaps neighbours and renumbers ties', () => {
+    expect(moveItem(at(0, 0, 0), 'c', -1)).toEqual([
+      { id: 'a', position: 0 },
       { id: 'c', position: 1 },
       { id: 'b', position: 2 },
     ])
   })
 
-  it('repairs tied positions', () => {
-    expect(moveItem(at(0, 0, 0), 'a', 1).changes).toEqual([
-      { id: 'a', position: 1 },
-      { id: 'c', position: 2 },
-    ])
+  it('returns the same array at the edges or for unknown ids', () => {
+    const items = at(0, 1)
+    expect(moveItem(items, 'a', -1)).toBe(items)
+    expect(moveItem(items, 'b', 1)).toBe(items)
+    expect(moveItem(items, 'z', 1)).toBe(items)
   })
 
-  it('does nothing at the edges or for unknown ids', () => {
-    expect(moveItem(at(0, 1), 'a', -1).changes).toEqual([])
-    expect(moveItem(at(0, 1), 'b', 1).changes).toEqual([])
-    expect(moveItem(at(0, 1), 'z', 1).changes).toEqual([])
+  it('moves lessons inside a module, across modules and into empty ones', () => {
+    const modules = [
+      { id: 'm1', position: 0, lessons: at(0, 1) },
+      { id: 'm2', position: 1, lessons: [{ id: 'x', position: 0 }] },
+      { id: 'm3', position: 2, lessons: [] },
+    ]
+    const ids = (id: string, step: -1 | 1) =>
+      moveLesson(modules, id, step).map((mod) => mod.lessons.map((l) => l.id).join(''))
+    expect(ids('a', 1)).toEqual(['ba', 'x', ''])
+    expect(ids('b', 1)).toEqual(['a', 'bx', ''])
+    expect(ids('x', -1)).toEqual(['abx', '', ''])
+    expect(ids('x', 1)).toEqual(['ab', '', 'x'])
+    expect(moveLesson(modules, 'a', -1)).toBe(modules)
   })
 
   it('appends after the highest position, not the count', () => {

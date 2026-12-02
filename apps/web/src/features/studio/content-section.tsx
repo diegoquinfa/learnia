@@ -3,17 +3,17 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { api } from '#/shared/api/client'
+import { ApiError, api } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
 import { EmptyState, InlineError } from '#/shared/ui/feedback'
 import { rowsClass } from '#/shared/ui/page'
 import { courseQuery, useRefresh, type OutlineModule } from './api'
 import { ConfirmDialog } from './confirm-dialog'
-import { MoveButtons } from './move-buttons'
-import { moveItem, nextPosition } from './rules'
+import { MoveButtons, moveButtonId } from './move-buttons'
+import { moveItem, moveLesson, nextPosition } from './rules'
 import { TitleDialog } from './title-dialog'
 
-type Move = (step: -1 | 1, button: HTMLButtonElement) => void
+type Move = (step: -1 | 1) => void
 
 export function ContentSection({
   courseId,
@@ -25,71 +25,42 @@ export function ContentSection({
   const queryClient = useQueryClient()
   const refresh = useRefresh()
   const [announcement, setAnnouncement] = useState('')
-  const moved = useRef<HTMLButtonElement>(null)
+  const moved = useRef<string>(null)
   const reorder = useMutation({
-    mutationFn: async (changes: Array<{ path: `/${string}`; position: number }>) => {
-      for (const { path, position } of changes) await api.patch(path, { position })
-    },
+    mutationFn: (next: OutlineModule[]) =>
+      api.put(`/courses/${courseId}/order`, {
+        modules: next.map((mod) => ({
+          id: mod.id,
+          lessonIds: mod.lessons.map((lesson) => lesson.id),
+        })),
+      }),
+    onError: () => setAnnouncement(''),
     onSettled: refresh,
   })
 
-  // Moving a row in the DOM can drop focus from the button that moved it.
+  // Moving a row in the DOM drops focus; a lesson that changes module is a new row.
   useEffect(() => {
-    moved.current?.focus()
+    if (moved.current) document.getElementById(moved.current)?.focus()
     moved.current = null
   }, [modules])
 
-  function apply(
-    next: OutlineModule[],
-    changes: Array<{ path: `/${string}`; position: number }>,
-    button: HTMLButtonElement,
-    text: string,
-  ) {
-    moved.current = button
+  function apply(next: OutlineModule[], id: string, step: -1 | 1) {
+    if (reorder.isPending || next === modules) return
+    moved.current = moveButtonId(id, step)
     queryClient.setQueryData(courseQuery(courseId).queryKey, (data) =>
       data ? { ...data, modules: next } : data,
     )
-    setAnnouncement(text)
-    reorder.mutate(changes)
+    const home = next.find((mod) => mod.lessons.some((lesson) => lesson.id === id))
+    const siblings = home?.lessons ?? next
+    const place = {
+      position: siblings.findIndex((item) => item.id === id) + 1,
+      total: siblings.length,
+    }
+    setAnnouncement(
+      home ? m.studio_moved_in({ ...place, name: home.title }) : m.studio_moved(place),
+    )
+    reorder.mutate(next)
   }
-
-  const moveModule =
-    (id: string): Move =>
-    (step, button) => {
-      if (reorder.isPending) return
-      const { items, changes } = moveItem(modules, id, step)
-      apply(
-        items,
-        changes.map((change) => ({
-          path: `/courses/${courseId}/modules/${change.id}`,
-          position: change.position,
-        })),
-        button,
-        m.studio_moved({
-          position: items.findIndex((item) => item.id === id) + 1,
-          total: items.length,
-        }),
-      )
-    }
-
-  const moveLesson =
-    (mod: OutlineModule, id: string): Move =>
-    (step, button) => {
-      if (reorder.isPending) return
-      const { items, changes } = moveItem(mod.lessons, id, step)
-      apply(
-        modules.map((other) => (other.id === mod.id ? { ...mod, lessons: items } : other)),
-        changes.map((change) => ({
-          path: `/courses/${courseId}/lessons/${change.id}`,
-          position: change.position,
-        })),
-        button,
-        m.studio_moved({
-          position: items.findIndex((item) => item.id === id) + 1,
-          total: items.length,
-        }),
-      )
-    }
 
   const addModule = (
     <TitleDialog
@@ -124,7 +95,11 @@ export function ContentSection({
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      {reorder.error ? <InlineError error={reorder.error} /> : null}
+      {reorder.error instanceof ApiError && reorder.error.status === 400 ? (
+        <InlineError>{m.studio_order_changed()}</InlineError>
+      ) : reorder.error ? (
+        <InlineError error={reorder.error} />
+      ) : null}
       <ol className="flex w-full flex-col gap-10">
         {modules.map((mod, index) => (
           <li key={mod.id}>
@@ -133,8 +108,8 @@ export function ContentSection({
               mod={mod}
               index={index}
               count={modules.length}
-              onMove={moveModule(mod.id)}
-              onMoveLesson={(id) => moveLesson(mod, id)}
+              onMove={(step) => apply(moveItem(modules, mod.id, step), mod.id, step)}
+              onMoveLesson={(id) => (step) => apply(moveLesson(modules, id, step), id, step)}
             />
           </li>
         ))}
@@ -172,7 +147,13 @@ function ModuleBlock({
           {mod.title}
         </h3>
         <div className="-ml-3 flex shrink-0 sm:ml-0">
-          <MoveButtons name={mod.title} index={index} count={count} onMove={onMove} />
+          <MoveButtons
+            id={mod.id}
+            name={mod.title}
+            isFirst={index === 0}
+            isLast={index === count - 1}
+            onMove={onMove}
+          />
           <TitleDialog
             trigger={
               <Button variant="ghost" size="icon">
@@ -228,9 +209,10 @@ function ModuleBlock({
             </Link>
             <div className="-ml-3 flex shrink-0 sm:ml-0">
               <MoveButtons
+                id={lesson.id}
                 name={lesson.title}
-                index={position}
-                count={mod.lessons.length}
+                isFirst={index === 0 && position === 0}
+                isLast={index === count - 1 && position === mod.lessons.length - 1}
                 onMove={onMoveLesson(lesson.id)}
               />
               <ConfirmDialog

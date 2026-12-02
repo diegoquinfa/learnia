@@ -138,5 +138,13 @@
   "studio_error_option_required": "Enter the option.",
   "studio_error_correct_required": "Select the correct option.",
   "studio_error_questions_required": "Add at least one question.",
-  "studio_error_number_range": "Enter a whole number from {min} to {max}."
+  "studio_error_number_range": "Enter a whole number from {min} to {max}.",
+  "studio_moved_in": "Moved to position {position} of {total} in {name}",
+  "studio_order_changed": "The course content changed while you were reordering. The current order is shown: try again.",
+  "studio_quiz_delete": "Delete quiz",
+  "studio_quiz_delete_body": "Deletes its questions and every past attempt by all members. This cannot be undone.",
+  "studio_my_courses": "My courses",
+  "studio_all_courses": "All courses",
+  "studio_all_courses_empty": "This instance has no courses yet",
+  "studio_role_none": "Not a member"
 }

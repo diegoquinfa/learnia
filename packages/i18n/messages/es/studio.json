@@ -138,5 +138,13 @@
   "studio_error_option_required": "Escribe la opción.",
   "studio_error_correct_required": "Marca la opción correcta.",
   "studio_error_questions_required": "Añade al menos una pregunta.",
-  "studio_error_number_range": "Escribe un número entero entre {min} y {max}."
+  "studio_error_number_range": "Escribe un número entero entre {min} y {max}.",
+  "studio_moved_in": "Movido a la posición {position} de {total} en {name}",
+  "studio_order_changed": "El contenido del curso cambió mientras lo reordenabas. Se muestra el orden actual: inténtalo de nuevo.",
+  "studio_quiz_delete": "Eliminar cuestionario",
+  "studio_quiz_delete_body": "Elimina sus preguntas y todos los intentos anteriores de todos los miembros. No se puede deshacer.",
+  "studio_my_courses": "Mis cursos",
+  "studio_all_courses": "Todos los cursos",
+  "studio_all_courses_empty": "Esta instancia todavía no tiene cursos",
+  "studio_role_none": "Sin ser miembro"
 }

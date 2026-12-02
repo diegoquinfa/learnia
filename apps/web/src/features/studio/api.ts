@@ -11,6 +11,9 @@ export type Course = {
   updatedAt: string
 }
 
+/** `myRole` is null only in the list of every course. */
+export type ListedCourse = Course & { myRole: CourseRole | null }
+
 export type OutlineLesson = {
   id: string
   title: string
@@ -73,7 +76,13 @@ export type Invite = {
 export const myCoursesQuery = queryOptions({
   queryKey: ['studio', 'courses'],
   queryFn: () =>
-    api.get<{ courses: Array<Course & { myRole: CourseRole }> }>('/courses'),
+    api.get<{ courses: ListedCourse[] }>('/courses'),
+})
+
+/** Every course of the instance. Super admins only. */
+export const allCoursesQuery = queryOptions({
+  queryKey: ['studio', 'courses', 'all'],
+  queryFn: () => api.get<{ courses: ListedCourse[] }>('/courses?scope=all'),
 })
 
 export const courseQuery = (courseId: string) =>

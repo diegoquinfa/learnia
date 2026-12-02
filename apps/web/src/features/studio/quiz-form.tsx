@@ -9,6 +9,7 @@ import { submitThenChange, useAppForm } from '#/shared/ui/form'
 import { parseQuizDraft, quizPrompt, type QuizDraft } from './ai-draft'
 import { AiDraftBox } from './ai-draft-box'
 import { useRefresh, type Quiz } from './api'
+import { ConfirmDialog } from './confirm-dialog'
 import { SaveStatus } from './course-form'
 import type { LessonSectionProps } from './lesson-form'
 import { MoveButtons } from './move-buttons'
@@ -107,9 +108,10 @@ export function QuizForm({
                       <span className="label-mono text-muted-foreground">{number}</span>
                       <span className="flex">
                         <MoveButtons
+                          id={`question-${i}`}
                           name={number}
-                          index={i}
-                          count={questions.length}
+                          isFirst={i === 0}
+                          isLast={i === questions.length - 1}
                           onMove={(step) => void list.moveValue(i, i + step)}
                         />
                         <Button
@@ -239,10 +241,24 @@ export function QuizForm({
           )}
         </form.AppField>
         {error ? <InlineError error={error} /> : null}
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <form.AppForm>
             <form.SubmitButton>{m.studio_quiz_save()}</form.SubmitButton>
           </form.AppForm>
+          {lesson.quiz ? (
+            <ConfirmDialog
+              trigger={<Button variant="destructive">{m.studio_quiz_delete()}</Button>}
+              title={m.studio_delete_named({ name: lesson.quiz.title })}
+              description={m.studio_quiz_delete_body()}
+              confirmLabel={m.studio_quiz_delete()}
+              onConfirm={async () => {
+                await api.delete(`/courses/${courseId}/lessons/${lessonId}/quiz`)
+                await refresh()
+                form.reset(toValues(null, lesson.title))
+                setSaved(false)
+              }}
+            />
+          ) : null}
           <SaveStatus dirty={formDirty} saved={saved} />
         </div>
       </form>
