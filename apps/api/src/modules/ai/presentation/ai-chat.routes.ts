@@ -19,7 +19,7 @@ import {
 } from '../../courses/domain/course.policy'
 import { createCourseRepository } from '../../courses/infrastructure/course.repository'
 import { createLearningRepository } from '../../learning/infrastructure/learning.repository'
-import { createLearniaTools } from '../../mcp/application/learnia-tools'
+import { createLearniaTools } from '../../mcp/presentation/learnia-tools'
 import { resolveAiProviderConfig } from '../application/resolve-ai-provider'
 import {
   buildAiSystemPrompts,

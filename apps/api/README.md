@@ -23,9 +23,9 @@ Inside each module, dependencies point inward:
 `presentation/` → `application/` → `domain/` ← `infrastructure/`
 
 - **`domain/`**: pure rules and policies (no Hono or Drizzle imports).
-- **`application/`**: use cases and shared tool definitions.
+- **`application/`**: use cases.
 - **`infrastructure/`**: Drizzle/D1 repositories and external adapters.
-- **`presentation/`**: OpenAPI Hono routes built with `createOpenApiApp()` and Zod schemas.
+- **`presentation/`**: OpenAPI Hono routes built with `createOpenApiApp()`, Zod schemas, and MCP tool definitions.
 
 ## Required Bindings & Secrets
 

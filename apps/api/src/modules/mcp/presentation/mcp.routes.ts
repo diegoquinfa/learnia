@@ -6,7 +6,7 @@ import { createOpenApiApp } from '../../../shared/openapi'
 import { normalizeInstanceRole } from '../../auth/domain/auth.policy'
 import { createAuthRepository } from '../../auth/infrastructure/auth.repository'
 import { createAuth } from '../../auth/infrastructure/better-auth.factory'
-import { createLearniaTools, type McpActor } from '../application/learnia-tools'
+import { createLearniaTools, type McpActor } from './learnia-tools'
 
 const DEFAULT_BASE_URL = 'http://localhost:3000'
 

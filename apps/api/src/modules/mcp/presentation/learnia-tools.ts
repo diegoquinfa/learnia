@@ -14,11 +14,60 @@ import {
 } from '../../courses/domain/course.policy'
 import { createCourseRepository } from '../../courses/infrastructure/course.repository'
 import {
+  courseIdParamSchema,
+  createCourseBodySchema,
+  createLessonBodySchema,
+  createModuleBodySchema,
+  lessonIdParamSchema,
+  moduleIdParamSchema,
+  upsertQuizBodySchema,
+} from '../../courses/presentation/course.schemas'
+import {
   buildStoredAttemptResults,
   computeCourseProgress,
   gradeQuizSubmission,
 } from '../../learning/domain/learning.policy'
 import { createLearningRepository } from '../../learning/infrastructure/learning.repository'
+import {
+  setLessonProgressBodySchema,
+  submitQuizAttemptBodySchema,
+  upsertLessonNoteBodySchema,
+} from '../../learning/presentation/learning.schemas'
+
+const emptyInputSchema = z.object({})
+const submitQuizAttemptInputSchema = lessonIdParamSchema.extend(
+  submitQuizAttemptBodySchema.shape,
+)
+const markLessonCompletedInputSchema = lessonIdParamSchema.extend({
+  completed: setLessonProgressBodySchema.shape.completed.default(true),
+})
+const saveLessonNoteInputSchema = lessonIdParamSchema.extend(
+  upsertLessonNoteBodySchema.shape,
+)
+const createCourseInputSchema = createCourseBodySchema.pick({
+  title: true,
+  description: true,
+})
+const upsertModuleInputSchema = courseIdParamSchema
+  .extend(createModuleBodySchema.shape)
+  .extend({ moduleId: moduleIdParamSchema.shape.moduleId.optional() })
+const upsertLessonInputSchema = moduleIdParamSchema
+  .extend(createLessonBodySchema.shape)
+  .extend({ lessonId: lessonIdParamSchema.shape.lessonId.optional() })
+const upsertQuizInputSchema = lessonIdParamSchema.extend(
+  upsertQuizBodySchema.shape,
+)
+
+function parseToolInput<T extends z.ZodType>(
+  schema: T,
+  input: unknown,
+): z.output<T> {
+  const parsed = schema.safeParse(input)
+  if (!parsed.success) {
+    throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
+  }
+  return parsed.data
+}
 
 export type McpActor = {
   id: string
@@ -36,7 +85,7 @@ export function createLearniaTools(params: {
   const listMyCourses = toolDefinition({
     name: 'list_my_courses',
     description: 'List all courses the authenticated user is enrolled in or owns.',
-    inputSchema: z.object({}),
+    inputSchema: emptyInputSchema,
   }).server(async () => {
     const courses = await courseRepo.listCoursesForUser(actor.id)
     return {
@@ -52,8 +101,9 @@ export function createLearniaTools(params: {
   const getCourseOutline = toolDefinition({
     name: 'get_course_outline',
     description: 'Get the ordered modules, lessons, and quiz summaries for a course.',
-    inputSchema: z.object({ courseId: z.string().min(1) }),
-  }).server(async ({ courseId }) => {
+    inputSchema: courseIdParamSchema,
+  }).server(async (rawInput) => {
+    const { courseId } = parseToolInput(courseIdParamSchema, rawInput)
     const courseRole = await courseRepo.getCourseRole(courseId, actor.id)
     assertCanReadCourse({ actorRole: actor.instanceRole, courseRole })
     const outline = await courseRepo.getCourseOutline(courseId)
@@ -81,8 +131,9 @@ export function createLearniaTools(params: {
   const getMyProgress = toolDefinition({
     name: 'get_my_progress',
     description: 'Get completion percentage, completed lessons, and next lesson for a course.',
-    inputSchema: z.object({ courseId: z.string().min(1) }),
-  }).server(async ({ courseId }) => {
+    inputSchema: courseIdParamSchema,
+  }).server(async (rawInput) => {
+    const { courseId } = parseToolInput(courseIdParamSchema, rawInput)
     const courseRole = await courseRepo.getCourseRole(courseId, actor.id)
     assertCanReadCourse({ actorRole: actor.instanceRole, courseRole })
     const data = await learningRepo.getCourseProgressData(courseId, actor.id)
@@ -92,8 +143,9 @@ export function createLearniaTools(params: {
   const getNextLesson = toolDefinition({
     name: 'get_next_lesson',
     description: 'Get the next uncompleted lesson in a course for the authenticated user.',
-    inputSchema: z.object({ courseId: z.string().min(1) }),
-  }).server(async ({ courseId }) => {
+    inputSchema: courseIdParamSchema,
+  }).server(async (rawInput) => {
+    const { courseId } = parseToolInput(courseIdParamSchema, rawInput)
     const courseRole = await courseRepo.getCourseRole(courseId, actor.id)
     assertCanReadCourse({ actorRole: actor.instanceRole, courseRole })
     const data = await learningRepo.getCourseProgressData(courseId, actor.id)
@@ -115,11 +167,9 @@ export function createLearniaTools(params: {
   const getLessonContent = toolDefinition({
     name: 'get_lesson_content',
     description: 'Read a lesson markdown content and its quiz questions.',
-    inputSchema: z.object({
-      courseId: z.string().min(1),
-      lessonId: z.string().min(1),
-    }),
-  }).server(async ({ courseId, lessonId }) => {
+    inputSchema: lessonIdParamSchema,
+  }).server(async (rawInput) => {
+    const { courseId, lessonId } = parseToolInput(lessonIdParamSchema, rawInput)
     const courseRole = await courseRepo.getCourseRole(courseId, actor.id)
     assertCanReadCourse({ actorRole: actor.instanceRole, courseRole })
     const detail = await courseRepo.getLessonDetail(courseId, lessonId)
@@ -153,12 +203,12 @@ export function createLearniaTools(params: {
   const submitQuizAttempt = toolDefinition({
     name: 'submit_quiz_attempt',
     description: 'Submit selected option indices for a lesson quiz and receive score + feedback.',
-    inputSchema: z.object({
-      courseId: z.string().min(1),
-      lessonId: z.string().min(1),
-      answers: z.array(z.number().int().min(0)).min(1),
-    }),
-  }).server(async ({ courseId, lessonId, answers }) => {
+    inputSchema: submitQuizAttemptInputSchema,
+  }).server(async (rawInput) => {
+    const { courseId, lessonId, answers } = parseToolInput(
+      submitQuizAttemptInputSchema,
+      rawInput,
+    )
     const courseRole = await courseRepo.getCourseRole(courseId, actor.id)
     assertCanReadCourse({ actorRole: actor.instanceRole, courseRole })
     if (!(await learningRepo.lessonBelongsToCourse(courseId, lessonId))) {
@@ -185,12 +235,12 @@ export function createLearniaTools(params: {
   const markLessonCompleted = toolDefinition({
     name: 'mark_lesson_completed',
     description: 'Mark a lesson as completed or incomplete for the authenticated user.',
-    inputSchema: z.object({
-      courseId: z.string().min(1),
-      lessonId: z.string().min(1),
-      completed: z.boolean().default(true),
-    }),
-  }).server(async ({ courseId, lessonId, completed = true }) => {
+    inputSchema: markLessonCompletedInputSchema,
+  }).server(async (rawInput) => {
+    const { courseId, lessonId, completed } = parseToolInput(
+      markLessonCompletedInputSchema,
+      rawInput,
+    )
     const courseRole = await courseRepo.getCourseRole(courseId, actor.id)
     assertCanReadCourse({ actorRole: actor.instanceRole, courseRole })
     if (!(await learningRepo.lessonBelongsToCourse(courseId, lessonId))) {
@@ -208,12 +258,12 @@ export function createLearniaTools(params: {
   const saveLessonNote = toolDefinition({
     name: 'save_lesson_note',
     description: 'Save a personal markdown note for a lesson.',
-    inputSchema: z.object({
-      courseId: z.string().min(1),
-      lessonId: z.string().min(1),
-      contentMarkdown: z.string().max(50_000),
-    }),
-  }).server(async ({ courseId, lessonId, contentMarkdown }) => {
+    inputSchema: saveLessonNoteInputSchema,
+  }).server(async (rawInput) => {
+    const { courseId, lessonId, contentMarkdown } = parseToolInput(
+      saveLessonNoteInputSchema,
+      rawInput,
+    )
     const courseRole = await courseRepo.getCourseRole(courseId, actor.id)
     assertCanReadCourse({ actorRole: actor.instanceRole, courseRole })
     if (!(await learningRepo.lessonBelongsToCourse(courseId, lessonId))) {
@@ -231,11 +281,12 @@ export function createLearniaTools(params: {
   const createCourse = toolDefinition({
     name: 'create_course',
     description: 'Create a new course (requires creator or super_admin role).',
-    inputSchema: z.object({
-      title: z.string().trim().min(1).max(200),
-      description: z.string().max(2000).default(''),
-    }),
-  }).server(async ({ title, description = '' }) => {
+    inputSchema: createCourseInputSchema,
+  }).server(async (rawInput) => {
+    const { title, description } = parseToolInput(
+      createCourseInputSchema,
+      rawInput,
+    )
     assertCanCreateCourse(actor.instanceRole)
     const course = await courseRepo.createCourse({
       title,
@@ -249,13 +300,12 @@ export function createLearniaTools(params: {
   const upsertModule = toolDefinition({
     name: 'upsert_module',
     description: 'Create or update a module inside a course (owner/editor/super_admin).',
-    inputSchema: z.object({
-      courseId: z.string().min(1),
-      moduleId: z.string().min(1).optional(),
-      title: z.string().trim().min(1).max(200),
-      position: z.number().int().min(0).default(0),
-    }),
-  }).server(async ({ courseId, moduleId, title, position = 0 }) => {
+    inputSchema: upsertModuleInputSchema,
+  }).server(async (rawInput) => {
+    const { courseId, moduleId, title, position } = parseToolInput(
+      upsertModuleInputSchema,
+      rawInput,
+    )
     const courseRole = await courseRepo.getCourseRole(courseId, actor.id)
     assertCanEditCourse({ actorRole: actor.instanceRole, courseRole })
     if (moduleId) {
@@ -265,6 +315,9 @@ export function createLearniaTools(params: {
       })
       if (!updated) throw new DomainError(ERROR_CODES.COURSE_NOT_FOUND, 404)
       return { id: updated.id, title: updated.title, position: updated.position }
+    }
+    if (!(await courseRepo.findCourseById(courseId))) {
+      throw new DomainError(ERROR_CODES.COURSE_NOT_FOUND, 404)
     }
     const created = await courseRepo.createModule({
       courseId,
@@ -278,25 +331,15 @@ export function createLearniaTools(params: {
   const upsertLesson = toolDefinition({
     name: 'upsert_lesson',
     description: 'Create or update a lesson inside a module (owner/editor/super_admin).',
-    inputSchema: z.object({
-      courseId: z.string().min(1),
-      moduleId: z.string().min(1),
-      lessonId: z.string().min(1).optional(),
-      title: z.string().trim().min(1).max(200),
-      contentMarkdown: z.string().default(''),
-      position: z.number().int().min(0).default(0),
-    }),
-  }).server(
-    async ({
-      courseId,
-      moduleId,
-      lessonId,
-      title,
-      contentMarkdown = '',
-      position = 0,
-    }) => {
+    inputSchema: upsertLessonInputSchema,
+  }).server(async (rawInput) => {
+    const { courseId, moduleId, lessonId, title, contentMarkdown, position } =
+      parseToolInput(upsertLessonInputSchema, rawInput)
     const courseRole = await courseRepo.getCourseRole(courseId, actor.id)
     assertCanEditCourse({ actorRole: actor.instanceRole, courseRole })
+    if (!(await courseRepo.moduleBelongsToCourse(courseId, moduleId))) {
+      throw new DomainError(ERROR_CODES.COURSE_NOT_FOUND, 404)
+    }
     if (lessonId) {
       const updated = await courseRepo.updateLesson(
         courseId,
@@ -306,9 +349,6 @@ export function createLearniaTools(params: {
       )
       if (!updated) throw new DomainError(ERROR_CODES.LESSON_NOT_FOUND, 404)
       return { id: updated.id, title: updated.title, position: updated.position }
-    }
-    if (!(await courseRepo.moduleBelongsToCourse(courseId, moduleId))) {
-      throw new DomainError(ERROR_CODES.COURSE_NOT_FOUND, 404)
     }
     const created = await courseRepo.createLesson({
       moduleId,
@@ -323,22 +363,12 @@ export function createLearniaTools(params: {
   const upsertQuiz = toolDefinition({
     name: 'upsert_quiz',
     description: 'Create or replace a lesson quiz with questions (owner/editor/super_admin).',
-    inputSchema: z.object({
-      courseId: z.string().min(1),
-      lessonId: z.string().min(1),
-      title: z.string().trim().min(1).max(200),
-      questions: z
-        .array(
-          z.object({
-            prompt: z.string().trim().min(1),
-            options: z.array(z.string().trim().min(1)).min(2).max(6),
-            correctIndex: z.number().int().min(0),
-            explanation: z.string().optional(),
-          }),
-        )
-        .min(1),
-    }),
-  }).server(async ({ courseId, lessonId, title, questions }) => {
+    inputSchema: upsertQuizInputSchema,
+  }).server(async (rawInput) => {
+    const { courseId, lessonId, title, questions } = parseToolInput(
+      upsertQuizInputSchema,
+      rawInput,
+    )
     const courseRole = await courseRepo.getCourseRole(courseId, actor.id)
     assertCanEditCourse({ actorRole: actor.instanceRole, courseRole })
     const quiz = await courseRepo.upsertLessonQuiz({

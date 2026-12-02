@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { api } from '../../../index'
 import { createTestEnv } from '../../../test-utils/memory-d1'
-import { createLearniaTools } from '../../mcp/application/learnia-tools'
+import { createLearniaTools } from '../../mcp/presentation/learnia-tools'
 import { selectInAppChatTools } from '../domain/ai-prompt.policy'
 import { createAiTextAdapter } from '../infrastructure/ai-adapter.factory'
 

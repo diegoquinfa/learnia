@@ -102,7 +102,7 @@ Course content (shared template) is strictly separated from per-user learning st
 
 ### Unified Tool Surface (`@tanstack/ai` + `@tanstack/ai-mcp` + `@better-auth/mcp`)
 
-Tools are authored once using TanStack AI `toolDefinition()` in `apps/api/src/modules/mcp/application/learnia-tools.ts` and exposed through:
+Tools are authored once using TanStack AI `toolDefinition()` in `apps/api/src/modules/mcp/presentation/learnia-tools.ts` and exposed through:
 - **In-app AI (`POST /api/ai/chat`)**: strictly read-only. `mode: "tutor"` (`tutorStyle: "socratic" | "qa"`) registers only the 5 read tools; `mode: "author"` registers only 3 read tools (`list_my_courses`, `get_course_outline`, `get_lesson_content`) and drafts content for the author to review and save in Studio. No write tools are registered in-app.
 - **External MCP server (`@tanstack/ai-mcp` `createMCPServer`)**: mounted at `/api/mcp` behind `@better-auth/mcp` OAuth 2.1 authorization (`jwt()` + `mcp()`), with `/.well-known/*` discovery routes served by the Worker with public CORS. Dynamic client registration (`/api/auth/oauth2/register`) is open for public PKCE clients; every token grant requires PKCE, login (`/login`), and explicit user consent (`/consent`), and banned users receive `401` on every request.
 
