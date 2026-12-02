@@ -98,7 +98,9 @@ function QuizForm({
   const form = useRef<HTMLFormElement>(null)
   const [selected, setSelected] = useState<Record<string, number>>({})
   const [missing, setMissing] = useState<number>()
+  const mutationKey = ['quiz-submit', lessonId]
   const submit = useMutation({
+    mutationKey,
     mutationFn: (answers: number[]) =>
       api.post<QuizResult>(`${lessonPath(courseId, lessonId)}/quiz/attempts`, {
         answers,
@@ -121,6 +123,8 @@ function QuizForm({
         className="flex flex-col gap-12"
         onSubmit={(event) => {
           event.preventDefault()
+          // The cache knows at once; `isPending` waits for the next render.
+          if (queryClient.isMutating({ mutationKey })) return
           const outcome = collectAnswers(quiz.questions, selected)
           if ('answers' in outcome) {
             setMissing(undefined)
@@ -135,7 +139,6 @@ function QuizForm({
         {quiz.questions.map((question, index) => (
           <fieldset
             key={question.id}
-            disabled={submit.isPending}
             className="flex min-w-0 flex-col"
             aria-describedby={missing === index ? 'quiz-missing' : undefined}
           >
@@ -178,7 +181,12 @@ function QuizForm({
         )}
         {submit.error ? <InlineError error={submit.error} /> : null}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={submit.isPending} aria-busy={submit.isPending}>
+          <Button
+            type="submit"
+            // Not `disabled`: that would drop keyboard focus when the request fails.
+            aria-disabled={submit.isPending}
+            aria-busy={submit.isPending}
+          >
             {m.learning_quiz_submit()}
           </Button>
           <Button asChild variant="ghost">

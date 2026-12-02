@@ -3,6 +3,7 @@ import { Link, useRouter, type ErrorComponentProps } from '@tanstack/react-route
 import { Button } from '../ui/button'
 import { EmptyState, InlineError, Skeleton } from '../ui/feedback'
 import { Page, PageHeader } from '../ui/page'
+import { Lockup } from './lockup'
 
 export function PendingPage() {
   return (
@@ -39,6 +40,20 @@ export function NotFoundPage() {
         }
       />
     </Page>
+  )
+}
+
+/** Unknown URLs render outside the shell, which owns the landmark and the lockup elsewhere. */
+export function RootNotFoundPage() {
+  return (
+    <>
+      <header className="container-page pt-8">
+        <Lockup />
+      </header>
+      <main>
+        <NotFoundPage />
+      </main>
+    </>
   )
 }
 

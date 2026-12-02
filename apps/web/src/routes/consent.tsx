@@ -1,3 +1,4 @@
+import { m } from '@learnia/i18n/messages'
 import { createFileRoute } from '@tanstack/react-router'
 import {
   ConsentPage,
@@ -7,6 +8,7 @@ import {
 import { requireUser } from '#/shared/auth/session'
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
+import { pageTitle } from '#/shared/lib/page-title'
 
 export const Route = createFileRoute('/consent')({
   // Every param stays: Better Auth verifies the signed query as a whole.
@@ -19,6 +21,8 @@ export const Route = createFileRoute('/consent')({
     deps.clientId
       ? context.queryClient.ensureQueryData(oauthClientQuery(deps.clientId))
       : null,
+  head: ({ loaderData }) =>
+    pageTitle(loaderData ? m.auth_consent_title() : m.auth_consent_invalid_title()),
   component: Consent,
 })
 

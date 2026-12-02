@@ -109,7 +109,9 @@ function LeaveDialog({
 }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const mutationKey = ['course-leave', courseId]
   const leave = useMutation({
+    mutationKey,
     mutationFn: () =>
       api.delete(
         `/courses/${encodeURIComponent(courseId)}/members/${encodeURIComponent(userId)}`,
@@ -142,8 +144,13 @@ function LeaveDialog({
           </DialogClose>
           <Button
             variant="destructive"
-            disabled={leave.isPending}
-            onClick={() => leave.mutate()}
+            // Not `disabled`: that would drop keyboard focus.
+            aria-disabled={leave.isPending}
+            aria-busy={leave.isPending}
+            onClick={() => {
+              // The cache knows at once; `isPending` waits for the next render.
+              if (!queryClient.isMutating({ mutationKey })) leave.mutate()
+            }}
           >
             {m.learning_leave()}
           </Button>

@@ -1,7 +1,9 @@
+import { m } from '@learnia/i18n/messages'
 import { createFileRoute } from '@tanstack/react-router'
 import { LessonPage } from '#/features/learning/lesson-page'
 import { loadCourse, lessonQuery, noteQuery } from '#/features/learning/queries'
 import { LearningError, ReadingPending } from '#/features/learning/states'
+import { pageTitle } from '#/shared/lib/page-title'
 
 export const Route = createFileRoute('/_app/courses/$courseId/lessons/$lessonId/')({
   staticData: { reading: true },
@@ -11,6 +13,7 @@ export const Route = createFileRoute('/_app/courses/$courseId/lessons/$lessonId/
       queryClient.ensureQueryData(lessonQuery(courseId, lessonId)),
       queryClient.ensureQueryData(noteQuery(courseId, lessonId)),
     ]),
+  head: ({ loaderData }) => pageTitle(loaderData?.[1].title ?? m.common_lesson()),
   component: RouteComponent,
   pendingComponent: ReadingPending,
   errorComponent: LearningError,

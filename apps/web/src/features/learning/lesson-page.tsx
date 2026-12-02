@@ -78,7 +78,9 @@ function CompleteButton({ courseId, lessonId }: LessonIds) {
   const queryClient = useQueryClient()
   const { data: progress } = useSuspenseQuery(progressQuery(courseId))
   const completed = progress.completedLessonIds.includes(lessonId)
+  const mutationKey = ['lesson-progress', lessonId]
   const toggle = useMutation({
+    mutationKey,
     mutationFn: () =>
       api.put(`${lessonPath(courseId, lessonId)}/progress`, { completed: !completed }),
     onSuccess: () => invalidateLearning(queryClient),
@@ -98,7 +100,8 @@ function CompleteButton({ courseId, lessonId }: LessonIds) {
           aria-disabled={toggle.isPending}
           aria-busy={toggle.isPending}
           onClick={() => {
-            if (!toggle.isPending) toggle.mutate()
+            // The cache knows at once; `isPending` waits for the next render.
+            if (!queryClient.isMutating({ mutationKey })) toggle.mutate()
           }}
         >
           {completed ? m.learning_mark_incomplete() : m.learning_mark_completed()}
