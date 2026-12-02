@@ -4,15 +4,15 @@ import { PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
+import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { InlineError } from '#/shared/ui/feedback'
+import { focusBefore } from '#/shared/ui/focus'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
 import { parseQuizDraft, quizPrompt, type QuizDraft } from './ai-draft'
 import { AiDraftBox } from './ai-draft-box'
 import { useRefresh, type Quiz } from './api'
-import { ConfirmDialog } from './confirm-dialog'
 import { SaveStatus } from './course-form'
 import type { LessonSectionProps } from './lesson-form'
-import { focusBefore } from './focus'
 import { MoveButtons, moveButtonId } from './move-buttons'
 import { correctIndexAfterRemoval } from './rules'
 import { quizFormSchema } from './schemas'
@@ -258,10 +258,13 @@ export function QuizForm({
           </form.AppForm>
           {lesson.quiz ? (
             <ConfirmDialog
+              destructive
               trigger={<Button variant="destructive">{m.studio_quiz_delete()}</Button>}
-              title={m.studio_delete_named({ name: lesson.quiz.title })}
-              description={m.studio_quiz_delete_body()}
-              confirmLabel={m.studio_quiz_delete()}
+              copy={{
+                title: m.studio_delete_named({ name: lesson.quiz.title }),
+                description: m.studio_quiz_delete_body(),
+                confirm: m.studio_quiz_delete(),
+              }}
               onConfirm={async () => {
                 await api.delete(`/courses/${courseId}/lessons/${lessonId}/quiz`)
                 await refresh()

@@ -15,12 +15,13 @@ import {
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
 import { api } from '#/shared/api/client'
 import { cn } from '#/shared/lib/utils'
+import { Button } from '#/shared/ui/button'
+import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { EmptyState, InlineError, Skeleton } from '#/shared/ui/feedback'
 import { Field } from '#/shared/ui/field'
 import { Input } from '#/shared/ui/input'
 import { Select } from '#/shared/ui/select'
 import { AdminLayout, AdminRowsPending } from './admin-layout'
-import { ConfirmDialog } from './confirm-dialog'
 import { formatDate, roleLabel, roleOptions } from './labels'
 import { adminUsersQuery, type AdminUser, type AssignableRole } from './queries'
 
@@ -250,8 +251,11 @@ function BanCell({ user }: { user: AdminUser }) {
   const { name } = user
   return user.banned ? (
     <ConfirmDialog
-      trigger={m.admin_unban()}
-      triggerLabel={m.admin_unban_user({ name })}
+      trigger={
+        <Button variant="outline" aria-label={m.admin_unban_user({ name })}>
+          {m.admin_unban()}
+        </Button>
+      }
       copy={{
         title: m.admin_unban_user({ name }),
         description: m.admin_unban_body(),
@@ -261,9 +265,11 @@ function BanCell({ user }: { user: AdminUser }) {
     />
   ) : (
     <ConfirmDialog
-      destructive
-      trigger={m.admin_ban()}
-      triggerLabel={m.admin_ban_user({ name })}
+      trigger={
+        <Button variant="destructive" aria-label={m.admin_ban_user({ name })}>
+          {m.admin_ban()}
+        </Button>
+      }
       copy={{
         title: m.admin_ban_user({ name }),
         description: m.admin_ban_body(),

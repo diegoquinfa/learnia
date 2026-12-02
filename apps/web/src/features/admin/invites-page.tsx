@@ -3,10 +3,10 @@ import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { api } from '#/shared/api/client'
 import { cn } from '#/shared/lib/utils'
 import { Button } from '#/shared/ui/button'
+import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { EmptyState } from '#/shared/ui/feedback'
 import { rowsClass } from '#/shared/ui/page'
 import { AdminLayout, AdminRowsPending } from './admin-layout'
-import { ConfirmDialog } from './confirm-dialog'
 import { CreateInviteDialog } from './create-invite-dialog'
 import { inviteStatus, type Invite, type InviteStatus } from './invite'
 import { formatDateTime, roleLabel } from './labels'
@@ -81,9 +81,14 @@ function InviteRow({ invite }: { invite: Invite }) {
       </div>
       {status === 'active' ? (
         <ConfirmDialog
-          destructive
-          trigger={m.admin_invite_revoke()}
-          triggerLabel={`${m.admin_invite_revoke()}: ${role}`}
+          trigger={
+            <Button
+              variant="destructive"
+              aria-label={`${m.admin_invite_revoke()}: ${role}`}
+            >
+              {m.admin_invite_revoke()}
+            </Button>
+          }
           copy={{
             title: m.admin_invite_revoke_title({ role }),
             description: m.admin_invite_revoke_body(),

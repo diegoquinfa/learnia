@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { z } from 'zod'
 import { api } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
+import { CopyField } from '#/shared/ui/copy-field'
 import {
   Dialog,
   DialogClose,
@@ -13,7 +14,6 @@ import {
 } from '#/shared/ui/dialog'
 import { InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
-import { CopyField } from './copy-field'
 
 const ACCESS = {
   student: { courseRole: 'student', canInvite: false },
@@ -94,6 +94,11 @@ function InviteForm({ courseId, canManage }: { courseId: string; canManage: bool
           label={m.learning_invite_link()}
           value={link}
           hint={m.learning_invite_once()}
+          copy={{
+            button: m.learning_copy(),
+            copied: m.learning_copied(),
+            failed: m.learning_copy_failed(),
+          }}
         />
         <DialogFooter>
           <DialogClose asChild>

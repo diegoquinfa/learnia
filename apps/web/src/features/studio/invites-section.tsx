@@ -5,14 +5,13 @@ import { useState } from 'react'
 import { api } from '#/shared/api/client'
 import { getLocale } from '#/shared/i18n/locale'
 import { Button } from '#/shared/ui/button'
+import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
+import { CopyField } from '#/shared/ui/copy-field'
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from '#/shared/ui/dialog'
 import { EmptyState, InlineError } from '#/shared/ui/feedback'
-import { Field } from '#/shared/ui/field'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
-import { Input } from '#/shared/ui/input'
 import { rowsClass } from '#/shared/ui/page'
 import { invitesQuery, useRefresh, type Invite } from './api'
-import { ConfirmDialog } from './confirm-dialog'
 import { courseRoleName, formatDate } from './labels'
 import { RowsSkeleton } from './members-section'
 import { inviteStatus, type InviteStatus } from './rules'
@@ -67,15 +66,18 @@ export function InvitesList({ courseId }: { courseId: string }) {
             </div>
             {status === 'active' ? (
               <ConfirmDialog
+                destructive
                 trigger={
                   <Button variant="destructive" size="sm" className="self-start">
                     {m.studio_invite_revoke()}
                     <span className="sr-only">{`: ${name}`}</span>
                   </Button>
                 }
-                title={m.studio_invite_revoke()}
-                description={m.studio_invite_revoke_body()}
-                confirmLabel={m.studio_invite_revoke()}
+                copy={{
+                  title: m.studio_invite_revoke(),
+                  description: m.studio_invite_revoke_body(),
+                  confirm: m.studio_invite_revoke(),
+                }}
                 onConfirm={async () => {
                   await api.delete(`/invites/${invite.id}`)
                   await refresh()
@@ -125,44 +127,22 @@ export function CreateInvite({ courseId }: { courseId: string }) {
 }
 
 function InviteLink({ link, onDone }: { link: string; onDone: () => void }) {
-  const [copied, setCopied] = useState<boolean>()
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link)
-      setCopied(true)
-    } catch {
-      // Plain http instances have no clipboard API.
-      setCopied(false)
-    }
-  }
-
   return (
     <>
-      <Field label={m.studio_invite_link()}>
-        {(control) => (
-          <Input
-            {...control}
-            readOnly
-            autoFocus
-            value={link}
-            className="font-mono text-sm"
-            onFocus={(event) => event.target.select()}
-          />
-        )}
-      </Field>
-      <p role="status" className="text-sm text-muted-foreground">
-        {copied === undefined
-          ? null
-          : copied
-            ? m.studio_invite_copied()
-            : m.studio_invite_copy_failed()}
-      </p>
+      <CopyField
+        autoFocus
+        label={m.studio_invite_link()}
+        value={link}
+        copy={{
+          button: m.studio_invite_copy(),
+          copied: m.studio_invite_copied(),
+          failed: m.studio_invite_copy_failed(),
+        }}
+      />
       <DialogFooter>
         <Button variant="outline" onClick={onDone}>
           {m.studio_invite_done()}
         </Button>
-        <Button onClick={() => void copy()}>{m.studio_invite_copy()}</Button>
       </DialogFooter>
     </>
   )

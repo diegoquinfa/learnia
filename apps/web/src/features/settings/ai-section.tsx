@@ -11,13 +11,7 @@ import { api } from '#/shared/api/client'
 import { meQuery } from '#/shared/auth/session'
 import { aiKeySchema } from '#/shared/lib/ai-key-schema'
 import { Button } from '#/shared/ui/button'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogTrigger,
-} from '#/shared/ui/dialog'
+import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
 
@@ -45,7 +39,7 @@ const providerLabel = (value: string | null) =>
 export function AiSection() {
   const queryClient = useQueryClient()
   const { data: config } = useSuspenseQuery(aiConfigQuery)
-  const [confirming, setConfirming] = useState(false)
+  const [deleted, setDeleted] = useState(false)
   const stored = config.source === 'user'
   const schema = aiKeySchema(stored ? config.provider : null)
 
@@ -58,14 +52,6 @@ export function AiSection() {
     mutationFn: (value: z.infer<typeof schema>) => api.put<AiConfig>('/ai/config', value),
     onSuccess: applied,
   })
-  const remove = useMutation({
-    mutationFn: () => api.delete<AiConfig>('/ai/config'),
-    onSuccess: async (next) => {
-      save.reset()
-      setConfirming(false)
-      await applied(next)
-    },
-  })
   const form = useAppForm({
     defaultValues: {
       provider: (stored && config.provider) || 'anthropic',
@@ -75,7 +61,7 @@ export function AiSection() {
     validationLogic: submitThenChange,
     validators: { onDynamic: schema },
     onSubmit: async ({ value, formApi }) => {
-      remove.reset()
+      setDeleted(false)
       try {
         await save.mutateAsync(schema.parse(value))
         formApi.reset({ ...value, apiKey: '' })
@@ -101,31 +87,25 @@ export function AiSection() {
               </span>
             </span>
           </div>
-          <Dialog open={confirming} onOpenChange={setConfirming}>
-            <DialogTrigger asChild>
+          <ConfirmDialog
+            destructive
+            trigger={
               <Button variant="destructive" size="sm">
                 {m.settings_ai_delete()}
               </Button>
-            </DialogTrigger>
-            <DialogContent
-              title={m.settings_ai_delete_title()}
-              description={m.settings_ai_delete_body()}
-            >
-              {remove.isError ? <InlineError error={remove.error} /> : null}
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button variant="outline">{m.common_cancel()}</Button>
-                </DialogClose>
-                <Button
-                  variant="destructive"
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate()}
-                >
-                  {m.settings_ai_delete()}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+            }
+            copy={{
+              title: m.settings_ai_delete_title(),
+              description: m.settings_ai_delete_body(),
+              confirm: m.settings_ai_delete(),
+            }}
+            onConfirm={async () => {
+              const next = await api.delete<AiConfig>('/ai/config')
+              save.reset()
+              await applied(next)
+              setDeleted(true)
+            }}
+          />
         </div>
       ) : (
         <p>
@@ -181,7 +161,7 @@ export function AiSection() {
           <p role="status" className="text-sm text-soft">
             {save.isSuccess
               ? m.settings_saved()
-              : remove.isSuccess
+              : deleted
                 ? m.settings_ai_deleted()
                 : null}
           </p>

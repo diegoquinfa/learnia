@@ -3,8 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '#/shared/ui/button'
 import { InlineError } from '#/shared/ui/feedback'
 import { Field } from '#/shared/ui/field'
+import { focusStatic } from '#/shared/ui/focus'
 import { Textarea } from '#/shared/ui/input'
-import { focusStatic } from './focus'
 import type { useAiDraft } from './use-ai-draft'
 
 /** Phase two: generates on demand, shows the draft, and copies it into the form only when asked. */

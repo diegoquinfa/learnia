@@ -5,14 +5,14 @@ import { PlusIcon, XIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEventHandler, type ReactNode } from 'react'
 import { api } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
+import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { InlineError, Skeleton } from '#/shared/ui/feedback'
 import { Field } from '#/shared/ui/field'
+import { focusBefore, focusStatic } from '#/shared/ui/focus'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
 import { Textarea } from '#/shared/ui/input'
 import { outlinePrompt, parseOutlineDraft, type OutlineDraft } from './ai-draft'
 import { useRefresh } from './api'
-import { ConfirmDialog } from './confirm-dialog'
-import { focusBefore, focusStatic } from './focus'
 import { saveOutline } from './save-outline'
 import { outlineFormSchema } from './schemas'
 import { useAiDraft } from './use-ai-draft'
@@ -225,10 +225,13 @@ function OutlineForm({
           <form.SubmitButton>{m.studio_ai_outline_confirm()}</form.SubmitButton>
         </form.AppForm>
         <ConfirmDialog
+          destructive
           trigger={<Button variant="outline">{m.studio_ai_discard()}</Button>}
-          title={m.studio_ai_discard_title()}
-          description={m.studio_ai_discard_body()}
-          confirmLabel={m.studio_ai_discard()}
+          copy={{
+            title: m.studio_ai_discard_title(),
+            description: m.studio_ai_discard_body(),
+            confirm: m.studio_ai_discard(),
+          }}
           onConfirm={async () => onDiscard()}
         />
       </div>

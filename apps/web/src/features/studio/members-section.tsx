@@ -3,11 +3,11 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { api } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
+import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { InlineError, Skeleton } from '#/shared/ui/feedback'
 import { rowsClass } from '#/shared/ui/page'
 import { Select } from '#/shared/ui/select'
 import { membersQuery, useRefresh, type Member } from './api'
-import { ConfirmDialog } from './confirm-dialog'
 import { courseRoleName } from './labels'
 
 export function RowsSkeleton() {
@@ -135,21 +135,20 @@ function MemberRow({
       )}
       {!isOwner && (canManage || isMe) ? (
         <ConfirmDialog
+          destructive
           trigger={
             <Button variant="destructive" className="self-start sm:self-auto">
               {isMe ? m.studio_member_leave() : m.studio_member_remove()}
               {isMe ? null : <span className="sr-only">{`: ${member.name}`}</span>}
             </Button>
           }
-          title={
-            isMe
+          copy={{
+            title: isMe
               ? m.studio_member_leave()
-              : m.studio_member_remove_title({ name: member.name })
-          }
-          description={
-            isMe ? m.studio_member_leave_body() : m.studio_member_remove_body()
-          }
-          confirmLabel={isMe ? m.studio_member_leave() : m.studio_member_remove()}
+              : m.studio_member_remove_title({ name: member.name }),
+            description: isMe ? m.studio_member_leave_body() : m.studio_member_remove_body(),
+            confirm: isMe ? m.studio_member_leave() : m.studio_member_remove(),
+          }}
           onConfirm={async () => {
             await api.delete(path)
             // Studio may be closed to this user now.

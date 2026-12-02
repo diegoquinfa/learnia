@@ -5,9 +5,9 @@ import { useState } from 'react'
 import { api } from '#/shared/api/client'
 import { meQuery } from '#/shared/auth/session'
 import { Button } from '#/shared/ui/button'
+import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { Page, PageHeader, Section } from '#/shared/ui/page'
 import { courseQuery, useRefresh } from './api'
-import { ConfirmDialog } from './confirm-dialog'
 import { ContentSection } from './content-section'
 import { CourseForm } from './course-form'
 import { CreateInvite, InvitesList } from './invites-section'
@@ -80,10 +80,13 @@ export function CourseEditorPage({ courseId }: { courseId: string }) {
               {m.studio_course_delete_body()}
             </p>
             <ConfirmDialog
+              destructive
               trigger={<Button variant="destructive">{m.studio_course_delete()}</Button>}
-              title={m.studio_delete_named({ name: title })}
-              description={m.studio_course_delete_body()}
-              confirmLabel={m.studio_course_delete()}
+              copy={{
+                title: m.studio_delete_named({ name: title }),
+                description: m.studio_course_delete_body(),
+                confirm: m.studio_course_delete(),
+              }}
               onConfirm={async () => {
                 await api.delete(`/courses/${courseId}`)
                 // Leave first: refreshing here would refetch a course that is gone.

@@ -1,9 +1,10 @@
 import { m } from '@learnia/i18n/messages'
 import { useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { z } from 'zod'
 import { api } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
+import { CopyField } from '#/shared/ui/copy-field'
 import {
   Dialog,
   DialogClose,
@@ -12,9 +13,7 @@ import {
   DialogTrigger,
 } from '#/shared/ui/dialog'
 import { InlineError } from '#/shared/ui/feedback'
-import { Field } from '#/shared/ui/field'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
-import { Input } from '#/shared/ui/input'
 import { inviteFormSchema, toInviteBody } from './invite'
 import { roleOptions } from './labels'
 import { globalInvitesQuery } from './queries'
@@ -127,43 +126,22 @@ function InviteForm({ onCreated }: { onCreated: (link: string) => void }) {
 }
 
 function InviteLink({ link }: { link: string }) {
-  const input = useRef<HTMLInputElement>(null)
-  const [result, setResult] = useState<'copied' | 'failed'>()
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link)
-      setResult('copied')
-    } catch {
-      // Plain http instances have no clipboard API.
-      input.current?.select()
-      setResult('failed')
-    }
-  }
-
   return (
     <>
-      <Field label={m.admin_invite_link()}>
-        {(control) => (
-          <Input
-            {...control}
-            ref={input}
-            readOnly
-            autoFocus
-            value={link}
-            onFocus={(event) => event.target.select()}
-          />
-        )}
-      </Field>
-      <p role="status" className="text-sm text-muted-foreground empty:hidden">
-        {result === 'copied' ? m.admin_invite_copied() : null}
-        {result === 'failed' ? m.admin_invite_copy_failed() : null}
-      </p>
+      <CopyField
+        autoFocus
+        label={m.admin_invite_link()}
+        value={link}
+        copy={{
+          button: m.admin_invite_copy(),
+          copied: m.admin_invite_copied(),
+          failed: m.admin_invite_copy_failed(),
+        }}
+      />
       <DialogFooter>
         <DialogClose asChild>
           <Button variant="outline">{m.common_close()}</Button>
         </DialogClose>
-        <Button onClick={() => void copy()}>{m.admin_invite_copy()}</Button>
       </DialogFooter>
     </>
   )

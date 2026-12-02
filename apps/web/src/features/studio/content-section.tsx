@@ -5,10 +5,10 @@ import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
+import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { EmptyState, InlineError } from '#/shared/ui/feedback'
 import { rowsClass } from '#/shared/ui/page'
 import { courseQuery, useRefresh, type OutlineModule } from './api'
-import { ConfirmDialog } from './confirm-dialog'
 import { MoveButtons, moveButtonId } from './move-buttons'
 import { moveItem, moveLesson, nextPosition } from './rules'
 import { TitleDialog } from './title-dialog'
@@ -170,15 +170,18 @@ function ModuleBlock({
             }}
           />
           <ConfirmDialog
+            destructive
             trigger={
               <Button variant="ghost" size="icon">
                 <Trash2Icon aria-hidden />
                 <span className="sr-only">{m.studio_delete_named({ name: mod.title })}</span>
               </Button>
             }
-            title={m.studio_delete_named({ name: mod.title })}
-            description={m.studio_module_delete_body({ count: mod.lessons.length })}
-            confirmLabel={m.studio_module_delete()}
+            copy={{
+              title: m.studio_delete_named({ name: mod.title }),
+              description: m.studio_module_delete_body({ count: mod.lessons.length }),
+              confirm: m.studio_module_delete(),
+            }}
             onConfirm={async () => {
               await api.delete(path)
               await refresh()
@@ -219,6 +222,7 @@ function ModuleBlock({
                 onMove={onMoveLesson(lesson.id)}
               />
               <ConfirmDialog
+                destructive
                 trigger={
                   <Button variant="ghost" size="icon">
                     <Trash2Icon aria-hidden />
@@ -227,9 +231,11 @@ function ModuleBlock({
                     </span>
                   </Button>
                 }
-                title={m.studio_delete_named({ name: lesson.title })}
-                description={m.studio_lesson_delete_body()}
-                confirmLabel={m.studio_lesson_delete()}
+                copy={{
+                  title: m.studio_delete_named({ name: lesson.title }),
+                  description: m.studio_lesson_delete_body(),
+                  confirm: m.studio_lesson_delete(),
+                }}
                 onConfirm={async () => {
                   await api.delete(`/courses/${courseId}/lessons/${lesson.id}`)
                   await refresh()

@@ -4,13 +4,13 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { useState } from 'react'
 import { api } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
+import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { InlineError, Skeleton } from '#/shared/ui/feedback'
 import { Field } from '#/shared/ui/field'
 import { Section } from '#/shared/ui/page'
 import { Select } from '#/shared/ui/select'
 import { AdminLayout } from './admin-layout'
 import { AiKeyDialog, providerLabel } from './ai-key-dialog'
-import { ConfirmDialog } from './confirm-dialog'
 import { formatDate } from './labels'
 import {
   adminSettingsQuery,
@@ -135,8 +135,7 @@ function InstanceAi() {
         <AiKeyDialog config={config} />
         {config.configured ? (
           <ConfirmDialog
-            destructive
-            trigger={m.admin_ai_delete()}
+            trigger={<Button variant="destructive">{m.admin_ai_delete()}</Button>}
             copy={{
               title: m.admin_ai_delete_title(),
               description: m.admin_ai_delete_body(),
