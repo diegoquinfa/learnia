@@ -10,6 +10,7 @@ import {
 import {
   orderOutlineLessons,
   type OutlineLessonProgressItem,
+  type StoredGradedQuestionResult,
 } from '../domain/learning.policy'
 
 export function createLearningRepository(binding: D1Binding) {
@@ -414,6 +415,7 @@ export function createLearningRepository(binding: D1Binding) {
       score: number
       maxScore: number
       answers: number[]
+      results: StoredGradedQuestionResult[]
       now: Date
     }) {
       const attempt = {
@@ -423,6 +425,7 @@ export function createLearningRepository(binding: D1Binding) {
         score: params.score,
         maxScore: params.maxScore,
         answersJson: JSON.stringify(params.answers),
+        resultsJson: JSON.stringify(params.results),
         createdAt: params.now,
       }
       await db.insert(schema.quizAttempts).values(attempt)

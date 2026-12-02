@@ -344,6 +344,40 @@ describe('AI chat integration & adapter factory', () => {
     expect(await orphanLesson.json()).toMatchObject({
       error: { code: 'VALIDATION_ERROR' },
     })
+
+    // 7. B10: tutorStyle accepts 'qa' and rejects invalid values
+    const qaValid = await api.request(
+      '/api/ai/chat',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({
+          mode: 'tutor',
+          tutorStyle: 'qa',
+          messages: [{ role: 'user', content: 'What is a closure?' }],
+        }),
+      },
+      env,
+    )
+    expect(qaValid.status).toBe(400)
+    expect(await qaValid.json()).toMatchObject({
+      error: { code: 'AI_NOT_CONFIGURED' },
+    })
+
+    const invalidStyle = await api.request(
+      '/api/ai/chat',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({
+          mode: 'tutor',
+          tutorStyle: 'lecture',
+          messages: [{ role: 'user', content: 'What is a closure?' }],
+        }),
+      },
+      env,
+    )
+    expect(invalidStyle.status).toBe(400)
   })
 
   it('scopes in-app chat tools per mode with zero write tools and never exposes quiz answers to students (T1c)', async () => {

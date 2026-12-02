@@ -15,9 +15,27 @@ describe('ai-prompt.policy', () => {
   })
 
   it('builds draft-only course authoring prompt', () => {
-    const prompts = buildAiSystemPrompts({ mode: 'author' })
+    const prompts = buildAiSystemPrompts({ mode: 'author', tutorStyle: 'qa' })
     expect(prompts).toContain(
       'You only draft. You cannot save anything; the author reviews and saves in Studio. The user message defines the exact output format; reply with that output only, no preamble, no code fence around it, no confirmation question.',
     )
+    expect(prompts.join('\n')).not.toContain('Direct Q&A')
+  })
+
+  it('switches tutor prompt between socratic (default) and qa styles (B10)', () => {
+    const defaultPrompts = buildAiSystemPrompts({ mode: 'tutor' })
+    const socraticPrompts = buildAiSystemPrompts({
+      mode: 'tutor',
+      tutorStyle: 'socratic',
+    })
+    const qaPrompts = buildAiSystemPrompts({
+      mode: 'tutor',
+      tutorStyle: 'qa',
+    })
+
+    expect(defaultPrompts).toEqual(socraticPrompts)
+    expect(socraticPrompts.join('\n')).toContain('Socratic Tutor')
+    expect(qaPrompts.join('\n')).toContain('Direct Q&A')
+    expect(qaPrompts.join('\n')).not.toContain('Socratic Tutor')
   })
 })

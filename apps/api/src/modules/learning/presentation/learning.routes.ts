@@ -10,9 +10,11 @@ import {
   lessonIdParamSchema,
 } from '../../courses/presentation/course.schemas'
 import {
+  buildStoredAttemptResults,
   computeCourseProgress,
   gradeQuizSubmission,
   sortLearningOverviewCourses,
+  type StoredGradedQuestionResult,
 } from '../domain/learning.policy'
 import { createLearningRepository } from '../infrastructure/learning.repository'
 import {
@@ -271,6 +273,7 @@ export const learningRoutes = new OpenAPIHono<AppEnv>()
       score: graded.score,
       maxScore: graded.maxScore,
       answers,
+      results: buildStoredAttemptResults(quizData.questions, graded.results),
       now: new Date(),
     })
 
@@ -321,6 +324,9 @@ export const learningRoutes = new OpenAPIHono<AppEnv>()
           score: a.score,
           maxScore: a.maxScore,
           answers: JSON.parse(a.answersJson) as number[],
+          results: a.resultsJson
+            ? (JSON.parse(a.resultsJson) as StoredGradedQuestionResult[])
+            : null,
           createdAt: a.createdAt.toISOString(),
         })),
       },

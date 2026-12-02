@@ -63,12 +63,18 @@ export const quizAttemptSubmissionResponseSchema = z
   })
   .openapi('QuizAttemptSubmissionResponse')
 
+export const storedGradedQuestionResultSchema = gradedQuestionResultSchema.extend({
+  prompt: z.string(),
+  options: z.array(z.string()),
+})
+
 export const quizAttemptHistoryItemSchema = z.object({
   id: z.string(),
   quizId: z.string(),
   score: z.number().int(),
   maxScore: z.number().int(),
   answers: z.array(z.number().int()),
+  results: z.array(storedGradedQuestionResultSchema).nullable(),
   createdAt: z.string(),
 })
 

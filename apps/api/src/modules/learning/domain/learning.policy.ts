@@ -14,6 +14,26 @@ export type GradedQuestionResult = {
   explanation: string
 }
 
+export type StoredGradedQuestionResult = GradedQuestionResult & {
+  prompt: string
+  options: string[]
+}
+
+export function buildStoredAttemptResults(
+  questions: Array<{ id: string; prompt: string; optionsJson: string }>,
+  results: GradedQuestionResult[],
+): StoredGradedQuestionResult[] {
+  const questionById = new Map(questions.map((q) => [q.id, q]))
+  return results.map((result) => {
+    const question = questionById.get(result.questionId)
+    return {
+      ...result,
+      prompt: question?.prompt ?? '',
+      options: question ? (JSON.parse(question.optionsJson) as string[]) : [],
+    }
+  })
+}
+
 export function gradeQuizSubmission(params: {
   questions: GradableQuestion[]
   answers: number[]

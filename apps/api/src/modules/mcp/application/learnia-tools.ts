@@ -14,6 +14,7 @@ import {
 } from '../../courses/domain/course.policy'
 import { createCourseRepository } from '../../courses/infrastructure/course.repository'
 import {
+  buildStoredAttemptResults,
   computeCourseProgress,
   gradeQuizSubmission,
 } from '../../learning/domain/learning.policy'
@@ -175,6 +176,7 @@ export function createLearniaTools(params: {
       score: graded.score,
       maxScore: graded.maxScore,
       answers,
+      results: buildStoredAttemptResults(quizData.questions, graded.results),
       now: new Date(),
     })
     return { attemptId: attempt.id, ...graded }

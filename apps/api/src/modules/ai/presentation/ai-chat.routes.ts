@@ -33,6 +33,7 @@ export const aiChatBodySchema = z
   .object({
     messages: z.array(aiChatMessageSchema).min(1).max(100),
     mode: z.enum(['tutor', 'author']).default('tutor'),
+    tutorStyle: z.enum(['socratic', 'qa']).default('socratic'),
     courseId: z.string().min(1).optional(),
     lessonId: z.string().min(1).optional(),
     threadId: z.string().min(1).optional(),
@@ -129,6 +130,7 @@ export const aiChatRoutes = new OpenAPIHono<AppEnv>().openapi(
       threadId: body.threadId ?? crypto.randomUUID(),
       systemPrompts: buildAiSystemPrompts({
         mode: body.mode,
+        tutorStyle: body.mode === 'tutor' ? body.tutorStyle : undefined,
         courseId: body.courseId,
         lessonId: body.lessonId,
       }),

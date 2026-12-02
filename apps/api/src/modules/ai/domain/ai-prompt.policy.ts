@@ -1,4 +1,5 @@
 export type AiChatMode = 'tutor' | 'author'
+export type TutorStyle = 'socratic' | 'qa'
 
 export const IN_APP_CHAT_TOOL_NAMES: Record<AiChatMode, ReadonlySet<string>> = {
   author: new Set([
@@ -25,6 +26,7 @@ export function selectInAppChatTools<T extends { name: string }>(
 
 export function buildAiSystemPrompts(params: {
   mode: AiChatMode
+  tutorStyle?: TutorStyle
   courseId?: string
   lessonId?: string
 }): string[] {
@@ -35,6 +37,10 @@ export function buildAiSystemPrompts(params: {
   if (params.mode === 'author') {
     prompts.push(
       'You only draft. You cannot save anything; the author reviews and saves in Studio. The user message defines the exact output format; reply with that output only, no preamble, no code fence around it, no confirmation question.',
+    )
+  } else if (params.tutorStyle === 'qa') {
+    prompts.push(
+      'Mode: Direct Q&A Tutor. Answer the learner directly with clear, concise explanations and concrete examples. Use read tools (get_course_outline, get_lesson_content, get_my_progress) when context is needed. Never reveal quiz answer keys directly before the learner submits an attempt.',
     )
   } else {
     prompts.push(
