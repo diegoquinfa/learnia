@@ -17,7 +17,7 @@ Objective: Add an optional Program container above courses, with live program-wi
 - [x] T3 (S8): MCP tools — route: inline — commit: a01308f (Risk: item 2)
 - [x] T4 (S2, S5, S6): Studio UI and invite page — route: inline — commit: fcb582f (plus API follow-up before it)
 - [x] T5 (S7): My courses grouping, docs — route: inline — commit: 4a5df19
-- [ ] T6 (S1-S8): Independent verification of the whole feature — route: delegated (Risk: item 2)
+- [x] T6 (S1-S8): Independent verification of the whole feature — route: delegated (Risk: item 2)
 
 ## Log
 - L1 (2026-12-02): "Mi llave, me gustaria mejorar la estructura de los cursos a nivel organizacion. Me refiero estuve pensando algo asi: curso-ingles/ a1-basico/ 01-fundamentos/ 01-el-alfabeto-y-deletrear 02-los-numeros-en-ingles ... 02-presente-simple ... a2-pre-intermedio ... Grupo/escuela -> nivel -> curso -> lecciones si me hago entender? no necesariamente con esos nombres, pero me refiero a tener una forma de organizar por nivel y que cada nivel tenga sus cursos, y estos tengan varias lecciones. como propondrias"
@@ -29,3 +29,4 @@ Objective: Add an optional Program container above courses, with live program-wi
 - L7 (2026-12-02): Found while reading the invite page: program access made `GET /courses` report "already a member" and blocked direct course invites. Fixed with `viaProgram` in the list.
 - L8 (2026-12-02): pnpm test 198/198, check-types 6/6, web build OK. Manual run of the build on a temporary D1 (127.0.0.1:3100): create program, add, reorder with focus kept, invite, accept as a new student (200 on program courses, 403 on the standalone one), grouped lists.
 - L9 (2026-12-02): Native assess on T1: medium, review_due false (under_budget).
+- L10 (2026-12-02): Independent verification (gentle-ai-verify) at 51ba049: S1-S8 met, no blockers; pnpm test 198/198, check-types 6/6, lint exit 0, 12/12 extra probes against the real app and migration. Parent spot check: pnpm test 198/198. Open advisory, not fixed: MCP `list_my_programs` omits courses a super admin added to a program whose manager has no access to them (display only).
