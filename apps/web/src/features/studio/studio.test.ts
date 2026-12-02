@@ -1,3 +1,4 @@
+import { m } from '@learnia/i18n/messages'
 import { describe, expect, it, vi } from 'vitest'
 import {
   draftText,
@@ -9,12 +10,12 @@ import {
 import {
   correctIndexAfterRemoval,
   coursePermissions,
-  inviteStatus,
   moveItem,
   moveLesson,
   nextPosition,
 } from './rules'
 import { saveOutline } from './save-outline'
+import { inviteFormSchema } from './schemas'
 
 const at = (...positions: number[]) =>
   positions.map((position, i) => ({ id: 'abc'[i]!, position }))
@@ -73,18 +74,17 @@ describe('permissions and invites', () => {
     expect(coursePermissions('super_admin', null).canDelete).toBe(true)
   })
 
-  it('derives the invite status', () => {
-    const now = new Date('2026-01-02T00:00:00Z')
-    const invite = {
-      revokedAt: null,
-      usesCount: 0,
-      maxUses: 1,
-      expiresAt: '2026-01-03T00:00:00Z',
-    }
-    expect(inviteStatus(invite, now)).toBe('active')
-    expect(inviteStatus({ ...invite, usesCount: 1 }, now)).toBe('used')
-    expect(inviteStatus({ ...invite, expiresAt: now.toISOString() }, now)).toBe('expired')
-    expect(inviteStatus({ ...invite, usesCount: 1, revokedAt: 'x' }, now)).toBe('revoked')
+  it('uses the studio message for invalid max uses', () => {
+    const result = inviteFormSchema.safeParse({
+      role: 'student',
+      canInvite: false,
+      maxUses: '1001',
+      expiresInHours: '24',
+    })
+    expect(result.error?.issues[0]).toMatchObject({
+      path: ['maxUses'],
+      message: m.studio_error_number_range({ min: 1, max: 1000 }),
+    })
   })
 
   it('keeps the correct answer when another option is removed', () => {

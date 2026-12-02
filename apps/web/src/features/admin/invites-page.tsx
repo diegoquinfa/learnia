@@ -1,6 +1,11 @@
 import { m } from '@learnia/i18n/messages'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { api } from '#/shared/api/client'
+import {
+  invalidateInstanceInvites,
+  inviteStatus,
+  type InviteStatus,
+} from '#/shared/invites'
 import { cn } from '#/shared/lib/utils'
 import { Button } from '#/shared/ui/button'
 import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
@@ -8,7 +13,7 @@ import { EmptyState } from '#/shared/ui/feedback'
 import { rowsClass } from '#/shared/ui/page'
 import { AdminLayout, AdminRowsPending } from './admin-layout'
 import { CreateInviteDialog } from './create-invite-dialog'
-import { inviteStatus, type Invite, type InviteStatus } from './invite'
+import type { Invite } from './invite'
 import { formatDateTime, roleLabel } from './labels'
 import { globalInvitesQuery } from './queries'
 
@@ -96,7 +101,7 @@ function InviteRow({ invite }: { invite: Invite }) {
           }}
           onConfirm={async () => {
             await api.delete(`/invites/${encodeURIComponent(invite.id)}`)
-            await queryClient.invalidateQueries(globalInvitesQuery)
+            await invalidateInstanceInvites(queryClient)
           }}
         />
       ) : null}

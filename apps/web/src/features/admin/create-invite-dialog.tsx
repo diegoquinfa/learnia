@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { z } from 'zod'
 import { api } from '#/shared/api/client'
+import { invalidateInstanceInvites, inviteMaxUsesRange } from '#/shared/invites'
 import { Button } from '#/shared/ui/button'
 import { CopyField } from '#/shared/ui/copy-field'
 import {
@@ -16,7 +17,6 @@ import { InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
 import { inviteFormSchema, toInviteBody } from './invite'
 import { roleOptions } from './labels'
-import { globalInvitesQuery } from './queries'
 
 const defaultValues: z.infer<typeof inviteFormSchema> = {
   instanceRole: 'learner',
@@ -60,7 +60,7 @@ function InviteForm({ onCreated }: { onCreated: (link: string) => void }) {
           toInviteBody(value),
         )
         onCreated(`${window.location.origin}/invite/${token}`)
-        void queryClient.invalidateQueries(globalInvitesQuery)
+        void invalidateInstanceInvites(queryClient)
       } catch (cause) {
         setError(cause)
       }
@@ -91,8 +91,8 @@ function InviteForm({ onCreated }: { onCreated: (link: string) => void }) {
             label={m.admin_invite_max_uses()}
             hint={m.admin_invite_max_uses_hint()}
             type="number"
-            min={1}
-            max={1000}
+            min={inviteMaxUsesRange.min}
+            max={inviteMaxUsesRange.max}
             step={1}
             inputMode="numeric"
           />

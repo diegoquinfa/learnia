@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { z } from 'zod'
 import { api } from '#/shared/api/client'
+import { invalidateCourseInvites, inviteMaxUsesSchema } from '#/shared/invites'
 import { Button } from '#/shared/ui/button'
 import { CopyField } from '#/shared/ui/copy-field'
 import {
@@ -23,17 +24,13 @@ const ACCESS = {
 
 const schema = z.object({
   access: z.enum(['student', 'student_invite', 'editor']),
-  maxUses: z
-    .string()
-    .refine((value) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 1000, {
-      error: () => m.learning_invite_max_uses_error(),
-    }),
+  maxUses: inviteMaxUsesSchema(() => m.learning_invite_max_uses_error()),
   days: z.enum(['1', '7', '30']),
 })
 
 /**
  * Creates a course invite link. Render it only when the course says `canInvite`.
- * After creating one it invalidates every query whose key starts with `invites`.
+ * After creating one it invalidates that course's invite list.
  */
 export function CourseInviteDialog({
   courseId,
@@ -80,7 +77,7 @@ function InviteForm({ courseId, canManage }: { courseId: string; canManage: bool
           expiresInHours: Number(value.days) * 24,
         })
         setLink(`${window.location.origin}/invite/${encodeURIComponent(token)}`)
-        void queryClient.invalidateQueries({ queryKey: ['invites'] })
+        void invalidateCourseInvites(queryClient, courseId)
       } catch (cause) {
         setError(cause)
       }

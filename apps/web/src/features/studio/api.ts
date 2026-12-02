@@ -1,6 +1,7 @@
 import type { CourseRole } from '@learnia/domain'
 import { queryOptions, useQueryClient } from '@tanstack/react-query'
 import { api } from '#/shared/api/client'
+import { inviteKeys, type InviteLifecycle } from '#/shared/invites'
 import type { CoverColor } from '#/shared/ui/course-cover'
 
 export type Course = {
@@ -63,14 +64,10 @@ export type Member = {
   joinedAt: string
 }
 
-export type Invite = {
+export type Invite = InviteLifecycle & {
   id: string
   courseRole: 'editor' | 'student' | null
   canInvite: boolean
-  maxUses: number
-  usesCount: number
-  expiresAt: string
-  revokedAt: string | null
 }
 
 export const myCoursesQuery = queryOptions({
@@ -106,7 +103,7 @@ export const membersQuery = (courseId: string) =>
 
 export const invitesQuery = (courseId: string) =>
   queryOptions({
-    queryKey: ['studio', 'invites', courseId],
+    queryKey: inviteKeys.course(courseId),
     queryFn: () =>
       api.get<{ invites: Invite[] }>(
         `/invites?courseId=${encodeURIComponent(courseId)}`,

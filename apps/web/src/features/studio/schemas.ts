@@ -1,5 +1,6 @@
 import { m } from '@learnia/i18n/messages'
 import { z } from 'zod'
+import { inviteMaxUsesRange, inviteMaxUsesSchema } from '#/shared/invites'
 
 // Error functions run at validation time, so they follow the active locale.
 export const titleSchema = z
@@ -50,17 +51,9 @@ export const quizFormSchema = z.object({
     .min(1, { error: () => m.studio_error_questions_required() }),
 })
 
-const wholeNumber = (max: number) =>
-  z
-    .string()
-    .refine(
-      (value) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max,
-      { error: () => m.studio_error_number_range({ min: 1, max }) },
-    )
-
 export const inviteFormSchema = z.object({
   role: z.enum(['student', 'editor']),
   canInvite: z.boolean(),
-  maxUses: wholeNumber(1000),
+  maxUses: inviteMaxUsesSchema(() => m.studio_error_number_range(inviteMaxUsesRange)),
   expiresInHours: z.string(),
 })

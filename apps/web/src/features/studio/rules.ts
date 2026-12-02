@@ -55,23 +55,6 @@ export function coursePermissions(
   }
 }
 
-export type InviteStatus = 'active' | 'revoked' | 'used' | 'expired'
-
-export function inviteStatus(
-  invite: {
-    revokedAt: string | null
-    usesCount: number
-    maxUses: number
-    expiresAt: string
-  },
-  now: Date,
-): InviteStatus {
-  if (invite.revokedAt) return 'revoked'
-  if (invite.usesCount >= invite.maxUses) return 'used'
-  if (new Date(invite.expiresAt) <= now) return 'expired'
-  return 'active'
-}
-
 /** Index of the correct option after removing one, or -1 when it was the removed one. */
 export function correctIndexAfterRemoval(correct: number, removed: number): number {
   if (correct === removed) return -1

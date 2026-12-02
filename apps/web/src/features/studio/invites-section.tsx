@@ -1,9 +1,14 @@
 import { m } from '@learnia/i18n/messages'
 import { useStore } from '@tanstack/react-form'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '#/shared/api/client'
 import { getLocale } from '#/shared/i18n/locale'
+import {
+  invalidateCourseInvites,
+  inviteStatus,
+  type InviteStatus,
+} from '#/shared/invites'
 import { Button } from '#/shared/ui/button'
 import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { CopyField } from '#/shared/ui/copy-field'
@@ -11,22 +16,21 @@ import { Dialog, DialogContent, DialogFooter, DialogTrigger } from '#/shared/ui/
 import { EmptyState, InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
 import { rowsClass } from '#/shared/ui/page'
-import { invitesQuery, useRefresh, type Invite } from './api'
+import { invitesQuery, type Invite } from './api'
 import { courseRoleName, formatDate } from './labels'
 import { RowsSkeleton } from './members-section'
-import { inviteStatus, type InviteStatus } from './rules'
 import { inviteFormSchema } from './schemas'
 
 const STATUS: Record<InviteStatus, () => string> = {
   active: () => m.studio_invite_active(),
   revoked: () => m.studio_invite_revoked(),
-  used: () => m.studio_invite_used(),
+  used_up: () => m.studio_invite_used(),
   expired: () => m.studio_invite_expired(),
 }
 
 export function InvitesList({ courseId }: { courseId: string }) {
   const { data, error, refetch } = useQuery(invitesQuery(courseId))
-  const refresh = useRefresh()
+  const queryClient = useQueryClient()
   if (error) return <InlineError error={error} onRetry={() => void refetch()} />
   if (!data) return <RowsSkeleton />
   if (data.invites.length === 0) {
@@ -36,7 +40,7 @@ export function InvitesList({ courseId }: { courseId: string }) {
       </EmptyState>
     )
   }
-  const now = new Date()
+  const now = Date.now()
   return (
     <ul className={rowsClass}>
       {data.invites.map((invite) => {
@@ -80,7 +84,7 @@ export function InvitesList({ courseId }: { courseId: string }) {
                 }}
                 onConfirm={async () => {
                   await api.delete(`/invites/${invite.id}`)
-                  await refresh()
+                  await invalidateCourseInvites(queryClient, courseId)
                 }}
               />
             ) : null}
@@ -155,7 +159,7 @@ function InviteForm({
   courseId: string
   onCreated: (link: string) => void
 }) {
-  const refresh = useRefresh()
+  const queryClient = useQueryClient()
   const [error, setError] = useState<unknown>()
   const form = useAppForm({
     defaultValues: {
@@ -178,7 +182,7 @@ function InviteForm({
           expiresInHours: Number(value.expiresInHours),
         })
         onCreated(`${window.location.origin}/invite/${token}`)
-        void refresh()
+        void invalidateCourseInvites(queryClient, courseId)
       } catch (caught) {
         setError(caught)
       }
