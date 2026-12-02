@@ -9,6 +9,10 @@ export type OverviewCourse = {
   title: string
   description: string
   coverColor: CourseCoverColor
+  programId: string | null
+  programTitle: string | null
+  /** Order inside the program. */
+  position: number
   myRole: CourseRole
   completedCount: number
   totalLessons: number

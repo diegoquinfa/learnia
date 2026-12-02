@@ -2,10 +2,10 @@ import { m } from '@learnia/i18n/messages'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { overviewQuery } from '#/features/learning/api/courses.queries'
-import { CourseRow } from '#/features/learning/components/course-row'
+import { CourseGroups } from '#/features/learning/components/course-groups'
 import { ListPending, NoCourses } from '#/features/learning/components/states'
 import { pageTitle } from '#/shared/lib/page-title'
-import { Page, PageHeader, rowsClass } from '#/shared/ui/page'
+import { Page, PageHeader } from '#/shared/ui/page'
 
 export const Route = createFileRoute('/_app/courses/')({
   loader: ({ context }) => context.queryClient.ensureQueryData(overviewQuery),
@@ -22,11 +22,7 @@ function CoursesPage() {
       {data.courses.length === 0 ? (
         <NoCourses />
       ) : (
-        <ul className={rowsClass}>
-          {data.courses.map((course) => (
-            <CourseRow key={course.id} course={course} detail="description" />
-          ))}
-        </ul>
+        <CourseGroups courses={data.courses} detail="description" heading="h2" />
       )}
     </Page>
   )

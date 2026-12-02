@@ -3,12 +3,12 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { overviewQuery } from '#/features/learning/api/courses.queries'
 import { ContinueHero } from '#/features/learning/components/continue-hero'
-import { CourseRow } from '#/features/learning/components/course-row'
+import { CourseGroups } from '#/features/learning/components/course-groups'
 import { McpSetup } from '#/features/learning/components/mcp-setup'
 import { ListPending, NoCourses } from '#/features/learning/components/states'
 import { pageTitle } from '#/shared/lib/page-title'
 import { Button } from '#/shared/ui/button'
-import { Page, PageHeader, Section, rowsClass } from '#/shared/ui/page'
+import { Page, PageHeader, Section } from '#/shared/ui/page'
 
 export const Route = createFileRoute('/_app/')({
   loader: ({ context }) => context.queryClient.ensureQueryData(overviewQuery),
@@ -44,11 +44,7 @@ function LearningPage() {
               </Button>
             }
           >
-            <ul className={rowsClass}>
-              {courses.map((course) => (
-                <CourseRow key={course.id} course={course} />
-              ))}
-            </ul>
+            <CourseGroups courses={courses} heading="h3" />
           </Section>
         </>
       )}

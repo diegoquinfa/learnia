@@ -77,7 +77,7 @@ Point MCP clients (Claude, Gemini, Antigravity, etc.) to `<BETTER_AUTH_URL>/api/
 - Unauthenticated requests return `401` with an RFC 9728 `WWW-Authenticate` header referencing `/.well-known/oauth-protected-resource/api/mcp`.
 - The Worker serves `/.well-known/oauth-protected-resource`, `/.well-known/oauth-protected-resource/api/mcp`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-authorization-server/api/auth`, `/.well-known/openid-configuration`, and `/.well-known/openid-configuration/api/auth` with public CORS.
 - Dynamic client registration (`/api/auth/oauth2/register`) is open for public PKCE clients so external clients do not need manual pre-registration. Every token grant still requires PKCE, user login at `/login`, and explicit user approval at `/consent`.
-- MCP exposes all 12 tools (read, learning, and authoring), enforced per user and per course role. Banned users are rejected with `401` on every request even if they hold an unexpired token.
+- MCP exposes all 15 tools (read, learning, and authoring), enforced per user and per course role. Banned users are rejected with `401` on every request even if they hold an unexpired token.
 
 ## In-App AI
 

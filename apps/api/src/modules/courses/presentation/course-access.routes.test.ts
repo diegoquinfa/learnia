@@ -62,7 +62,16 @@ describe('course access through a program', () => {
     await setProgram('english')
     expect((await complete()).status).toBe(200)
     expect((await overview()).body.courses).toMatchObject([
-      { id: courseId, myRole: 'student', completedCount: 1, totalLessons: 1 },
+      {
+        id: courseId,
+        title: 'A1',
+        programId: 'english',
+        programTitle: 'English',
+        position: 0,
+        myRole: 'student',
+        completedCount: 1,
+        totalLessons: 1,
+      },
     ])
     const listed = await call<{ courses: unknown[] }>(env, student, 'GET', '/courses')
     expect(listed.body.courses).toMatchObject([

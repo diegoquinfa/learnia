@@ -5,6 +5,7 @@ import {
   desc,
   eq,
   schema,
+  sql,
   type D1Binding,
 } from '@learnia/db'
 import {
@@ -195,6 +196,7 @@ export function createLearningRepository(binding: D1Binding) {
         db
           .select({
             course: schema.courses,
+            programTitle: sql<string | null>`${schema.programs.title}`.as('program_title'),
             myRole: schema.courseAccess.role,
           })
           .from(schema.courseAccess)
@@ -202,6 +204,7 @@ export function createLearningRepository(binding: D1Binding) {
             schema.courses,
             eq(schema.courseAccess.courseId, schema.courses.id),
           )
+          .leftJoin(schema.programs, eq(schema.courses.programId, schema.programs.id))
           .where(eq(schema.courseAccess.userId, userId)),
         db
           .select({
@@ -358,7 +361,7 @@ export function createLearningRepository(binding: D1Binding) {
         recordActivity(row.lessonId, row.createdAt)
       }
 
-      return memberships.map(({ course, myRole }) => {
+      return memberships.map(({ course, programTitle, myRole }) => {
         const courseModules = allModules.filter((m) => m.courseId === course.id)
         const courseModuleIds = new Set(courseModules.map((m) => m.id))
         const courseLessons = allLessons.filter((l) =>
@@ -383,6 +386,7 @@ export function createLearningRepository(binding: D1Binding) {
 
         return {
           course,
+          programTitle,
           myRole,
           orderedLessons,
           completedLessonIds,
