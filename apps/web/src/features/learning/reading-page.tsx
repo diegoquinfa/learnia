@@ -25,7 +25,7 @@ export function ReadingPage({
           <Link
             to="/courses/$courseId"
             params={{ courseId }}
-            className="type-heading-sm break-words transition-colors hover:text-signal"
+            className="type-heading-sm break-words text-soft transition-colors hover:text-ink"
           >
             {data.course.title}
           </Link>

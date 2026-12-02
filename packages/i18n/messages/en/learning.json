@@ -70,7 +70,7 @@
   "learning_notes_unsaved": "Unsaved changes",
   "learning_notes_leave": "Your note could not be saved. Leave and lose the changes?",
   "learning_tutor": "AI tutor",
-  "learning_tutor_intro": "Ask about this lesson. The tutor guides you with questions and can be wrong.",
+  "learning_tutor_intro": "Ask about this lesson. The tutor can be wrong.",
   "learning_tutor_unavailable": "The in-app tutor needs an AI key.",
   "learning_tutor_connect": "Connect your assistant over MCP",
   "learning_tutor_input": "Your question",
@@ -97,5 +97,10 @@
   "learning_attempts_title": "Past attempts",
   "learning_attempts_none_title": "No attempts yet",
   "learning_attempts_none_body": "Take the quiz and each score will be listed here.",
-  "learning_attempts_number": "Attempt {number}"
+  "learning_attempts_number": "Attempt {number}",
+  "learning_tutor_style": "Tutor style",
+  "learning_tutor_socratic": "Socratic",
+  "learning_tutor_qa": "Q&A",
+  "learning_tutor_socratic_hint": "Guides you with questions.",
+  "learning_tutor_qa_hint": "Answers your questions directly."
 }

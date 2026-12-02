@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { Button } from '#/shared/ui/button'
 import { InlineError } from '#/shared/ui/feedback'
-import { rowsClass } from '#/shared/ui/page'
+import { GradedAnswers } from './graded-answers'
 import type { QuizQuestion, QuizResult } from './queries'
 
 export function QuizResults({
@@ -28,7 +28,9 @@ export function QuizResults({
 
   const answers = result.results.flatMap((answer) => {
     const question = questions.find(({ id }) => id === answer.questionId)
-    return question ? [{ ...answer, question }] : []
+    return question
+      ? [{ ...answer, prompt: question.prompt, options: question.options }]
+      : []
   })
   return (
     <div className="flex flex-col gap-12">
@@ -43,35 +45,7 @@ export function QuizResults({
         {answers.length < result.results.length ? (
           <InlineError>{m.learning_quiz_changed()}</InlineError>
         ) : null}
-        <ol className={rowsClass}>
-          {answers.map(({ question, ...answer }) => (
-            <li key={question.id} className="flex flex-col gap-3 py-6 text-base">
-              <h3 className="type-heading-sm break-words">{question.prompt}</h3>
-              <p className={answer.correct ? 'text-correct' : 'text-ink'}>
-                <span aria-hidden>{answer.correct ? '✓ ' : '✕ '}</span>
-                <span className="sr-only">
-                  {answer.correct
-                    ? m.learning_quiz_correct_prefix()
-                    : m.learning_quiz_incorrect_prefix()}
-                </span>
-                {question.options[answer.selectedIndex]}
-              </p>
-              {answer.correct ? null : (
-                <p className="text-soft">
-                  <span className="label-mono block pb-1 text-muted-foreground">
-                    {m.learning_quiz_correct_answer()}
-                  </span>
-                  {question.options[answer.correctIndex]}
-                </p>
-              )}
-              {answer.explanation ? (
-                <p className="break-words whitespace-pre-line text-soft">
-                  {answer.explanation}
-                </p>
-              ) : null}
-            </li>
-          ))}
-        </ol>
+        <GradedAnswers answers={answers} />
       </section>
       <div className="flex flex-wrap gap-3">
         <Button variant="outline" onClick={onRetry}>

@@ -46,24 +46,31 @@ export type Lesson = {
   quiz: { id: string; title: string; questions: QuizQuestion[] } | null
 }
 
+type GradedAnswer = {
+  questionId: string
+  selectedIndex: number
+  correctIndex: number
+  correct: boolean
+  explanation: string
+}
+
 export type QuizResult = {
   attemptId: string
   score: number
   maxScore: number
-  results: Array<{
-    questionId: string
-    selectedIndex: number
-    correctIndex: number
-    correct: boolean
-    explanation: string
-  }>
+  results: GradedAnswer[]
 }
+
+/** An answer with its question as it was when answered. */
+export type GradedQuestion = GradedAnswer & { prompt: string; options: string[] }
 
 export type QuizAttempt = {
   id: string
   score: number
   maxScore: number
   createdAt: string
+  /** Null for attempts made before results were stored. */
+  results: GradedQuestion[] | null
 }
 
 // Every learning query lives under one key: a completed lesson or a tutor action can touch any of them.

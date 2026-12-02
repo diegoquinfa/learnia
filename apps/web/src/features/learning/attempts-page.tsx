@@ -1,11 +1,13 @@
 import { m } from '@learnia/i18n/messages'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { ClientOnly, Link } from '@tanstack/react-router'
+import { ChevronDownIcon } from 'lucide-react'
 import { getLocale } from '#/shared/i18n/locale'
 import { Button } from '#/shared/ui/button'
 import { EmptyState } from '#/shared/ui/feedback'
 import { Page, PageHeader, rowsClass } from '#/shared/ui/page'
-import { attemptsQuery, lessonQuery } from './queries'
+import { GradedAnswers } from './graded-answers'
+import { attemptsQuery, lessonQuery, type QuizAttempt } from './queries'
 import { NoQuiz } from './quiz-page'
 import { ReadingPage } from './reading-page'
 
@@ -55,27 +57,8 @@ function Attempts({ quizTitle, ...params }: LessonIds & { quizTitle: string }) {
         <div className="flex flex-col items-start gap-8">
           <ol reversed className={`${rowsClass} w-full`}>
             {attempts.map((attempt, index) => (
-              <li
-                key={attempt.id}
-                className="flex items-center justify-between gap-6 py-5"
-              >
-                <span className="flex flex-col gap-1">
-                  <span className="text-base">
-                    {m.learning_attempts_number({ number: attempts.length - index })}
-                  </span>
-                  <span className="label-mono text-muted-foreground">
-                    {/* The server does not know the visitor's time zone. */}
-                    <ClientOnly fallback={' '}>
-                      <AttemptDate value={attempt.createdAt} />
-                    </ClientOnly>
-                  </span>
-                </span>
-                <span className="type-heading-sm tabular-nums">
-                  {m.learning_quiz_score_value({
-                    score: attempt.score,
-                    max: attempt.maxScore,
-                  })}
-                </span>
+              <li key={attempt.id}>
+                <Attempt attempt={attempt} number={attempts.length - index} />
               </li>
             ))}
           </ol>
@@ -83,6 +66,48 @@ function Attempts({ quizTitle, ...params }: LessonIds & { quizTitle: string }) {
         </div>
       )}
     </>
+  )
+}
+
+function Attempt({ attempt, number }: { attempt: QuizAttempt; number: number }) {
+  const summary = (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <h2 className="text-base">{m.learning_attempts_number({ number })}</h2>
+        <span className="label-mono text-muted-foreground">
+          {/* The server does not know the visitor's time zone. */}
+          <ClientOnly fallback={'\u00a0'}>
+            <AttemptDate value={attempt.createdAt} />
+          </ClientOnly>
+        </span>
+      </span>
+      <span className="type-heading-sm tabular-nums">
+        {m.learning_quiz_score_value({ score: attempt.score, max: attempt.maxScore })}
+      </span>
+    </>
+  )
+  // The spacer keeps the scores aligned with the rows that expand.
+  if (!attempt.results) {
+    return (
+      <div className="flex items-center gap-4 py-5">
+        {summary}
+        <span className="size-4" />
+      </div>
+    )
+  }
+  return (
+    <details className="group">
+      <summary className="flex cursor-pointer list-none items-center gap-4 py-5 [&::-webkit-details-marker]:hidden">
+        {summary}
+        <ChevronDownIcon
+          aria-hidden
+          className="size-4 text-muted-foreground transition group-open:rotate-180 group-hover:text-ink"
+        />
+      </summary>
+      <div className="pb-8">
+        <GradedAnswers answers={attempt.results} />
+      </div>
+    </details>
   )
 }
 

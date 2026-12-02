@@ -47,7 +47,7 @@ export function StepNav({
         <Link
           to="/courses/$courseId"
           params={{ courseId }}
-          className={`${itemClass} col-start-2 items-end justify-center text-right`}
+          className={`${itemClass} col-start-2 items-end justify-center text-right text-base`}
         >
           {m.learning_finish()}
         </Link>

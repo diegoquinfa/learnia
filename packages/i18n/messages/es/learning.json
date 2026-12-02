@@ -70,7 +70,7 @@
   "learning_notes_unsaved": "Cambios sin guardar",
   "learning_notes_leave": "No se pudo guardar tu nota. ¿Salir y perder los cambios?",
   "learning_tutor": "Tutor de IA",
-  "learning_tutor_intro": "Pregunta sobre esta lección. El tutor te guía con preguntas y puede equivocarse.",
+  "learning_tutor_intro": "Pregunta sobre esta lección. El tutor puede equivocarse.",
   "learning_tutor_unavailable": "El tutor integrado necesita una clave de IA.",
   "learning_tutor_connect": "Conecta tu asistente por MCP",
   "learning_tutor_input": "Tu pregunta",
@@ -97,5 +97,10 @@
   "learning_attempts_title": "Intentos anteriores",
   "learning_attempts_none_title": "Aún no hay intentos",
   "learning_attempts_none_body": "Haz el cuestionario y cada puntuación aparecerá aquí.",
-  "learning_attempts_number": "Intento {number}"
+  "learning_attempts_number": "Intento {number}",
+  "learning_tutor_style": "Estilo del tutor",
+  "learning_tutor_socratic": "Socrático",
+  "learning_tutor_qa": "Preguntas",
+  "learning_tutor_socratic_hint": "Te guía con preguntas.",
+  "learning_tutor_qa_hint": "Responde directamente a tus preguntas."
 }

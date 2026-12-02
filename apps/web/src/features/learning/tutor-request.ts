@@ -23,11 +23,14 @@ export function toChatMessages(messages: ReadonlyArray<Pick<UIMessage, 'role' | 
   return turns.slice(turns.findIndex(({ role }) => role === 'user'))
 }
 
+export type TutorStyle = 'socratic' | 'qa'
+
 export async function requestTutor(
   input: {
     messages: ReadonlyArray<Pick<UIMessage, 'role' | 'parts'>>
     courseId: string
     lessonId: string
+    tutorStyle: TutorStyle
   },
   signal: AbortSignal,
 ): Promise<Response> {
@@ -40,6 +43,7 @@ export async function requestTutor(
       mode: 'tutor',
       courseId: input.courseId,
       lessonId: input.lessonId,
+      tutorStyle: input.tutorStyle,
     }),
   })
   if (response.ok) return response
