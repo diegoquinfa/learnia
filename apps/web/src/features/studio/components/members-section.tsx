@@ -7,8 +7,9 @@ import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { InlineError, Skeleton } from '#/shared/ui/feedback'
 import { rowsClass } from '#/shared/ui/page'
 import { Select } from '#/shared/ui/select'
-import { membersQuery, useRefresh, type Member } from '../queries'
-import { courseRoleName } from './labels'
+import { useRefresh } from '../api/courses.queries'
+import { membersQuery, type Member } from '../api/members.queries'
+import { courseRoleName } from '../lib/labels'
 
 export function RowsSkeleton() {
   return (

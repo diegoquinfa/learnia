@@ -11,11 +11,11 @@ import { Field } from '#/shared/ui/field'
 import { focusBefore, focusStatic } from '#/shared/ui/focus'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
 import { Textarea } from '#/shared/ui/input'
-import { useRefresh } from '../queries'
-import { outlinePrompt, parseOutlineDraft, type OutlineDraft } from './ai-draft'
-import { outlineFormSchema } from './outline-schema'
-import { saveOutline } from './save-outline'
-import { useAiDraft } from './use-ai-draft'
+import { useRefresh } from '../api/courses.queries'
+import { useAiDraft } from '../hooks/use-ai-draft'
+import { outlinePrompt, parseOutlineDraft, type OutlineDraft } from '../lib/ai-draft'
+import { outlineFormSchema } from '../lib/outline-schema'
+import { saveOutline } from '../lib/save-outline'
 
 /** Phase one: brief, editable outline, and only then the course is created. */
 export function OutlineGenerator({

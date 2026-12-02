@@ -16,10 +16,10 @@ import { Dialog, DialogContent, DialogFooter, DialogTrigger } from '#/shared/ui/
 import { EmptyState, InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
 import { rowsClass } from '#/shared/ui/page'
-import { invitesQuery, type Invite } from '../queries'
-import { courseRoleName, formatDate } from './labels'
+import { invitesQuery, type Invite } from '../api/members.queries'
+import { inviteFormSchema } from '../lib/course-schema'
+import { courseRoleName, formatDate } from '../lib/labels'
 import { RowsSkeleton } from './members-section'
-import { inviteFormSchema } from './schemas'
 
 const STATUS: Record<InviteStatus, () => string> = {
   active: () => m.studio_invite_active(),

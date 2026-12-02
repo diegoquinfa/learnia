@@ -1,7 +1,7 @@
 import { m } from '@learnia/i18n/messages'
 import { z } from 'zod'
 import { inviteMaxUsesRange, inviteMaxUsesSchema } from '#/shared/invites'
-import { titleSchema } from '../schemas'
+import { titleSchema } from './schemas'
 
 export const courseSchema = z.object({
   title: titleSchema,

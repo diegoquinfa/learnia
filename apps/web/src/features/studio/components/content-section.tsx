@@ -8,9 +8,9 @@ import { Button } from '#/shared/ui/button'
 import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { EmptyState, InlineError } from '#/shared/ui/feedback'
 import { rowsClass } from '#/shared/ui/page'
-import { MoveButtons, moveButtonId } from '../move-buttons'
-import { courseQuery, useRefresh, type OutlineModule } from '../queries'
-import { moveItem, moveLesson, nextPosition } from './rules'
+import { courseQuery, useRefresh, type OutlineModule } from '../api/courses.queries'
+import { moveItem, moveLesson, nextPosition } from '../lib/rules'
+import { MoveButtons, moveButtonId } from './move-buttons'
 import { TitleDialog } from './title-dialog'
 
 type Move = (step: -1 | 1) => void

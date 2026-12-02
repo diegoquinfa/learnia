@@ -3,7 +3,7 @@ import { useChat } from '@tanstack/ai-react'
 import { useId } from 'react'
 import { postAiChat } from '#/shared/ai'
 import { errorMessage } from '#/shared/api/client'
-import { draftText } from './ai-draft'
+import { draftText } from '../lib/ai-draft'
 
 /**
  * One independent author-mode answer at a time. Nothing here writes: the text is

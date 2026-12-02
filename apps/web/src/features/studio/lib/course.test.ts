@@ -1,7 +1,7 @@
 import { m } from '@learnia/i18n/messages'
 import { describe, expect, it } from 'vitest'
+import { inviteFormSchema } from './course-schema'
 import { coursePermissions, moveItem, moveLesson, nextPosition } from './rules'
-import { inviteFormSchema } from './schemas'
 
 const at = (...positions: number[]) =>
   positions.map((position, i) => ({ id: 'abc'[i]!, position }))

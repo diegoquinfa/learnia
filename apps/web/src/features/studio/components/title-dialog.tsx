@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from '#/shared/ui/dialog'
 import { InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
-import { titleSchema } from '../schemas'
+import { titleSchema } from '../lib/schemas'
 
 type FormProps = {
   initial?: string

@@ -1,6 +1,6 @@
 import { m } from '@learnia/i18n/messages'
 import { z } from 'zod'
-import { titleSchema } from '../schemas'
+import { titleSchema } from './schemas'
 
 export const quizFormSchema = z.object({
   title: titleSchema,

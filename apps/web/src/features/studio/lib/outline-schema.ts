@@ -1,7 +1,7 @@
 import { m } from '@learnia/i18n/messages'
 import { z } from 'zod'
-import { courseSchema } from '../course/schemas'
-import { titleSchema } from '../schemas'
+import { courseSchema } from './course-schema'
+import { titleSchema } from './schemas'
 
 export const outlineFormSchema = courseSchema.extend({
   modules: z

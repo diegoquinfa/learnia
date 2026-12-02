@@ -5,8 +5,8 @@ import { z } from 'zod'
 import { COVER_COLORS, CourseCover, type CoverColor } from '#/shared/ui/course-cover'
 import { InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
-import { SaveStatus } from '../status'
-import { courseSchema } from './schemas'
+import { courseSchema } from '../lib/course-schema'
+import { SaveStatus } from './status'
 
 export type CourseValues = {
   title: string

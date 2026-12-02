@@ -5,7 +5,7 @@ import { InlineError } from '#/shared/ui/feedback'
 import { Field } from '#/shared/ui/field'
 import { focusStatic } from '#/shared/ui/focus'
 import { Textarea } from '#/shared/ui/input'
-import type { useAiDraft } from './use-ai-draft'
+import type { useAiDraft } from '../hooks/use-ai-draft'
 
 /** Phase two: generates on demand, shows the draft, and copies it into the form only when asked. */
 export function AiDraftBox({
