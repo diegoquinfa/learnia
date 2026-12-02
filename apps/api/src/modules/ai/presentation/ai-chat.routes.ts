@@ -9,11 +9,19 @@ import {
 import { apiErrorSchema, jsonContent } from '../../../shared/openapi'
 import type { AppEnv } from '../../../shared/types'
 import { requireAuth } from '../../auth/presentation/auth.middleware'
-import { assertCanReadCourse } from '../../courses/domain/course.policy'
+import {
+  assertCanCreateCourse,
+  assertCanEditCourse,
+  assertCanReadCourse,
+} from '../../courses/domain/course.policy'
 import { createCourseRepository } from '../../courses/infrastructure/course.repository'
+import { createLearningRepository } from '../../learning/infrastructure/learning.repository'
 import { createLearniaTools } from '../../mcp/application/learnia-tools'
 import { resolveAiProviderConfig } from '../application/resolve-ai-provider'
-import { buildAiSystemPrompts } from '../domain/ai-prompt.policy'
+import {
+  buildAiSystemPrompts,
+  selectInAppChatTools,
+} from '../domain/ai-prompt.policy'
 import { createAiTextAdapter } from '../infrastructure/ai-adapter.factory'
 
 const aiChatMessageSchema = z.object({
@@ -51,9 +59,10 @@ const aiChatRoute = createRoute({
         },
       },
     },
-    400: jsonContent(apiErrorSchema, 'AI provider not configured'),
+    400: jsonContent(apiErrorSchema, 'AI provider not configured or invalid context'),
     401: jsonContent(apiErrorSchema, 'Authentication required'),
-    403: jsonContent(apiErrorSchema, 'Course access denied'),
+    403: jsonContent(apiErrorSchema, 'Course or authoring access denied'),
+    404: jsonContent(apiErrorSchema, 'Lesson not found in course'),
   },
 })
 
@@ -67,7 +76,18 @@ export const aiChatRoutes = new OpenAPIHono<AppEnv>().openapi(
 
     const body = c.req.valid('json')
 
-    if (body.courseId) {
+    if (body.mode === 'author') {
+      if (body.courseId) {
+        const courseRepo = createCourseRepository(c.env.DB)
+        const courseRole = await courseRepo.getCourseRole(
+          body.courseId,
+          authUser.id,
+        )
+        assertCanEditCourse({ actorRole: authUser.instanceRole, courseRole })
+      } else {
+        assertCanCreateCourse(authUser.instanceRole)
+      }
+    } else if (body.courseId) {
       const courseRepo = createCourseRepository(c.env.DB)
       const courseRole = await courseRepo.getCourseRole(
         body.courseId,
@@ -76,16 +96,27 @@ export const aiChatRoutes = new OpenAPIHono<AppEnv>().openapi(
       assertCanReadCourse({ actorRole: authUser.instanceRole, courseRole })
     }
 
+    if (body.lessonId) {
+      if (!body.courseId) {
+        throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
+      }
+      const learningRepo = createLearningRepository(c.env.DB)
+      if (!(await learningRepo.lessonBelongsToCourse(body.courseId, body.lessonId))) {
+        throw new DomainError(ERROR_CODES.LESSON_NOT_FOUND, 404)
+      }
+    }
+
     const resolved = await resolveAiProviderConfig(c.env, authUser.id)
     if (!resolved) {
       throw new DomainError(ERROR_CODES.AI_NOT_CONFIGURED, 400)
     }
 
     const adapter = createAiTextAdapter(resolved)
-    const tools = createLearniaTools({
+    const allTools = createLearniaTools({
       binding: c.env.DB,
       actor: { id: authUser.id, instanceRole: authUser.instanceRole },
     })
+    const tools = selectInAppChatTools(allTools, body.mode)
 
     const abortController = new AbortController()
     c.req.raw.signal.addEventListener('abort', () => abortController.abort(), {
