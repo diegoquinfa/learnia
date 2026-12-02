@@ -167,6 +167,20 @@ describe('programs', () => {
     expect((await detail(joined)).body.courses).toMatchObject([{ id: a1 }])
   })
 
+  it('lets a member leave the program without managing it', async () => {
+    const a1 = await createCourse(creator, 'A1')
+    await setCourses(creator, [a1])
+    const member = await registerThroughInvite(env, creator, 'member', { programId })
+    const listed = (user: TestUser) =>
+      call<{ courses: unknown[] }>(env, user, 'GET', '/courses')
+    expect((await listed(member)).body.courses).toMatchObject([{ id: a1, viaProgram: true }])
+    expect((await listed(creator)).body.courses).toMatchObject([{ id: a1, viaProgram: false }])
+
+    const leave = `/programs/${programId}/members/${member.id}`
+    expect((await call(env, member, 'DELETE', leave)).status).toBe(200)
+    expect((await listed(member)).body.courses).toEqual([])
+  })
+
   it('rejects invites that mix targets or grant more than student access', async () => {
     const courseId = await createCourse(creator, 'A1')
     for (const extra of [
