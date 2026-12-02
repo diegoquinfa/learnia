@@ -7,6 +7,7 @@ import { requireAuth } from '../../auth/presentation/auth.middleware'
 import {
   assertCanManageCourseInvites,
   assertCanRevokeInvite,
+  assertInviteNotRevokedOrExpired,
   assertInviteUsable,
   generateInviteToken,
   hashInviteToken,
@@ -132,6 +133,7 @@ const acceptInviteRoute = createRoute({
     ),
     400: jsonContent(apiErrorSchema, 'Validation error'),
     404: jsonContent(apiErrorSchema, 'Invite not found'),
+    409: jsonContent(apiErrorSchema, 'Instance invite requires a new account'),
     410: jsonContent(apiErrorSchema, 'Invite expired, revoked, or exhausted'),
   },
 })
@@ -277,7 +279,7 @@ export const inviteRoutes = new OpenAPIHono<AppEnv>()
     const invite = await repo.findByTokenHash(tokenHash)
     const now = new Date()
 
-    assertInviteUsable(invite, now)
+    assertInviteNotRevokedOrExpired(invite, now)
 
     const sessionAuth = createAuth(c.env)
     const session = await sessionAuth.api.getSession({
@@ -285,14 +287,45 @@ export const inviteRoutes = new OpenAPIHono<AppEnv>()
     })
 
     if (session?.user) {
-      const consumed = await repo.consumeAndEnroll({
-        invite,
-        userId: session.user.id,
-        now,
-      })
-      if (!consumed) {
-        throw new DomainError(ERROR_CODES.INVITE_MAX_USES_REACHED, 410)
+      if (!invite.courseId) {
+        throw new DomainError(ERROR_CODES.INVITE_REQUIRES_NEW_ACCOUNT, 409)
       }
+
+      const existingMembership = await repo.getCourseMembership(
+        invite.courseId,
+        session.user.id,
+      )
+      if (existingMembership) {
+        return c.json(
+          {
+            joined: true as const,
+            userId: session.user.id,
+            courseId: invite.courseId,
+          },
+          200,
+        )
+      }
+
+      const reserved = await repo.reserveUse(invite.id, now)
+      if (!reserved) {
+        throw new DomainError(ERROR_CODES.INVITE_MAX_USES_REACHED, 410, {
+          maxUses: invite.maxUses,
+        })
+      }
+
+      try {
+        await repo.enrollMember({
+          courseId: invite.courseId,
+          userId: session.user.id,
+          role: invite.courseRole ?? 'student',
+          canInvite: invite.canInvite,
+          now,
+        })
+      } catch (error) {
+        await repo.releaseUse(invite.id)
+        throw error
+      }
+
       return c.json(
         {
           joined: true as const,
@@ -308,33 +341,53 @@ export const inviteRoutes = new OpenAPIHono<AppEnv>()
       throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
     }
 
-    const invitedRole = invite.courseId ? 'learner' : invite.instanceRole
-    const inviteAuth = createAuth(c.env, { invitedRole })
-    const signUpRes = await inviteAuth.api.signUpEmail({
-      body: {
-        name: body.name,
-        email: body.email,
-        password: body.password,
-      },
-      asResponse: true,
-    })
-
-    if (!signUpRes.ok) {
-      throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
+    const reserved = await repo.reserveUse(invite.id, now)
+    if (!reserved) {
+      throw new DomainError(ERROR_CODES.INVITE_MAX_USES_REACHED, 410, {
+        maxUses: invite.maxUses,
+      })
     }
 
-    const created = (await signUpRes.json()) as { user?: { id?: string } }
-    const userId = created.user?.id
-    if (!userId) {
-      throw new DomainError(ERROR_CODES.INTERNAL_ERROR, 500)
+    let userId: string | undefined
+    let setCookie: string | null = null
+    try {
+      const invitedRole = invite.courseId ? 'learner' : invite.instanceRole
+      const inviteAuth = createAuth(c.env, { invitedRole })
+      const signUpRes = await inviteAuth.api.signUpEmail({
+        body: {
+          name: body.name,
+          email: body.email,
+          password: body.password,
+        },
+        asResponse: true,
+      })
+
+      if (!signUpRes.ok) {
+        throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
+      }
+
+      const created = (await signUpRes.json()) as { user?: { id?: string } }
+      userId = created.user?.id
+      if (!userId) {
+        throw new DomainError(ERROR_CODES.INTERNAL_ERROR, 500)
+      }
+
+      if (invite.courseId) {
+        await repo.enrollMember({
+          courseId: invite.courseId,
+          userId,
+          role: invite.courseRole ?? 'student',
+          canInvite: invite.canInvite,
+          now,
+        })
+      }
+
+      setCookie = signUpRes.headers.get('set-cookie')
+    } catch (error) {
+      await repo.releaseUse(invite.id)
+      throw error
     }
 
-    const consumed = await repo.consumeAndEnroll({ invite, userId, now })
-    if (!consumed) {
-      throw new DomainError(ERROR_CODES.INVITE_MAX_USES_REACHED, 410)
-    }
-
-    const setCookie = signUpRes.headers.get('set-cookie')
     if (setCookie) {
       c.header('Set-Cookie', setCookie)
     }

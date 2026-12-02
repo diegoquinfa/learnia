@@ -46,7 +46,7 @@ export async function hashInviteToken(token: string): Promise<string> {
   ).join('')
 }
 
-export function assertInviteUsable(
+export function assertInviteNotRevokedOrExpired(
   invite: InviteRecord | null | undefined,
   now: Date = new Date(),
 ): asserts invite is InviteRecord {
@@ -59,8 +59,17 @@ export function assertInviteUsable(
   if (invite.expiresAt.getTime() <= now.getTime()) {
     throw new DomainError(ERROR_CODES.INVITE_EXPIRED, 410)
   }
+}
+
+export function assertInviteUsable(
+  invite: InviteRecord | null | undefined,
+  now: Date = new Date(),
+): asserts invite is InviteRecord {
+  assertInviteNotRevokedOrExpired(invite, now)
   if (invite.usesCount >= invite.maxUses) {
-    throw new DomainError(ERROR_CODES.INVITE_MAX_USES_REACHED, 410)
+    throw new DomainError(ERROR_CODES.INVITE_MAX_USES_REACHED, 410, {
+      maxUses: invite.maxUses,
+    })
   }
 }
 

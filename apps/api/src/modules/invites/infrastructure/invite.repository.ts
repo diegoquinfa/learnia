@@ -102,11 +102,7 @@ export function createInviteRepository(binding: D1Binding) {
       return updated ?? null
     },
 
-    async consumeAndEnroll(params: {
-      invite: InviteRecord
-      userId: string
-      now: Date
-    }): Promise<boolean> {
+    async reserveUse(inviteId: string, now: Date): Promise<boolean> {
       const updated = await db
         .update(schema.invites)
         .set({
@@ -114,32 +110,43 @@ export function createInviteRepository(binding: D1Binding) {
         })
         .where(
           and(
-            eq(schema.invites.id, params.invite.id),
+            eq(schema.invites.id, inviteId),
             isNull(schema.invites.revokedAt),
-            gt(schema.invites.expiresAt, params.now),
+            gt(schema.invites.expiresAt, now),
             lt(schema.invites.usesCount, schema.invites.maxUses),
           ),
         )
         .returning({ id: schema.invites.id })
 
-      if (updated.length === 0) {
-        return false
-      }
+      return updated.length > 0
+    },
 
-      if (params.invite.courseId) {
-        await db
-          .insert(schema.courseMembers)
-          .values({
-            courseId: params.invite.courseId,
-            userId: params.userId,
-            role: params.invite.courseRole ?? 'student',
-            canInvite: params.invite.canInvite,
-            joinedAt: params.now,
-          })
-          .onConflictDoNothing()
-      }
+    async releaseUse(inviteId: string): Promise<void> {
+      await db
+        .update(schema.invites)
+        .set({
+          usesCount: sql`CASE WHEN ${schema.invites.usesCount} > 0 THEN ${schema.invites.usesCount} - 1 ELSE 0 END`,
+        })
+        .where(eq(schema.invites.id, inviteId))
+    },
 
-      return true
+    async enrollMember(params: {
+      courseId: string
+      userId: string
+      role: 'editor' | 'student'
+      canInvite: boolean
+      now: Date
+    }): Promise<void> {
+      await db
+        .insert(schema.courseMembers)
+        .values({
+          courseId: params.courseId,
+          userId: params.userId,
+          role: params.role,
+          canInvite: params.canInvite,
+          joinedAt: params.now,
+        })
+        .onConflictDoNothing()
     },
   }
 }
