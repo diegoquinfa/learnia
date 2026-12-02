@@ -14,6 +14,8 @@ export function authErrorMessage(error: {
   switch (error.code) {
     case 'INVALID_EMAIL_OR_PASSWORD':
       return m.auth_error_invalid_credentials()
+    case 'INVALID_PASSWORD':
+      return m.auth_error_current_password()
     case 'INVALID_EMAIL':
       return m.auth_error_email_invalid()
     case 'USER_ALREADY_EXISTS':

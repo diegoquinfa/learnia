@@ -1,7 +1,8 @@
-import { m } from '@learnia/i18n/messages'
 import { createFileRoute } from '@tanstack/react-router'
-import { PlaceholderPage } from '#/shared/layout/status-pages'
+import { aiConfigQuery } from '#/features/settings/ai-section'
+import { SettingsPage } from '#/features/settings/settings-page'
 
 export const Route = createFileRoute('/_app/settings')({
-  component: () => <PlaceholderPage title={m.common_nav_settings()} />,
+  loader: ({ context }) => context.queryClient.ensureQueryData(aiConfigQuery),
+  component: SettingsPage,
 })
