@@ -1,3 +1,3 @@
-export { and, count, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm'
+export { and, asc, count, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm'
 export { createDb, type D1Binding, type Database } from './client'
 export * as schema from './schema'
