@@ -1,8 +1,11 @@
 import type { InstanceRole, RegistrationMode } from '@learnia/domain'
-import { queryOptions } from '@tanstack/react-query'
+import { queryOptions, type QueryClient } from '@tanstack/react-query'
+import { settingsKeys } from '#/features/settings/api/settings.keys'
 import { api } from '#/shared/api/client'
+import { meQuery } from '#/shared/auth/session'
 import { inviteKeys } from '#/shared/invites'
-import type { Invite } from './invite'
+import type { Invite } from '../lib/invite'
+import { adminKeys } from './admin.keys'
 
 export type AssignableRole = Exclude<InstanceRole, 'super_admin'>
 
@@ -25,17 +28,17 @@ export type AdminUser = {
 }
 
 export const adminSettingsQuery = queryOptions({
-  queryKey: ['admin', 'settings'],
+  queryKey: adminKeys.settings,
   queryFn: () => api.get<AdminSettings>('/admin/settings'),
 })
 
 export const instanceAiConfigQuery = queryOptions({
-  queryKey: ['admin', 'ai-config'],
+  queryKey: adminKeys.aiConfig,
   queryFn: () => api.get<InstanceAiConfig>('/admin/ai-config'),
 })
 
 export const adminUsersQuery = queryOptions({
-  queryKey: ['admin', 'users'],
+  queryKey: adminKeys.users,
   queryFn: () => api.get<{ users: AdminUser[] }>('/admin/users'),
 })
 
@@ -44,3 +47,12 @@ export const globalInvitesQuery = queryOptions({
   queryKey: inviteKeys.instance,
   queryFn: () => api.get<{ invites: Invite[] }>('/invites'),
 })
+
+/** The instance key also affects effective AI config and viewer capabilities. */
+export async function invalidateInstanceAiConfig(queryClient: QueryClient) {
+  await Promise.all(
+    [adminKeys.aiConfig, settingsKeys.aiConfig, meQuery.queryKey].map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey, exact: true }),
+    ),
+  )
+}

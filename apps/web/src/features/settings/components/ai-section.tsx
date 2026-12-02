@@ -9,7 +9,7 @@ import { Button } from '#/shared/ui/button'
 import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
-import { aiConfigQuery, type AiConfig } from './queries'
+import { aiConfigQuery, type AiConfig } from '../api/settings.queries'
 
 const [openai, anthropic, ...otherProviders] = PROVIDERS
 const settingsProviders = [anthropic, openai, ...otherProviders]

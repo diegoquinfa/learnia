@@ -1,7 +1,7 @@
 import type { InstanceRole } from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
 import { getLocale } from '#/shared/i18n/locale'
-import type { AssignableRole } from './queries'
+import type { AssignableRole } from '../api/admin.queries'
 
 export function roleLabel(role: InstanceRole): string {
   return {

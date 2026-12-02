@@ -9,9 +9,9 @@ import { loadMe, meQuery } from '#/shared/auth/session'
 import { Button } from '#/shared/ui/button'
 import { InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
-import { acceptInvite, inviteQuery, isUnusableInvite } from './queries'
-import { openJoined } from './invite-page'
-import { emailSchema, nameSchema, newPasswordSchema } from './schemas'
+import { acceptInvite, inviteQuery, isUnusableInvite } from '../api/auth.queries'
+import { openJoined } from '../lib/invite-navigation'
+import { emailSchema, nameSchema, newPasswordSchema } from '../lib/schemas'
 
 const schema = z.object({
   name: nameSchema,

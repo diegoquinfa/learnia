@@ -13,9 +13,7 @@ import {
 } from '#/shared/ui/dialog'
 import { InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
-import type { InstanceAiConfig } from './queries'
-
-export { providerLabel } from '#/shared/ai'
+import { invalidateInstanceAiConfig, type InstanceAiConfig } from '../api/admin.queries'
 
 export function AiKeyDialog({ config }: { config: InstanceAiConfig }) {
   const [open, setOpen] = useState(false)
@@ -59,8 +57,7 @@ function AiKeyForm({
         setError(cause)
         return
       }
-      // The key also decides `hasInAppAi` and every effective AI config.
-      await queryClient.invalidateQueries()
+      await invalidateInstanceAiConfig(queryClient)
       onSaved()
     },
   })

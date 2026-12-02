@@ -15,8 +15,8 @@ import {
 } from '#/shared/ui/dialog'
 import { InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
-import { inviteFormSchema, toInviteBody } from './invite'
-import { roleOptions } from './labels'
+import { inviteFormSchema, toInviteBody } from '../lib/invite'
+import { roleOptions } from '../lib/labels'
 
 const defaultValues: z.infer<typeof inviteFormSchema> = {
   instanceRole: 'learner',
