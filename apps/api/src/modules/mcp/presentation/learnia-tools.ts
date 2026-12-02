@@ -33,6 +33,8 @@ import {
   submitQuizAttemptBodySchema,
   upsertLessonNoteBodySchema,
 } from '../../learning/presentation/learning.schemas'
+import { createProgramTools } from './program-tools'
+import { parseToolInput } from './tool-input'
 
 const emptyInputSchema = z.object({})
 const submitQuizAttemptInputSchema = lessonIdParamSchema.extend(
@@ -57,17 +59,6 @@ const upsertLessonInputSchema = moduleIdParamSchema
 const upsertQuizInputSchema = lessonIdParamSchema.extend(
   upsertQuizBodySchema.shape,
 )
-
-function parseToolInput<T extends z.ZodType>(
-  schema: T,
-  input: unknown,
-): z.output<T> {
-  const parsed = schema.safeParse(input)
-  if (!parsed.success) {
-    throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
-  }
-  return parsed.data
-}
 
 export type McpActor = {
   id: string
@@ -395,5 +386,6 @@ export function createLearniaTools(params: {
     upsertModule,
     upsertLesson,
     upsertQuiz,
+    ...createProgramTools(params),
   ] as const
 }

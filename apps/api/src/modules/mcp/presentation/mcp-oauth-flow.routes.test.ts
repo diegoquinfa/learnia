@@ -213,7 +213,7 @@ describe('MCP external OAuth 2.1 flow (discovery -> DCR -> PKCE -> login -> cons
             .slice(6),
         )
       : JSON.parse(mcpText)
-    expect(payload.result.tools).toHaveLength(12)
+    expect(payload.result.tools).toHaveLength(15)
 
     // 8. Consent denial flow -> redirects back with error=access_denied and no code
     const denyState = 'state-deny-1'

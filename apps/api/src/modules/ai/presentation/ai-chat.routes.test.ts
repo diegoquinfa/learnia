@@ -492,7 +492,7 @@ describe('AI chat integration & adapter factory', () => {
       binding: env.DB,
       actor: { id: acc.userId, instanceRole: 'learner' },
     })
-    expect(allTools).toHaveLength(12)
+    expect(allTools).toHaveLength(15)
 
     const authorTools = selectInAppChatTools(allTools, 'author')
     expect(authorTools.map((t) => t.name).toSorted()).toEqual([
