@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": false,
+  "singleQuote": true,
+  "trailingComma": "all",
+  "ignorePatterns": [
+    ".agents/**",
+    ".claude/**",
+    "**/dist/**",
+    "**/.wrangler/**",
+    "**/src/paraglide/**",
+    "**/routeTree.gen.ts",
+    "**/worker-configuration.d.ts",
+    "**/pnpm-lock.yaml",
+    "**/node_modules/**"
+  ]
+}

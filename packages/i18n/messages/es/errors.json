@@ -1,0 +1,16 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "error_internal": "Ocurrió un error inesperado.",
+  "error_validation": "La solicitud contiene datos inválidos.",
+  "error_auth_unauthorized": "Se requiere iniciar sesión.",
+  "error_auth_forbidden": "No tienes permisos para realizar esta acción.",
+  "error_auth_registration_closed": "El registro en esta instancia es solo por invitación.",
+  "error_invite_not_found": "Invitación no encontrada.",
+  "error_invite_expired": "Esta invitación ha expirado.",
+  "error_invite_revoked": "Esta invitación fue revocada.",
+  "error_invite_max_uses_reached": "Esta invitación alcanzó el límite máximo de usos ({maxUses}).",
+  "error_course_not_found": "Curso no encontrado.",
+  "error_course_forbidden": "No tienes acceso a este curso.",
+  "error_lesson_not_found": "Lección no encontrada.",
+  "error_ai_not_configured": "No hay un proveedor de IA configurado. Agrega tu API key o conéctate por MCP."
+}

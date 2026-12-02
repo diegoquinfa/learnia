@@ -1,0 +1,34 @@
+import type { ErrorCode, ErrorParams } from '@learnia/domain'
+import * as m from './paraglide/messages.js'
+import { baseLocale, type Locale } from './paraglide/runtime.js'
+
+type ErrorTranslator = (params: ErrorParams | undefined, locale: Locale) => string
+
+const ERROR_TRANSLATORS: Record<ErrorCode, ErrorTranslator> = {
+  INTERNAL_ERROR: (_, locale) => m.error_internal({}, { locale }),
+  VALIDATION_ERROR: (_, locale) => m.error_validation({}, { locale }),
+  AUTH_UNAUTHORIZED: (_, locale) => m.error_auth_unauthorized({}, { locale }),
+  AUTH_FORBIDDEN: (_, locale) => m.error_auth_forbidden({}, { locale }),
+  AUTH_REGISTRATION_CLOSED: (_, locale) =>
+    m.error_auth_registration_closed({}, { locale }),
+  INVITE_NOT_FOUND: (_, locale) => m.error_invite_not_found({}, { locale }),
+  INVITE_EXPIRED: (_, locale) => m.error_invite_expired({}, { locale }),
+  INVITE_REVOKED: (_, locale) => m.error_invite_revoked({}, { locale }),
+  INVITE_MAX_USES_REACHED: (params, locale) =>
+    m.error_invite_max_uses_reached(
+      { maxUses: String(params?.maxUses ?? '') },
+      { locale },
+    ),
+  COURSE_NOT_FOUND: (_, locale) => m.error_course_not_found({}, { locale }),
+  COURSE_FORBIDDEN: (_, locale) => m.error_course_forbidden({}, { locale }),
+  LESSON_NOT_FOUND: (_, locale) => m.error_lesson_not_found({}, { locale }),
+  AI_NOT_CONFIGURED: (_, locale) => m.error_ai_not_configured({}, { locale }),
+}
+
+export function translateError(
+  code: ErrorCode,
+  params?: ErrorParams,
+  locale: Locale = baseLocale,
+): string {
+  return ERROR_TRANSLATORS[code](params, locale)
+}

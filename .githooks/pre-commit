@@ -1,0 +1,141 @@
+#!/usr/bin/env node
+import { execFileSync } from 'node:child_process'
+import path from 'node:path'
+
+const MAX_TOKENS = 5000
+const BYTES_PER_TOKEN = 4
+const MAX_BYTES = MAX_TOKENS * BYTES_PER_TOKEN
+
+const IGNORED_EXACT_NAMES = new Set([
+  'pnpm-lock.yaml',
+  'package-lock.json',
+  'yarn.lock',
+  'bun.lock',
+  'bun.lockb',
+  'skills-lock.json',
+  'routeTree.gen.ts',
+  'worker-configuration.d.ts',
+])
+
+const IGNORED_PATH_SEGMENTS = [
+  '.agents/',
+  '.claude/',
+  'dist/',
+  '.wrangler/',
+  'src/paraglide/',
+  'migrations/',
+  'node_modules/',
+]
+
+const IGNORED_EXTENSIONS = new Set([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.ico',
+  '.svg',
+  '.woff',
+  '.woff2',
+  '.ttf',
+  '.eot',
+  '.pdf',
+  '.zip',
+  '.gz',
+  '.wasm',
+  '.sqlite',
+  '.db',
+  '.map',
+])
+
+function isIgnored(filePath) {
+  const normalized = filePath.replaceAll('\\', '/')
+  const baseName = path.posix.basename(normalized)
+  const ext = path.posix.extname(baseName).toLowerCase()
+
+  if (IGNORED_EXACT_NAMES.has(baseName)) return true
+  if (IGNORED_EXTENSIONS.has(ext)) return true
+  if (
+    baseName.endsWith('.gen.ts') ||
+    baseName.endsWith('.gen.tsx') ||
+    baseName.endsWith('.d.ts') ||
+    baseName.endsWith('.min.js') ||
+    baseName.endsWith('.min.css')
+  ) {
+    return true
+  }
+
+  return IGNORED_PATH_SEGMENTS.some(
+    (segment) => normalized.startsWith(segment) || normalized.includes(`/${segment}`),
+  )
+}
+
+function getStagedFiles() {
+  const output = execFileSync(
+    'git',
+    ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'],
+    { encoding: 'utf8' },
+  )
+  return output.split('\0').filter(Boolean)
+}
+
+function getStagedSizeBytes(filePath) {
+  const size = execFileSync('git', ['cat-file', '-s', `:${filePath}`], {
+    encoding: 'utf8',
+  }).trim()
+  return Number.parseInt(size, 10)
+}
+
+const stagedFiles = getStagedFiles()
+const violations = []
+
+for (const filePath of stagedFiles) {
+  if (isIgnored(filePath)) continue
+
+  const bytes = getStagedSizeBytes(filePath)
+  const tokens = Math.ceil(bytes / BYTES_PER_TOKEN)
+
+  if (bytes > MAX_BYTES) {
+    violations.push({ filePath, bytes, tokens })
+  }
+}
+
+if (violations.length > 0) {
+  console.error('')
+  console.error(
+    `[pre-commit] Blocked: ${violations.length} staged file(s) exceed the ${MAX_TOKENS.toLocaleString()} token limit (${MAX_BYTES.toLocaleString()} bytes, calculated as bytes / ${BYTES_PER_TOKEN}).`,
+  )
+  console.error('')
+  for (const v of violations) {
+    console.error(
+      `  - ${v.filePath}: ~${v.tokens.toLocaleString()} tokens (${v.bytes.toLocaleString()} bytes)`,
+    )
+  }
+  console.error('')
+  console.error('How to split large files before committing:')
+  console.error(
+    '  1. Backend modules (apps/api/src/modules/<feature>/): split into focused vertical slices:',
+  )
+  console.error(
+    '     - domain/ (policies, types, ports), application/ (1 file per use case),',
+  )
+  console.error(
+    '     - infrastructure/ (Drizzle repositories), presentation/ (thin OpenAPI routes).',
+  )
+  console.error(
+    '  2. Frontend features (apps/web/src/features/<feature>/): extract sub-components,',
+  )
+  console.error(
+    '     custom hooks, TanStack Query/Form logic, and schemas into separate files.',
+  )
+  console.error(
+    '  3. Shared packages (packages/db, packages/domain): split schemas and rules by domain entity',
+  )
+  console.error('     (e.g., courses.schema.ts, learning.schema.ts) and re-export from index.ts.')
+  console.error(
+    '  4. Translations (packages/i18n/messages/<locale>/): split into per-module JSON files',
+  )
+  console.error('     and register them in project.inlang/settings.json.')
+  console.error('')
+  process.exit(1)
+}

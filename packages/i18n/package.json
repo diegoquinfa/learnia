@@ -1,0 +1,24 @@
+{
+  "name": "@learnia/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./messages": "./src/paraglide/messages.js",
+    "./runtime": "./src/paraglide/runtime.js"
+  },
+  "scripts": {
+    "build": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide",
+    "lint": "oxlint",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@learnia/domain": "workspace:*"
+  },
+  "devDependencies": {
+    "@inlang/paraglide-js": "^2.7.1",
+    "@repo/typescript-config": "workspace:*",
+    "typescript": "^5.8.3"
+  }
+}

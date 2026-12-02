@@ -1,0 +1,15 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+allowBuilds:
+  '@google/genai': true
+  esbuild: true
+  protobufjs: true
+  workerd: true
+minimumReleaseAgeExclude:
+  - '@tanstack/ai-anthropic@1.2.4'
+  - '@tanstack/ai@1.11.0'
+  - '@tanstack/db-ivm@1.0.0-rc.1.5'
+  - '@tanstack/db@1.0.0-rc.1.7'
+  - '@tanstack/query-db-collection@1.5.4'
+  - '@tanstack/react-db@1.0.0-rc.1.7'

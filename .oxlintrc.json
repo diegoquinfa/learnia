@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": [
+    ".agents/**",
+    ".claude/**",
+    "**/dist/**",
+    "**/.wrangler/**",
+    "**/src/paraglide/**",
+    "**/routeTree.gen.ts",
+    "**/worker-configuration.d.ts",
+    "**/node_modules/**"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  }
+}
