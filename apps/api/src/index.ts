@@ -6,6 +6,7 @@ import { courseContentRoutes } from './modules/courses/presentation/course-conte
 import { courseRoutes } from './modules/courses/presentation/course.routes'
 import { inviteRoutes } from './modules/invites/presentation/invite.routes'
 import { learningRoutes } from './modules/learning/presentation/learning.routes'
+import { mcpRoutes } from './modules/mcp/presentation/mcp.routes'
 import { systemRoutes } from './modules/system/presentation/system.routes'
 import { handleApiError } from './shared/errors'
 import type { ApiBindings, AppEnv } from './shared/types'
@@ -19,6 +20,7 @@ export const api = new OpenAPIHono<AppEnv>()
   .route('/', courseContentRoutes)
   .route('/', learningRoutes)
   .route('/', aiConfigRoutes)
+  .route('/', mcpRoutes)
 
 api.onError(handleApiError)
 
