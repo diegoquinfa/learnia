@@ -1,7 +1,7 @@
 import { m } from '@learnia/i18n/messages'
 import { createFileRoute } from '@tanstack/react-router'
-import { QuizPage } from '#/features/learning/quiz-page'
 import { loadCourse, lessonQuery } from '#/features/learning/queries'
+import { QuizPage } from '#/features/learning/quiz/quiz-page'
 import { LearningError, ReadingPending } from '#/features/learning/states'
 import { pageTitle } from '#/shared/lib/page-title'
 

@@ -1,6 +1,6 @@
 import { m } from '@learnia/i18n/messages'
 import { createFileRoute } from '@tanstack/react-router'
-import { aiConfigQuery } from '#/features/settings/ai-section'
+import { aiConfigQuery } from '#/features/settings/queries'
 import { SettingsPage } from '#/features/settings/settings-page'
 import { pageTitle } from '#/shared/lib/page-title'
 

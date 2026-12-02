@@ -1,7 +1,7 @@
 import { m } from '@learnia/i18n/messages'
 import { createFileRoute } from '@tanstack/react-router'
-import { myCoursesQuery } from '#/features/studio/api'
-import { StudioPage, StudioPending } from '#/features/studio/studio-page'
+import { StudioPage, StudioPending } from '#/features/studio/course/studio-page'
+import { myCoursesQuery } from '#/features/studio/queries'
 import { pageTitle } from '#/shared/lib/page-title'
 
 export const Route = createFileRoute('/_app/studio/')({

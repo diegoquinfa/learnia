@@ -15,7 +15,7 @@ import {
   inviteQuery,
   isUnusableInvite,
   type InvitePreview,
-} from './invite-query'
+} from './queries'
 import { InviteRegisterForm } from './invite-register-form'
 import { unusableText } from './invite-state'
 

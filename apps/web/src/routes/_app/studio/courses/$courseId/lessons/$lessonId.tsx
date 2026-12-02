@@ -1,7 +1,7 @@
 import { m } from '@learnia/i18n/messages'
 import { createFileRoute } from '@tanstack/react-router'
-import { courseQuery, lessonQuery } from '#/features/studio/api'
-import { LessonEditorPage } from '#/features/studio/lesson-editor-page'
+import { LessonEditorPage } from '#/features/studio/lesson/lesson-editor-page'
+import { courseQuery, lessonQuery } from '#/features/studio/queries'
 import { EditorPending, StudioError } from '#/features/studio/status'
 import { pageTitle } from '#/shared/lib/page-title'
 

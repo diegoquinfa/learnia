@@ -1,10 +1,5 @@
 import { m } from '@learnia/i18n/messages'
-import {
-  queryOptions,
-  useMutation,
-  useQueryClient,
-  useSuspenseQuery,
-} from '@tanstack/react-query'
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { z } from 'zod'
 import { aiKeySchema, PROVIDERS, providerLabel } from '#/shared/ai'
@@ -14,17 +9,7 @@ import { Button } from '#/shared/ui/button'
 import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
-
-type AiConfig = {
-  source: 'user' | 'instance' | 'none'
-  provider: string | null
-  model: string | null
-}
-
-export const aiConfigQuery = queryOptions({
-  queryKey: ['ai-config'],
-  queryFn: () => api.get<AiConfig>('/ai/config'),
-})
+import { aiConfigQuery, type AiConfig } from './queries'
 
 const [openai, anthropic, ...otherProviders] = PROVIDERS
 const settingsProviders = [anthropic, openai, ...otherProviders]

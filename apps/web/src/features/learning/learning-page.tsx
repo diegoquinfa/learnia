@@ -5,10 +5,10 @@ import { meQuery } from '#/shared/auth/session'
 import { Button } from '#/shared/ui/button'
 import { EmptyState, Progress } from '#/shared/ui/feedback'
 import { Page, PageHeader, Section, rowsClass } from '#/shared/ui/page'
-import { CourseRow } from './course-row'
+import { CourseRow } from './course/course-row'
+import { StepLink } from './course/step-link'
 import { McpSetup } from './mcp-setup'
 import { overviewQuery } from './queries'
-import { StepLink } from './step-link'
 
 export function NoCourses() {
   const { data: me } = useSuspenseQuery(meQuery)

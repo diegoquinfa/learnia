@@ -1,6 +1,6 @@
 import { m } from '@learnia/i18n/messages'
 import { createFileRoute } from '@tanstack/react-router'
-import { CoursePage } from '#/features/learning/course-page'
+import { CoursePage } from '#/features/learning/course/course-page'
 import { loadCourse } from '#/features/learning/queries'
 import { LearningError, ListPending } from '#/features/learning/states'
 import { pageTitle } from '#/shared/lib/page-title'

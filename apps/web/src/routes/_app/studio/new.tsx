@@ -1,6 +1,6 @@
 import { m } from '@learnia/i18n/messages'
 import { createFileRoute } from '@tanstack/react-router'
-import { NewCoursePage } from '#/features/studio/new-course-page'
+import { NewCoursePage } from '#/features/studio/course/new-course-page'
 import { pageTitle } from '#/shared/lib/page-title'
 
 export const Route = createFileRoute('/_app/studio/new')({

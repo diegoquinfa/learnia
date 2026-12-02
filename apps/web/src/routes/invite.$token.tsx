@@ -1,7 +1,7 @@
 import { m } from '@learnia/i18n/messages'
 import { createFileRoute } from '@tanstack/react-router'
 import { InvitePage } from '#/features/auth/invite-page'
-import { inviteMembershipQuery, inviteQuery } from '#/features/auth/invite-query'
+import { inviteMembershipQuery, inviteQuery } from '#/features/auth/queries'
 import { unusableText } from '#/features/auth/invite-state'
 import { loadMe } from '#/shared/auth/session'
 import { pageTitle } from '#/shared/lib/page-title'

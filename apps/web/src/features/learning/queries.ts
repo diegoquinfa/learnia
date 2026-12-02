@@ -1,7 +1,7 @@
 import type { CourseCoverColor, CourseRole } from '@learnia/domain'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { api } from '#/shared/api/client'
-import type { OutlineModule, Step } from './outline'
+import type { OutlineModule, Step } from './course/outline'
 
 export type OverviewCourse = {
   id: string

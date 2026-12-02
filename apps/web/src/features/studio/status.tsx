@@ -80,3 +80,11 @@ export function AiUnavailable() {
     </div>
   )
 }
+
+export function SaveStatus({ dirty, saved }: { dirty: boolean; saved: boolean }) {
+  return (
+    <span role="status" className="label-mono text-muted-foreground">
+      {dirty ? m.studio_status_unsaved() : saved ? m.studio_status_saved() : null}
+    </span>
+  )
+}

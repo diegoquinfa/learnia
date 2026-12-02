@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { globalInvitesQuery } from '../../features/admin/queries'
-import { invitesQuery } from '../../features/studio/api'
+import { invitesQuery } from '../../features/studio/queries'
 import {
   invalidateCourseInvites,
   invalidateInstanceInvites,
