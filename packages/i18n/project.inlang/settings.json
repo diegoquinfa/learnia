@@ -8,7 +8,12 @@
   "plugin.inlang.messageFormat": {
     "pathPattern": [
       "./messages/{locale}/common.json",
-      "./messages/{locale}/errors.json"
+      "./messages/{locale}/errors.json",
+      "./messages/{locale}/auth.json",
+      "./messages/{locale}/settings.json",
+      "./messages/{locale}/admin.json",
+      "./messages/{locale}/learning.json",
+      "./messages/{locale}/studio.json"
     ]
   }
 }

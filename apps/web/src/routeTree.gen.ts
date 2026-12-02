@@ -9,54 +9,337 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as ConsentRouteImport } from './routes/consent'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as SetupRouteImport } from './routes/setup'
+import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppAdminRouteRouteImport } from './routes/_app/admin/route'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppStudioRouteRouteImport } from './routes/_app/studio/route'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as AppAdminIndexRouteImport } from './routes/_app/admin/index'
+import { Route as AppAdminInvitesRouteImport } from './routes/_app/admin/invites'
+import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
+import { Route as AppCoursesIndexRouteImport } from './routes/_app/courses/index'
+import { Route as AppStudioIndexRouteImport } from './routes/_app/studio/index'
+import { Route as AppStudioNewRouteImport } from './routes/_app/studio/new'
+import { Route as AppCoursesCourseIdIndexRouteImport } from './routes/_app/courses/$courseId/index'
+import { Route as AppStudioCoursesCourseIdRouteImport } from './routes/_app/studio/courses/$courseId'
+import { Route as AppCoursesCourseIdLessonsLessonIdIndexRouteImport } from './routes/_app/courses/$courseId/lessons/$lessonId/index'
+import { Route as AppCoursesCourseIdLessonsLessonIdQuizIndexRouteImport } from './routes/_app/courses/$courseId/lessons/$lessonId/quiz/index'
+import { Route as AppCoursesCourseIdLessonsLessonIdQuizAttemptsRouteImport } from './routes/_app/courses/$courseId/lessons/$lessonId/quiz/attempts'
 
-const IndexRoute = IndexRouteImport.update({
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConsentRoute = ConsentRouteImport.update({
+  id: '/consent',
+  path: '/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SetupRoute = SetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminRouteRoute = AppAdminRouteRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppStudioRouteRoute = AppStudioRouteRouteImport.update({
+  id: '/studio',
+  path: '/studio',
+  getParentRoute: () => AppRoute,
 } as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
   id: '/api/$',
   path: '/api/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAdminRouteRoute,
+} as any)
+const AppAdminInvitesRoute = AppAdminInvitesRouteImport.update({
+  id: '/invites',
+  path: '/invites',
+  getParentRoute: () => AppAdminRouteRoute,
+} as any)
+const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AppAdminRouteRoute,
+} as any)
+const AppCoursesIndexRoute = AppCoursesIndexRouteImport.update({
+  id: '/courses/',
+  path: '/courses/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppStudioIndexRoute = AppStudioIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppStudioRouteRoute,
+} as any)
+const AppStudioNewRoute = AppStudioNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppStudioRouteRoute,
+} as any)
+const AppCoursesCourseIdIndexRoute = AppCoursesCourseIdIndexRouteImport.update({
+  id: '/courses/$courseId/',
+  path: '/courses/$courseId/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppStudioCoursesCourseIdRoute =
+  AppStudioCoursesCourseIdRouteImport.update({
+    id: '/courses/$courseId',
+    path: '/courses/$courseId',
+    getParentRoute: () => AppStudioRouteRoute,
+  } as any)
+const AppCoursesCourseIdLessonsLessonIdIndexRoute =
+  AppCoursesCourseIdLessonsLessonIdIndexRouteImport.update({
+    id: '/courses/$courseId/lessons/$lessonId/',
+    path: '/courses/$courseId/lessons/$lessonId/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppCoursesCourseIdLessonsLessonIdQuizIndexRoute =
+  AppCoursesCourseIdLessonsLessonIdQuizIndexRouteImport.update({
+    id: '/courses/$courseId/lessons/$lessonId/quiz/',
+    path: '/courses/$courseId/lessons/$lessonId/quiz/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppCoursesCourseIdLessonsLessonIdQuizAttemptsRoute =
+  AppCoursesCourseIdLessonsLessonIdQuizAttemptsRouteImport.update({
+    id: '/courses/$courseId/lessons/$lessonId/quiz/attempts',
+    path: '/courses/$courseId/lessons/$lessonId/quiz/attempts',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof AppIndexRoute
+  '/consent': typeof ConsentRoute
+  '/login': typeof LoginRoute
+  '/setup': typeof SetupRoute
+  '/admin': typeof AppAdminRouteRouteWithChildren
+  '/studio': typeof AppStudioRouteRouteWithChildren
+  '/settings': typeof AppSettingsRoute
   '/api/$': typeof ApiSplatRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/admin/invites': typeof AppAdminInvitesRoute
+  '/admin/users': typeof AppAdminUsersRoute
+  '/studio/new': typeof AppStudioNewRoute
+  '/admin/': typeof AppAdminIndexRoute
+  '/courses/': typeof AppCoursesIndexRoute
+  '/studio/': typeof AppStudioIndexRoute
+  '/studio/courses/$courseId': typeof AppStudioCoursesCourseIdRoute
+  '/courses/$courseId/': typeof AppCoursesCourseIdIndexRoute
+  '/courses/$courseId/lessons/$lessonId/': typeof AppCoursesCourseIdLessonsLessonIdIndexRoute
+  '/courses/$courseId/lessons/$lessonId/quiz/attempts': typeof AppCoursesCourseIdLessonsLessonIdQuizAttemptsRoute
+  '/courses/$courseId/lessons/$lessonId/quiz/': typeof AppCoursesCourseIdLessonsLessonIdQuizIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/consent': typeof ConsentRoute
+  '/login': typeof LoginRoute
+  '/setup': typeof SetupRoute
+  '/settings': typeof AppSettingsRoute
   '/api/$': typeof ApiSplatRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/': typeof AppIndexRoute
+  '/admin/invites': typeof AppAdminInvitesRoute
+  '/admin/users': typeof AppAdminUsersRoute
+  '/studio/new': typeof AppStudioNewRoute
+  '/admin': typeof AppAdminIndexRoute
+  '/courses': typeof AppCoursesIndexRoute
+  '/studio': typeof AppStudioIndexRoute
+  '/studio/courses/$courseId': typeof AppStudioCoursesCourseIdRoute
+  '/courses/$courseId': typeof AppCoursesCourseIdIndexRoute
+  '/courses/$courseId/lessons/$lessonId': typeof AppCoursesCourseIdLessonsLessonIdIndexRoute
+  '/courses/$courseId/lessons/$lessonId/quiz/attempts': typeof AppCoursesCourseIdLessonsLessonIdQuizAttemptsRoute
+  '/courses/$courseId/lessons/$lessonId/quiz': typeof AppCoursesCourseIdLessonsLessonIdQuizIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/consent': typeof ConsentRoute
+  '/login': typeof LoginRoute
+  '/setup': typeof SetupRoute
+  '/_app/admin': typeof AppAdminRouteRouteWithChildren
+  '/_app/studio': typeof AppStudioRouteRouteWithChildren
+  '/_app/settings': typeof AppSettingsRoute
   '/api/$': typeof ApiSplatRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/_app/': typeof AppIndexRoute
+  '/_app/admin/invites': typeof AppAdminInvitesRoute
+  '/_app/admin/users': typeof AppAdminUsersRoute
+  '/_app/studio/new': typeof AppStudioNewRoute
+  '/_app/admin/': typeof AppAdminIndexRoute
+  '/_app/courses/': typeof AppCoursesIndexRoute
+  '/_app/studio/': typeof AppStudioIndexRoute
+  '/_app/studio/courses/$courseId': typeof AppStudioCoursesCourseIdRoute
+  '/_app/courses/$courseId/': typeof AppCoursesCourseIdIndexRoute
+  '/_app/courses/$courseId/lessons/$lessonId/': typeof AppCoursesCourseIdLessonsLessonIdIndexRoute
+  '/_app/courses/$courseId/lessons/$lessonId/quiz/attempts': typeof AppCoursesCourseIdLessonsLessonIdQuizAttemptsRoute
+  '/_app/courses/$courseId/lessons/$lessonId/quiz/': typeof AppCoursesCourseIdLessonsLessonIdQuizIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/$'
+  fullPaths:
+    | '/'
+    | '/consent'
+    | '/login'
+    | '/setup'
+    | '/admin'
+    | '/studio'
+    | '/settings'
+    | '/api/$'
+    | '/invite/$token'
+    | '/admin/invites'
+    | '/admin/users'
+    | '/studio/new'
+    | '/admin/'
+    | '/courses/'
+    | '/studio/'
+    | '/studio/courses/$courseId'
+    | '/courses/$courseId/'
+    | '/courses/$courseId/lessons/$lessonId/'
+    | '/courses/$courseId/lessons/$lessonId/quiz/attempts'
+    | '/courses/$courseId/lessons/$lessonId/quiz/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/$'
-  id: '__root__' | '/' | '/api/$'
+  to:
+    | '/consent'
+    | '/login'
+    | '/setup'
+    | '/settings'
+    | '/api/$'
+    | '/invite/$token'
+    | '/'
+    | '/admin/invites'
+    | '/admin/users'
+    | '/studio/new'
+    | '/admin'
+    | '/courses'
+    | '/studio'
+    | '/studio/courses/$courseId'
+    | '/courses/$courseId'
+    | '/courses/$courseId/lessons/$lessonId'
+    | '/courses/$courseId/lessons/$lessonId/quiz/attempts'
+    | '/courses/$courseId/lessons/$lessonId/quiz'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/consent'
+    | '/login'
+    | '/setup'
+    | '/_app/admin'
+    | '/_app/studio'
+    | '/_app/settings'
+    | '/api/$'
+    | '/invite/$token'
+    | '/_app/'
+    | '/_app/admin/invites'
+    | '/_app/admin/users'
+    | '/_app/studio/new'
+    | '/_app/admin/'
+    | '/_app/courses/'
+    | '/_app/studio/'
+    | '/_app/studio/courses/$courseId'
+    | '/_app/courses/$courseId/'
+    | '/_app/courses/$courseId/lessons/$lessonId/'
+    | '/_app/courses/$courseId/lessons/$lessonId/quiz/attempts'
+    | '/_app/courses/$courseId/lessons/$lessonId/quiz/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  ConsentRoute: typeof ConsentRoute
+  LoginRoute: typeof LoginRoute
+  SetupRoute: typeof SetupRoute
   ApiSplatRoute: typeof ApiSplatRoute
+  InviteTokenRoute: typeof InviteTokenRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/consent': {
+      id: '/consent'
+      path: '/consent'
+      fullPath: '/consent'
+      preLoaderRoute: typeof ConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/setup': {
+      id: '/setup'
+      path: '/setup'
+      fullPath: '/setup'
+      preLoaderRoute: typeof SetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/': {
+      id: '/_app/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin': {
+      id: '/_app/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AppAdminRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/studio': {
+      id: '/_app/studio'
+      path: '/studio'
+      fullPath: '/studio'
+      preLoaderRoute: typeof AppStudioRouteRouteImport
+      parentRoute: typeof AppRoute
     }
     '/api/$': {
       id: '/api/$'
@@ -65,12 +348,161 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/admin/': {
+      id: '/_app/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AppAdminIndexRouteImport
+      parentRoute: typeof AppAdminRouteRoute
+    }
+    '/_app/admin/invites': {
+      id: '/_app/admin/invites'
+      path: '/invites'
+      fullPath: '/admin/invites'
+      preLoaderRoute: typeof AppAdminInvitesRouteImport
+      parentRoute: typeof AppAdminRouteRoute
+    }
+    '/_app/admin/users': {
+      id: '/_app/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AppAdminUsersRouteImport
+      parentRoute: typeof AppAdminRouteRoute
+    }
+    '/_app/courses/': {
+      id: '/_app/courses/'
+      path: '/courses'
+      fullPath: '/courses/'
+      preLoaderRoute: typeof AppCoursesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/studio/': {
+      id: '/_app/studio/'
+      path: '/'
+      fullPath: '/studio/'
+      preLoaderRoute: typeof AppStudioIndexRouteImport
+      parentRoute: typeof AppStudioRouteRoute
+    }
+    '/_app/studio/new': {
+      id: '/_app/studio/new'
+      path: '/new'
+      fullPath: '/studio/new'
+      preLoaderRoute: typeof AppStudioNewRouteImport
+      parentRoute: typeof AppStudioRouteRoute
+    }
+    '/_app/courses/$courseId/': {
+      id: '/_app/courses/$courseId/'
+      path: '/courses/$courseId'
+      fullPath: '/courses/$courseId/'
+      preLoaderRoute: typeof AppCoursesCourseIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/studio/courses/$courseId': {
+      id: '/_app/studio/courses/$courseId'
+      path: '/courses/$courseId'
+      fullPath: '/studio/courses/$courseId'
+      preLoaderRoute: typeof AppStudioCoursesCourseIdRouteImport
+      parentRoute: typeof AppStudioRouteRoute
+    }
+    '/_app/courses/$courseId/lessons/$lessonId/': {
+      id: '/_app/courses/$courseId/lessons/$lessonId/'
+      path: '/courses/$courseId/lessons/$lessonId'
+      fullPath: '/courses/$courseId/lessons/$lessonId/'
+      preLoaderRoute: typeof AppCoursesCourseIdLessonsLessonIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/courses/$courseId/lessons/$lessonId/quiz/': {
+      id: '/_app/courses/$courseId/lessons/$lessonId/quiz/'
+      path: '/courses/$courseId/lessons/$lessonId/quiz'
+      fullPath: '/courses/$courseId/lessons/$lessonId/quiz/'
+      preLoaderRoute: typeof AppCoursesCourseIdLessonsLessonIdQuizIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/courses/$courseId/lessons/$lessonId/quiz/attempts': {
+      id: '/_app/courses/$courseId/lessons/$lessonId/quiz/attempts'
+      path: '/courses/$courseId/lessons/$lessonId/quiz/attempts'
+      fullPath: '/courses/$courseId/lessons/$lessonId/quiz/attempts'
+      preLoaderRoute: typeof AppCoursesCourseIdLessonsLessonIdQuizAttemptsRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
+interface AppAdminRouteRouteChildren {
+  AppAdminInvitesRoute: typeof AppAdminInvitesRoute
+  AppAdminUsersRoute: typeof AppAdminUsersRoute
+  AppAdminIndexRoute: typeof AppAdminIndexRoute
+}
+
+const AppAdminRouteRouteChildren: AppAdminRouteRouteChildren = {
+  AppAdminInvitesRoute: AppAdminInvitesRoute,
+  AppAdminUsersRoute: AppAdminUsersRoute,
+  AppAdminIndexRoute: AppAdminIndexRoute,
+}
+
+const AppAdminRouteRouteWithChildren = AppAdminRouteRoute._addFileChildren(
+  AppAdminRouteRouteChildren,
+)
+
+interface AppStudioRouteRouteChildren {
+  AppStudioNewRoute: typeof AppStudioNewRoute
+  AppStudioIndexRoute: typeof AppStudioIndexRoute
+  AppStudioCoursesCourseIdRoute: typeof AppStudioCoursesCourseIdRoute
+}
+
+const AppStudioRouteRouteChildren: AppStudioRouteRouteChildren = {
+  AppStudioNewRoute: AppStudioNewRoute,
+  AppStudioIndexRoute: AppStudioIndexRoute,
+  AppStudioCoursesCourseIdRoute: AppStudioCoursesCourseIdRoute,
+}
+
+const AppStudioRouteRouteWithChildren = AppStudioRouteRoute._addFileChildren(
+  AppStudioRouteRouteChildren,
+)
+
+interface AppRouteChildren {
+  AppAdminRouteRoute: typeof AppAdminRouteRouteWithChildren
+  AppStudioRouteRoute: typeof AppStudioRouteRouteWithChildren
+  AppSettingsRoute: typeof AppSettingsRoute
+  AppIndexRoute: typeof AppIndexRoute
+  AppCoursesIndexRoute: typeof AppCoursesIndexRoute
+  AppCoursesCourseIdIndexRoute: typeof AppCoursesCourseIdIndexRoute
+  AppCoursesCourseIdLessonsLessonIdIndexRoute: typeof AppCoursesCourseIdLessonsLessonIdIndexRoute
+  AppCoursesCourseIdLessonsLessonIdQuizAttemptsRoute: typeof AppCoursesCourseIdLessonsLessonIdQuizAttemptsRoute
+  AppCoursesCourseIdLessonsLessonIdQuizIndexRoute: typeof AppCoursesCourseIdLessonsLessonIdQuizIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppAdminRouteRoute: AppAdminRouteRouteWithChildren,
+  AppStudioRouteRoute: AppStudioRouteRouteWithChildren,
+  AppSettingsRoute: AppSettingsRoute,
+  AppIndexRoute: AppIndexRoute,
+  AppCoursesIndexRoute: AppCoursesIndexRoute,
+  AppCoursesCourseIdIndexRoute: AppCoursesCourseIdIndexRoute,
+  AppCoursesCourseIdLessonsLessonIdIndexRoute:
+    AppCoursesCourseIdLessonsLessonIdIndexRoute,
+  AppCoursesCourseIdLessonsLessonIdQuizAttemptsRoute:
+    AppCoursesCourseIdLessonsLessonIdQuizAttemptsRoute,
+  AppCoursesCourseIdLessonsLessonIdQuizIndexRoute:
+    AppCoursesCourseIdLessonsLessonIdQuizIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  ConsentRoute: ConsentRoute,
+  LoginRoute: LoginRoute,
+  SetupRoute: SetupRoute,
   ApiSplatRoute: ApiSplatRoute,
+  InviteTokenRoute: InviteTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
