@@ -1,0 +1,111 @@
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
+import { DomainError, ERROR_CODES } from '@learnia/domain'
+import {
+  chat,
+  maxIterations,
+  toServerSentEventsResponse,
+  type ModelMessage,
+} from '@tanstack/ai'
+import { apiErrorSchema, jsonContent } from '../../../shared/openapi'
+import type { AppEnv } from '../../../shared/types'
+import { requireAuth } from '../../auth/presentation/auth.middleware'
+import { assertCanReadCourse } from '../../courses/domain/course.policy'
+import { createCourseRepository } from '../../courses/infrastructure/course.repository'
+import { createLearniaTools } from '../../mcp/application/learnia-tools'
+import { resolveAiProviderConfig } from '../application/resolve-ai-provider'
+import { buildAiSystemPrompts } from '../domain/ai-prompt.policy'
+import { createAiTextAdapter } from '../infrastructure/ai-adapter.factory'
+
+const aiChatMessageSchema = z.object({
+  role: z.enum(['user', 'assistant']),
+  content: z.string().min(1).max(32_000),
+})
+
+export const aiChatBodySchema = z
+  .object({
+    messages: z.array(aiChatMessageSchema).min(1).max(100),
+    mode: z.enum(['tutor', 'author']).default('tutor'),
+    courseId: z.string().min(1).optional(),
+    lessonId: z.string().min(1).optional(),
+    threadId: z.string().min(1).optional(),
+  })
+  .openapi('AiChatInput')
+
+const aiChatRoute = createRoute({
+  method: 'post',
+  path: '/ai/chat',
+  tags: ['AI'],
+  middleware: [requireAuth] as const,
+  request: {
+    body: jsonContent(
+      aiChatBodySchema,
+      'Chat history and optional learning/authoring context',
+    ),
+  },
+  responses: {
+    200: {
+      description: 'Server-Sent Events stream from TanStack AI chat()',
+      content: {
+        'text/event-stream': {
+          schema: z.string(),
+        },
+      },
+    },
+    400: jsonContent(apiErrorSchema, 'AI provider not configured'),
+    401: jsonContent(apiErrorSchema, 'Authentication required'),
+    403: jsonContent(apiErrorSchema, 'Course access denied'),
+  },
+})
+
+export const aiChatRoutes = new OpenAPIHono<AppEnv>().openapi(
+  aiChatRoute,
+  async (c) => {
+    const authUser = c.get('authUser')
+    if (!authUser || !c.env.DB) {
+      throw new DomainError(ERROR_CODES.AUTH_UNAUTHORIZED, 401)
+    }
+
+    const body = c.req.valid('json')
+
+    if (body.courseId) {
+      const courseRepo = createCourseRepository(c.env.DB)
+      const courseRole = await courseRepo.getCourseRole(
+        body.courseId,
+        authUser.id,
+      )
+      assertCanReadCourse({ actorRole: authUser.instanceRole, courseRole })
+    }
+
+    const resolved = await resolveAiProviderConfig(c.env, authUser.id)
+    if (!resolved) {
+      throw new DomainError(ERROR_CODES.AI_NOT_CONFIGURED, 400)
+    }
+
+    const adapter = createAiTextAdapter(resolved)
+    const tools = createLearniaTools({
+      binding: c.env.DB,
+      actor: { id: authUser.id, instanceRole: authUser.instanceRole },
+    })
+
+    const abortController = new AbortController()
+    c.req.raw.signal.addEventListener('abort', () => abortController.abort(), {
+      once: true,
+    })
+
+    const stream = chat({
+      adapter,
+      messages: body.messages as ModelMessage[],
+      threadId: body.threadId ?? crypto.randomUUID(),
+      systemPrompts: buildAiSystemPrompts({
+        mode: body.mode,
+        courseId: body.courseId,
+        lessonId: body.lessonId,
+      }),
+      tools: [...tools],
+      agentLoopStrategy: maxIterations(8),
+      abortController,
+    })
+
+    return toServerSentEventsResponse(stream, { abortController })
+  },
+)

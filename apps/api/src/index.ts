@@ -1,5 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { Scalar } from '@scalar/hono-api-reference'
+import { aiChatRoutes } from './modules/ai/presentation/ai-chat.routes'
 import { aiConfigRoutes } from './modules/ai/presentation/ai-config.routes'
 import { authRoutes } from './modules/auth/presentation/auth.routes'
 import { courseContentRoutes } from './modules/courses/presentation/course-content.routes'
@@ -20,6 +21,7 @@ export const api = new OpenAPIHono<AppEnv>()
   .route('/', courseContentRoutes)
   .route('/', learningRoutes)
   .route('/', aiConfigRoutes)
+  .route('/', aiChatRoutes)
   .route('/', mcpRoutes)
 
 api.onError(handleApiError)
