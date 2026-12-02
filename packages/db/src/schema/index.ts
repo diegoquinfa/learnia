@@ -125,6 +125,7 @@ export const quizAttempts = sqliteTable('quiz_attempts', {
   score: integer('score').notNull(),
   maxScore: integer('max_score').notNull(),
   answersJson: text('answers_json').notNull(),
+  resultsJson: text('results_json'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 })
 
