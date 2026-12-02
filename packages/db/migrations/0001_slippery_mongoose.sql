@@ -1,0 +1,1 @@
+ALTER TABLE `courses` ADD `cover_color` text DEFAULT 'ink' NOT NULL;

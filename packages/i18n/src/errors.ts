@@ -22,6 +22,8 @@ const ERROR_TRANSLATORS: Record<ErrorCode, ErrorTranslator> = {
   COURSE_NOT_FOUND: (_, locale) => m.error_course_not_found({}, { locale }),
   COURSE_FORBIDDEN: (_, locale) => m.error_course_forbidden({}, { locale }),
   LESSON_NOT_FOUND: (_, locale) => m.error_lesson_not_found({}, { locale }),
+  USER_NOT_FOUND: (_, locale) => m.error_user_not_found({}, { locale }),
+  MEMBER_NOT_FOUND: (_, locale) => m.error_member_not_found({}, { locale }),
   AI_NOT_CONFIGURED: (_, locale) => m.error_ai_not_configured({}, { locale }),
 }
 
