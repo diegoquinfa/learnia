@@ -1,8 +1,11 @@
 import { m } from '@learnia/i18n/messages'
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { z } from 'zod'
 import { authClient } from '#/shared/auth/auth-client'
+import type { SignedOutSearch } from '#/shared/auth/session'
 import { safeRedirect } from '#/shared/lib/safe-redirect'
+import { Button } from '#/shared/ui/button'
 import { InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
 import { authErrorMessage } from './auth-error'
@@ -15,13 +18,14 @@ const schema = z.object({
 })
 
 export function LoginPage({
-  redirectTo,
-  isOAuth,
+  search,
+  canRegister,
 }: {
-  redirectTo: unknown
-  /** An MCP client sent the user here with a signed authorization query. */
-  isOAuth: boolean
+  search: SignedOutSearch
+  canRegister: boolean
 }) {
+  // An MCP client sent the user here with a signed authorization query.
+  const isOAuth = Boolean(search.sig)
   const [error, setError] = useState<string>()
   const form = useAppForm({
     defaultValues: { email: '', password: '' },
@@ -36,7 +40,7 @@ export function LoginPage({
           return
         }
         // Better Auth answers an OAuth login with the next step and its client follows it.
-        if (!isOAuth) window.location.assign(safeRedirect(redirectTo))
+        if (!isOAuth) window.location.assign(safeRedirect(search.redirect))
       } catch {
         setError(m.common_error_network())
       }
@@ -46,7 +50,13 @@ export function LoginPage({
   return (
     <AuthLayout
       title={m.auth_login_title()}
-      intro={isOAuth ? m.auth_login_oauth_intro() : m.auth_login_intro()}
+      intro={
+        isOAuth
+          ? m.auth_login_oauth_intro()
+          : canRegister
+            ? m.auth_login_intro_open()
+            : m.auth_login_intro()
+      }
     >
       {/* method=post: a submit before hydration must not put the password in the URL */}
       <form
@@ -77,6 +87,16 @@ export function LoginPage({
           <form.SubmitButton>{m.auth_login_submit()}</form.SubmitButton>
         </form.AppForm>
       </form>
+      {canRegister ? (
+        <p className="mt-6 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+          {m.auth_register_no_account()}
+          <Button asChild variant="link" size="inline">
+            <Link to="/register" search={search}>
+              {m.auth_register_link()}
+            </Link>
+          </Button>
+        </p>
+      ) : null}
     </AuthLayout>
   )
 }

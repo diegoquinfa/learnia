@@ -1,6 +1,7 @@
-import { ERROR_CODES, type ErrorCode } from '@learnia/domain'
+import type { ErrorCode } from '@learnia/domain'
 import { queryOptions } from '@tanstack/react-query'
 import { ApiError, api } from '#/shared/api/client'
+import { isUnusableCode } from './invite-state'
 
 export type InvitePreview = {
   valid: true
@@ -12,15 +13,8 @@ export type InvitePreview = {
   expiresAt: string
 }
 
-const UNUSABLE: ErrorCode[] = [
-  ERROR_CODES.INVITE_NOT_FOUND,
-  ERROR_CODES.INVITE_EXPIRED,
-  ERROR_CODES.INVITE_REVOKED,
-  ERROR_CODES.INVITE_MAX_USES_REACHED,
-]
-
 export function isUnusableInvite(error: unknown): error is ApiError {
-  return error instanceof ApiError && UNUSABLE.includes(error.code)
+  return error instanceof ApiError && isUnusableCode(error.code)
 }
 
 /** An unusable invite is an answer, not a failure: the page explains each code. */

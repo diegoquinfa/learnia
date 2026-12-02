@@ -6,6 +6,7 @@ import type {
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { redirect } from '@tanstack/react-router'
 import { ApiError, api } from '../api/client'
+import { safeRedirect } from '../lib/safe-redirect'
 
 export type Me = {
   user: {
@@ -59,6 +60,23 @@ export async function requireBootstrap(
   const { requiresSetup } = await queryClient.fetchQuery(bootstrapQuery)
   if (requiresSetup && page !== 'setup') throw redirect({ to: '/setup' })
   if (!requiresSetup && page === 'setup') throw redirect({ to: '/' })
+}
+
+export type SignedOutSearch = { redirect?: string; sig?: string }
+
+/** `beforeLoad` for `/login` and `/register`. */
+export async function requireSignedOut({
+  context,
+  search,
+}: {
+  context: { queryClient: QueryClient }
+  search: SignedOutSearch
+}) {
+  await requireBootstrap(context.queryClient, 'login')
+  // With an OAuth query the client may ask for a new login, so the form always shows.
+  if (!search.sig && (await loadMe(context.queryClient))) {
+    throw redirect({ href: safeRedirect(search.redirect) })
+  }
 }
 
 /** `beforeLoad` for pages that need a session. Adds `me` to the route context. */

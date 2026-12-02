@@ -30,7 +30,7 @@ export function InviteRegisterForm({ token }: { token: string }) {
     onSubmit: async ({ value }) => {
       setError(undefined)
       try {
-        // Signed in from another tab: the API would spend the invite on that account.
+        // Signed in from another tab: the API would join that account instead.
         queryClient.removeQueries(meQuery)
         if (await loadMe(queryClient)) {
           await router.invalidate()
@@ -44,6 +44,13 @@ export function InviteRegisterForm({ token }: { token: string }) {
       } catch (cause) {
         if (isUnusableInvite(cause)) {
           await queryClient.invalidateQueries(inviteQuery(token))
+        } else if (
+          cause instanceof ApiError &&
+          cause.code === ERROR_CODES.INVITE_REQUIRES_NEW_ACCOUNT
+        ) {
+          // A session appeared after the check above: show the signed-in explanation.
+          queryClient.removeQueries(meQuery)
+          await router.invalidate()
         } else if (
           cause instanceof ApiError &&
           cause.code === ERROR_CODES.VALIDATION_ERROR

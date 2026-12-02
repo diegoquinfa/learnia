@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as ConsentRouteImport } from './routes/consent'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
@@ -45,6 +46,11 @@ const ConsentRoute = ConsentRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupRoute = SetupRouteImport.update({
@@ -157,6 +163,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/consent': typeof ConsentRoute
   '/login': typeof LoginRoute
+  '/register': typeof RegisterRoute
   '/setup': typeof SetupRoute
   '/admin': typeof AppAdminRouteRouteWithChildren
   '/studio': typeof AppStudioRouteRouteWithChildren
@@ -180,6 +187,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/consent': typeof ConsentRoute
   '/login': typeof LoginRoute
+  '/register': typeof RegisterRoute
   '/setup': typeof SetupRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/settings': typeof AppSettingsRoute
@@ -204,6 +212,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/consent': typeof ConsentRoute
   '/login': typeof LoginRoute
+  '/register': typeof RegisterRoute
   '/setup': typeof SetupRoute
   '/_app/admin': typeof AppAdminRouteRouteWithChildren
   '/_app/studio': typeof AppStudioRouteRouteWithChildren
@@ -231,6 +240,7 @@ export interface FileRouteTypes {
     | '/'
     | '/consent'
     | '/login'
+    | '/register'
     | '/setup'
     | '/admin'
     | '/studio'
@@ -254,6 +264,7 @@ export interface FileRouteTypes {
   to:
     | '/consent'
     | '/login'
+    | '/register'
     | '/setup'
     | '/.well-known/$'
     | '/settings'
@@ -277,6 +288,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/consent'
     | '/login'
+    | '/register'
     | '/setup'
     | '/_app/admin'
     | '/_app/studio'
@@ -303,6 +315,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   ConsentRoute: typeof ConsentRoute
   LoginRoute: typeof LoginRoute
+  RegisterRoute: typeof RegisterRoute
   SetupRoute: typeof SetupRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   ApiSplatRoute: typeof ApiSplatRoute
@@ -330,6 +343,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/setup': {
@@ -543,6 +563,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   ConsentRoute: ConsentRoute,
   LoginRoute: LoginRoute,
+  RegisterRoute: RegisterRoute,
   SetupRoute: SetupRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   ApiSplatRoute: ApiSplatRoute,

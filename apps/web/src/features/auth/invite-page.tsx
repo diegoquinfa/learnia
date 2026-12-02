@@ -2,6 +2,7 @@ import { ERROR_CODES, type ErrorCode } from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { ApiError } from '#/shared/api/client'
 import { authClient } from '#/shared/auth/auth-client'
 import type { Me } from '#/shared/auth/session'
 import { getLocale } from '#/shared/i18n/locale'
@@ -16,6 +17,7 @@ import {
   type InvitePreview,
 } from './invite-query'
 import { InviteRegisterForm } from './invite-register-form'
+import { unusableText } from './invite-state'
 
 /** A full load, so the new session and membership reach every query. */
 export function openJoined(courseId: string | null) {
@@ -32,7 +34,9 @@ export function InvitePage({
   isMember: boolean
 }) {
   const { data: invite } = useSuspenseQuery(inviteQuery(token))
-  if (!invite.valid) return <UnusableInvite code={invite.code} signedIn={Boolean(me)} />
+  if (!invite.valid) {
+    return <UnusableInvite token={token} code={invite.code} signedIn={Boolean(me)} />
+  }
 
   return (
     <AuthLayout
@@ -163,33 +167,55 @@ function SignedIn({
   )
 }
 
-function unusableText(code: ErrorCode, signedIn: boolean): [title: string, body: string] {
-  switch (code) {
-    case ERROR_CODES.INVITE_EXPIRED:
-      return [m.auth_invite_expired_title(), m.auth_invite_ask_new()]
-    case ERROR_CODES.INVITE_REVOKED:
-      return [m.auth_invite_revoked_title(), m.auth_invite_ask_new()]
-    case ERROR_CODES.INVITE_MAX_USES_REACHED:
-      return [
-        m.auth_invite_used_title(),
-        signedIn ? m.auth_invite_used_signed_in() : m.auth_invite_ask_new(),
-      ]
-    default:
-      return [m.auth_invite_not_found_title(), m.auth_invite_not_found_body()]
-  }
-}
-
-function UnusableInvite({ code, signedIn }: { code: ErrorCode; signedIn: boolean }) {
+function UnusableInvite({
+  token,
+  code,
+  signedIn,
+}: {
+  token: string
+  code: ErrorCode
+  signedIn: boolean
+}) {
   const [title, body] = unusableText(code, signedIn)
   return (
     <AuthLayout title={title} intro={body}>
-      <Button asChild variant="outline">
-        {signedIn ? (
-          <Link to="/">{m.common_back_home()}</Link>
-        ) : (
-          <Link to="/login">{m.auth_invite_sign_in_plain()}</Link>
-        )}
-      </Button>
+      <div className="flex flex-col items-start gap-6">
+        {signedIn && code === ERROR_CODES.INVITE_MAX_USES_REACHED ? (
+          <ReopenCourse token={token} />
+        ) : null}
+        <Button asChild variant="outline">
+          {signedIn ? (
+            <Link to="/">{m.common_back_home()}</Link>
+          ) : (
+            <Link to="/login">{m.auth_invite_sign_in_plain()}</Link>
+          )}
+        </Button>
+      </div>
     </AuthLayout>
+  )
+}
+
+/** The API answers a member's repeated accept with the course, even when the invite is used up. */
+function ReopenCourse({ token }: { token: string }) {
+  const reopen = useMutation({
+    mutationFn: () => acceptInvite(token),
+    onSuccess: ({ courseId }) => openJoined(courseId),
+  })
+  const notJoined =
+    isUnusableInvite(reopen.error) ||
+    (reopen.error instanceof ApiError &&
+      reopen.error.code === ERROR_CODES.INVITE_REQUIRES_NEW_ACCOUNT)
+  return (
+    <>
+      <Button
+        disabled={reopen.isPending || reopen.isSuccess}
+        aria-busy={reopen.isPending}
+        onClick={() => reopen.mutate()}
+      >
+        {m.auth_invite_reopen()}
+      </Button>
+      {notJoined ? <InlineError>{m.auth_invite_not_joined()}</InlineError> : null}
+      {reopen.isError && !notJoined ? <InlineError error={reopen.error} /> : null}
+    </>
   )
 }

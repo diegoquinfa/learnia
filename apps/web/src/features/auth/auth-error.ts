@@ -1,7 +1,7 @@
 import { ERROR_CODES, type ErrorCode } from '@learnia/domain'
 import { translateError } from '@learnia/i18n'
 import { m } from '@learnia/i18n/messages'
-import { getLocale } from '#/shared/i18n/locale'
+import { getLocale } from '@learnia/i18n/runtime'
 
 /** Text for the `error` returned by any `authClient` call. */
 export function authErrorMessage(error: {
