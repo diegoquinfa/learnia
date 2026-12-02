@@ -94,9 +94,12 @@ function CompleteButton({ courseId, lessonId }: LessonIds) {
         ) : null}
         <Button
           variant={completed ? 'ghost' : 'primary'}
-          disabled={toggle.isPending}
+          // Not `disabled`: that would drop keyboard focus to the page.
+          aria-disabled={toggle.isPending}
           aria-busy={toggle.isPending}
-          onClick={() => toggle.mutate()}
+          onClick={() => {
+            if (!toggle.isPending) toggle.mutate()
+          }}
         >
           {completed ? m.learning_mark_incomplete() : m.learning_mark_completed()}
         </Button>

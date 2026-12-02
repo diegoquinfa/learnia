@@ -15,7 +15,7 @@ function plain(tag: Tag) {
 
 const PLAIN_TAGS = [
   'p', 'ul', 'ol', 'li', 'strong', 'em', 'blockquote', 'hr',
-  'table', 'thead', 'tbody', 'tr', 'th', 'td',
+  'thead', 'tbody', 'tr', 'th', 'td',
 ] as const
 
 const components = {
@@ -34,6 +34,13 @@ const components = {
   ),
   img: ({ src, alt }: ComponentProps<'img'>) => (
     <img src={src} alt={alt ?? ''} loading="lazy" />
+  ),
+  table: ({ children }: ComponentProps<'table'>) => (
+    // Wide tables scroll on their own, by keyboard too, instead of widening the page.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    <div tabIndex={0} className="overflow-x-auto">
+      <table>{children}</table>
+    </div>
   ),
   pre: ({ children }: ComponentProps<'pre'>) => (
     // Focusable so keyboard users can scroll wide code.

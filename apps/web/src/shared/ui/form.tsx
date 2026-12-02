@@ -92,8 +92,13 @@ function SubmitButton(props: ComponentProps<typeof Button>) {
       {(isSubmitting) => (
         <Button
           type="submit"
-          disabled={isSubmitting}
+          // Not `disabled`: that would drop keyboard focus to the page.
+          aria-disabled={isSubmitting}
           aria-busy={isSubmitting}
+          // TanStack Form runs a second submit; Enter in a field also clicks this button.
+          onClick={(event) => {
+            if (form.state.isSubmitting) event.preventDefault()
+          }}
           {...props}
         />
       )}

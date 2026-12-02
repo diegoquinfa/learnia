@@ -43,6 +43,8 @@ export function QuizPage({ courseId, lessonId }: LessonIds) {
               {...finished}
               onRetry={() => {
                 setFinished(undefined)
+                // The retry button goes away with the results.
+                document.getElementById('content')?.focus()
                 window.scrollTo({ top: 0 })
               }}
             />

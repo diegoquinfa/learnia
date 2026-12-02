@@ -29,6 +29,7 @@ export function ReadingLayout({
           aria-label={m.common_toggle_outline()}
           className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-80 shrink-0 overflow-y-auto border-r border-line p-6 lg:block"
         >
+          <h2 className="sr-only">{m.common_toggle_outline()}</h2>
           {outline}
         </aside>
       ) : null}
