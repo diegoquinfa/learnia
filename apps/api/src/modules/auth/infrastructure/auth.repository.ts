@@ -42,5 +42,14 @@ export function createAuthRepository(binding: D1Binding) {
         hasInstanceAiConfig: Boolean(instanceAi?.encryptedAiApiKey),
       }
     },
+
+    async findUserRoleById(userId: string): Promise<string | null> {
+      const [row] = await db
+        .select({ role: schema.user.role })
+        .from(schema.user)
+        .where(eq(schema.user.id, userId))
+        .limit(1)
+      return row?.role ?? null
+    },
   }
 }
