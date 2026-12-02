@@ -22,6 +22,8 @@ export function createMemoryD1(): D1Binding {
     }
   }
 
+  sqlite.exec('PRAGMA foreign_keys = ON;')
+
   const MAX_D1_BOUND_PARAMS = 100
 
   const makeStatement = (query: string, params: unknown[] = []) => {

@@ -28,7 +28,7 @@ mcpRoutes.all('/mcp', async (c) => {
   }
 
   const dbBinding = c.env.DB
-  const baseURL = (c.env.BETTER_AUTH_URL ?? DEFAULT_BASE_URL).replace(/\/$/, '')
+  const baseURL = (c.env.BETTER_AUTH_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, '')
   const auth = createAuth(c.env)
 
   const protectedHandler = requireMcpAuth(
