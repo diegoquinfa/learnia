@@ -72,7 +72,7 @@ export const oauthClientResource = sqliteTable('oauth_client_resource', {
     .references(() => oauthClient.clientId, { onDelete: 'cascade' }),
   resourceId: text('resource_id')
     .notNull()
-    .references(() => oauthResource.id, { onDelete: 'cascade' }),
+    .references(() => oauthResource.identifier, { onDelete: 'cascade' }),
   metadata: text('metadata'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }),
 })
