@@ -66,7 +66,7 @@ describe('course access through a program', () => {
     ])
     const listed = await call<{ courses: unknown[] }>(env, student, 'GET', '/courses')
     expect(listed.body.courses).toMatchObject([
-      { id: courseId, myRole: 'student', canInvite: false, programId: 'english' },
+      { id: courseId, myRole: 'student', canInvite: false, viaProgram: true, programId: 'english' },
     ])
     expect((await call(env, student, 'GET', `/courses/${courseId}`)).body).toMatchObject({
       myRole: 'student',

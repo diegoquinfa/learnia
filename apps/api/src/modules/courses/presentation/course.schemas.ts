@@ -53,6 +53,8 @@ export const myCourseItemSchema = courseSummarySchema
   .extend({
     myRole: courseRoleSchema.nullable(),
     canInvite: z.boolean(),
+    /** True when access comes only from the program, not from a direct membership. */
+    viaProgram: z.boolean(),
   })
   .openapi('MyCourseItem')
 

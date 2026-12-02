@@ -316,7 +316,13 @@ export const inviteRoutes = createOpenApiApp()
       if (invite.courseId) {
         return Boolean(await repo.getCourseMembership(invite.courseId, userId))
       }
-      return invite.programId ? programRepo.isMember(invite.programId, userId) : false
+      if (!invite.programId) return false
+      // Its creator already manages the program and must not spend a use.
+      const program = await programRepo.findById(invite.programId)
+      return (
+        program?.createdByUserId === userId ||
+        programRepo.isMember(invite.programId, userId)
+      )
     }
 
     const enroll = async (userId: string) => {

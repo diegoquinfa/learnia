@@ -112,6 +112,8 @@ describe('programs', () => {
     })
 
     expect((await accept(learner, token)).body).toMatchObject({ programId, courseId: null })
+    // The creator opening their own link does not spend a use.
+    expect((await accept(creator, token)).status).toBe(200)
     // Accepting twice does not spend another use.
     expect((await accept(learner, token)).status).toBe(200)
     const list = await call<{ invites: Array<{ usesCount: number }> }>(

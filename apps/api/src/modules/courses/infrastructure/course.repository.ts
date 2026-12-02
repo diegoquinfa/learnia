@@ -164,6 +164,7 @@ export function createCourseRepository(binding: D1Binding) {
           course: schema.courses,
           role: schema.courseAccess.role,
           canInvite: schema.courseAccess.canInvite,
+          viaProgram: schema.courseAccess.viaProgram,
         })
         .from(schema.courseAccess)
         .innerJoin(
@@ -177,6 +178,7 @@ export function createCourseRepository(binding: D1Binding) {
         ...row.course,
         myRole: row.role,
         canInvite: row.canInvite,
+        viaProgram: row.viaProgram,
       }))
     },
 
@@ -185,6 +187,7 @@ export function createCourseRepository(binding: D1Binding) {
         .select({
           course: schema.courses,
           role: schema.courseAccess.role,
+          viaProgram: schema.courseAccess.viaProgram,
         })
         .from(schema.courses)
         .leftJoin(
@@ -200,6 +203,7 @@ export function createCourseRepository(binding: D1Binding) {
         ...row.course,
         myRole: row.role ?? null,
         canInvite: true,
+        viaProgram: row.viaProgram ?? false,
       }))
     },
 
