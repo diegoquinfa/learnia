@@ -1,0 +1,74 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import type { D1Binding } from '@learnia/db'
+
+export function createMemoryD1(): D1Binding {
+  const sqlite = new DatabaseSync(':memory:')
+  const migrationsDir = path.resolve(
+    import.meta.dirname,
+    '../../../../packages/db/migrations',
+  )
+  const sqlFiles = fs
+    .readdirSync(migrationsDir)
+    .filter((file) => file.endsWith('.sql'))
+    .toSorted()
+
+  for (const file of sqlFiles) {
+    const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8')
+    for (const statement of sql.split('--> statement-breakpoint')) {
+      const trimmed = statement.trim()
+      if (trimmed) sqlite.exec(trimmed)
+    }
+  }
+
+  const makeStatement = (query: string, params: unknown[] = []) => {
+    const normalized = params.map((value) =>
+      value === undefined ? null : value,
+    ) as SQLInputValue[]
+
+    return {
+      bind(...nextParams: unknown[]) {
+        return makeStatement(query, nextParams)
+      },
+      async all() {
+        const stmt = sqlite.prepare(query)
+        return { results: stmt.all(...normalized), success: true, meta: {} }
+      },
+      async first<T = Record<string, unknown>>(colName?: string) {
+        const stmt = sqlite.prepare(query)
+        const row = stmt.get(...normalized) as Record<string, unknown> | undefined
+        if (!row) return null
+        return (colName ? row[colName] : row) as T
+      },
+      async run() {
+        const stmt = sqlite.prepare(query)
+        const info = stmt.run(...normalized)
+        return { results: [], success: true, meta: info }
+      },
+      async raw() {
+        const stmt = sqlite.prepare(query)
+        const rows = stmt.all(...normalized) as Record<string, unknown>[]
+        return rows.map((row) => Object.values(row))
+      },
+    }
+  }
+
+  return {
+    prepare: (query: string) => makeStatement(query),
+    batch: async (statements: Array<{ all: () => Promise<unknown> }>) =>
+      Promise.all(statements.map((s) => s.all())),
+    exec: async (query: string) => {
+      sqlite.exec(query)
+      return { count: 1, duration: 0 }
+    },
+  } as unknown as D1Binding
+}
+
+export function createTestEnv() {
+  return {
+    DB: createMemoryD1(),
+    BETTER_AUTH_SECRET: 'test-secret-at-least-32-characters-long',
+    BETTER_AUTH_URL: 'http://localhost:3000',
+  }
+}
