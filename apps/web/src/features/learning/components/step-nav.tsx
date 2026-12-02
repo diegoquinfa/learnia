@@ -1,6 +1,6 @@
 import { m } from '@learnia/i18n/messages'
 import { Link } from '@tanstack/react-router'
-import { adjacentSteps, type OutlineModule, type Step } from './outline'
+import { adjacentSteps, type OutlineModule, type Step } from '../lib/outline'
 import { StepLink } from './step-link'
 
 const itemClass =
@@ -18,10 +18,7 @@ export function StepNav({
 }) {
   const { previous, next } = adjacentSteps(modules, current)
   return (
-    <nav
-      aria-label={m.learning_step_nav()}
-      className="grid grid-cols-2 gap-6 border-y border-line"
-    >
+    <nav aria-label={m.learning_step_nav()} className="grid grid-cols-2 gap-6 border-y border-line">
       {previous ? (
         <StepLink courseId={courseId} step={previous} className={itemClass}>
           <span className="label-mono text-muted-foreground">

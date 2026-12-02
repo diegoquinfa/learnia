@@ -5,38 +5,13 @@ import { ChevronDownIcon } from 'lucide-react'
 import { getLocale } from '#/shared/i18n/locale'
 import { Button } from '#/shared/ui/button'
 import { EmptyState } from '#/shared/ui/feedback'
-import { Page, PageHeader, rowsClass } from '#/shared/ui/page'
-import { ReadingPage } from '../course/reading-page'
-import { attemptsQuery, lessonQuery, type QuizAttempt } from '../queries'
+import { PageHeader, rowsClass } from '#/shared/ui/page'
+import { attemptsQuery, type QuizAttempt } from '../api/quizzes.queries'
 import { GradedAnswers } from './graded-answers'
-import { NoQuiz } from './quiz-page'
 
 type LessonIds = { courseId: string; lessonId: string }
 
-export function AttemptsPage(params: LessonIds) {
-  const { data: lesson } = useSuspenseQuery(
-    lessonQuery(params.courseId, params.lessonId),
-  )
-  return (
-    <ReadingPage
-      courseId={params.courseId}
-      open={{ kind: 'quiz', lessonId: params.lessonId }}
-    >
-      <Page>
-        <div className="max-w-prose md:text-lg">
-          {/* The API answers 404 for the attempts of a lesson without a quiz. */}
-          {lesson.quiz ? (
-            <Attempts {...params} quizTitle={lesson.quiz.title} />
-          ) : (
-            <NoQuiz {...params} title={lesson.title} />
-          )}
-        </div>
-      </Page>
-    </ReadingPage>
-  )
-}
-
-function Attempts({ quizTitle, ...params }: LessonIds & { quizTitle: string }) {
+export function QuizAttempts({ quizTitle, ...params }: LessonIds & { quizTitle: string }) {
   const { data } = useSuspenseQuery(attemptsQuery(params.courseId, params.lessonId))
   const { attempts } = data
   const takeQuiz = (

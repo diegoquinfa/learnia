@@ -3,7 +3,7 @@ import type { CourseRole } from '@learnia/domain'
 import { Link } from '@tanstack/react-router'
 import { CourseCover } from '#/shared/ui/course-cover'
 import { Progress } from '#/shared/ui/feedback'
-import type { OverviewCourse } from '../queries'
+import type { OverviewCourse } from '../api/courses.queries'
 
 export function roleLabel(role: CourseRole | null): string {
   if (role === 'owner') return m.learning_role_owner()

@@ -12,13 +12,13 @@ import { InlineError } from '#/shared/ui/feedback'
 import { Field } from '#/shared/ui/field'
 import { Textarea } from '#/shared/ui/input'
 import { Markdown } from '#/shared/ui/markdown'
-import { invalidateLearning } from '../queries'
+import { learningKeys } from '../api/learning.keys'
 import {
   MAX_MESSAGE_LENGTH,
   messageText,
   requestTutor,
   type TutorStyle,
-} from './tutor-request'
+} from '../lib/tutor-request'
 
 type TutorProps = {
   courseId: string
@@ -27,10 +27,7 @@ type TutorProps = {
   onOpenChange: (open: boolean) => void
 }
 
-export function TutorPanel({
-  available,
-  ...props
-}: TutorProps & { available: boolean }) {
+export function TutorPanel({ available, ...props }: TutorProps & { available: boolean }) {
   if (available) return <Tutor {...props} />
   return (
     <>
@@ -72,7 +69,7 @@ function Tutor({ courseId, lessonId, open, onOpenChange }: TutorProps) {
         },
         signal,
       ),
-    onFinish: () => void invalidateLearning(queryClient),
+    onFinish: () => void queryClient.invalidateQueries({ queryKey: learningKeys.all }),
   })
   const send = () => {
     const question = input.trim()
@@ -108,11 +105,7 @@ function Tutor({ courseId, lessonId, open, onOpenChange }: TutorProps) {
         {/* Reversed column: the browser keeps the newest text in view unless the user scrolls up. */}
         <div className="flex min-h-40 flex-1 flex-col-reverse overflow-y-auto overscroll-contain">
           <div className="mb-auto flex flex-col gap-6">
-            <div
-              aria-live="polite"
-              aria-busy={isLoading}
-              className="flex flex-col gap-8"
-            >
+            <div aria-live="polite" aria-busy={isLoading} className="flex flex-col gap-8">
               {messages.map((message) => {
                 const text = messageText(message)
                 if (!text) return null
@@ -122,9 +115,7 @@ function Tutor({ courseId, lessonId, open, onOpenChange }: TutorProps) {
                       {message.role === 'user' ? m.learning_tutor_you() : m.learning_tutor()}
                     </span>
                     {message.role === 'user' ? (
-                      <p className="text-base break-words whitespace-pre-wrap text-soft">
-                        {text}
-                      </p>
+                      <p className="text-base break-words whitespace-pre-wrap text-soft">{text}</p>
                     ) : (
                       <Markdown
                         streaming={isLoading && message === messages.at(-1)}

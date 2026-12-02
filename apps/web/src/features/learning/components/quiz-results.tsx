@@ -3,7 +3,8 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { Button } from '#/shared/ui/button'
 import { InlineError } from '#/shared/ui/feedback'
-import type { QuizQuestion, QuizResult } from '../queries'
+import type { QuizQuestion } from '../api/lessons.queries'
+import type { QuizResult } from '../api/quizzes.queries'
 import { GradedAnswers } from './graded-answers'
 
 export function QuizResults({
@@ -28,9 +29,7 @@ export function QuizResults({
 
   const answers = result.results.flatMap((answer) => {
     const question = questions.find(({ id }) => id === answer.questionId)
-    return question
-      ? [{ ...answer, prompt: question.prompt, options: question.options }]
-      : []
+    return question ? [{ ...answer, prompt: question.prompt, options: question.options }] : []
   })
   return (
     <div className="flex flex-col gap-12">

@@ -1,91 +1,18 @@
 import { m } from '@learnia/i18n/messages'
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { api } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
-import { EmptyState, InlineError } from '#/shared/ui/feedback'
-import { Page, PageHeader } from '#/shared/ui/page'
-import { ReadingPage } from '../course/reading-page'
-import { StepNav } from '../course/step-nav'
-import {
-  courseQuery,
-  invalidateLearning,
-  lessonPath,
-  lessonQuery,
-  type Lesson,
-  type QuizQuestion,
-  type QuizResult,
-} from '../queries'
-import { collectAnswers } from './quiz-answers'
-import { QuizResults } from './quiz-results'
+import { InlineError } from '#/shared/ui/feedback'
+import { PageHeader } from '#/shared/ui/page'
+import type { Lesson, QuizQuestion } from '../api/lessons.queries'
+import { invalidateQuizAttempt, quizAttemptsPath, type QuizResult } from '../api/quizzes.queries'
+import { collectAnswers } from '../lib/quiz-answers'
 
 type LessonIds = { courseId: string; lessonId: string }
 
-/** Key it by lesson id. */
-export function QuizPage({ courseId, lessonId }: LessonIds) {
-  const { data: outline } = useSuspenseQuery(courseQuery(courseId))
-  const { data: lesson } = useSuspenseQuery(lessonQuery(courseId, lessonId))
-  // The questions as answered: an edit while reading the results must not relabel them.
-  const [finished, setFinished] = useState<{
-    questions: QuizQuestion[]
-    result: QuizResult
-  }>()
-  const current = { kind: 'quiz', lessonId } as const
-  return (
-    <ReadingPage courseId={courseId} open={current}>
-      <Page>
-        <div className="flex max-w-prose flex-col gap-12 md:text-lg">
-          {finished ? (
-            <QuizResults
-              courseId={courseId}
-              lessonId={lessonId}
-              {...finished}
-              onRetry={() => {
-                setFinished(undefined)
-                // The retry button goes away with the results.
-                document.getElementById('content')?.focus()
-                window.scrollTo({ top: 0 })
-              }}
-            />
-          ) : lesson.quiz ? (
-            <QuizForm
-              courseId={courseId}
-              lessonId={lessonId}
-              quiz={lesson.quiz}
-              onFinish={(result, questions) => setFinished({ result, questions })}
-            />
-          ) : (
-            <NoQuiz courseId={courseId} lessonId={lessonId} title={lesson.title} />
-          )}
-          {lesson.quiz ? (
-            <StepNav courseId={courseId} modules={outline.modules} current={current} />
-          ) : null}
-        </div>
-      </Page>
-    </ReadingPage>
-  )
-}
-
-export function NoQuiz({ title, ...params }: LessonIds & { title: string }) {
-  return (
-    <div>
-      <PageHeader title={title} />
-      <EmptyState
-        title={m.learning_quiz_none_title()}
-        action={
-          <Button asChild variant="outline">
-            <Link to="/courses/$courseId/lessons/$lessonId" params={params}>
-              {m.learning_quiz_back_to_lesson()}
-            </Link>
-          </Button>
-        }
-      />
-    </div>
-  )
-}
-
-function QuizForm({
+export function QuizForm({
   courseId,
   lessonId,
   quiz,
@@ -102,12 +29,12 @@ function QuizForm({
   const submit = useMutation({
     mutationKey,
     mutationFn: (answers: number[]) =>
-      api.post<QuizResult>(`${lessonPath(courseId, lessonId)}/quiz/attempts`, {
+      api.post<QuizResult>(quizAttemptsPath(courseId, lessonId), {
         answers,
       }),
     onSuccess: (result) => {
       onFinish(result, quiz.questions)
-      void invalidateLearning(queryClient)
+      void invalidateQuizAttempt(queryClient, courseId, lessonId)
     },
   })
   const count = quiz.questions.length
@@ -174,9 +101,7 @@ function QuizForm({
         ))}
         {missing === undefined ? null : (
           <div id="quiz-missing">
-            <InlineError>
-              {m.learning_quiz_unanswered({ number: missing + 1 })}
-            </InlineError>
+            <InlineError>{m.learning_quiz_unanswered({ number: missing + 1 })}</InlineError>
           </div>
         )}
         {submit.error ? <InlineError error={submit.error} /> : null}

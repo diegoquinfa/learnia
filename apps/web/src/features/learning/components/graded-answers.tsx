@@ -1,6 +1,6 @@
 import { m } from '@learnia/i18n/messages'
 import { rowsClass } from '#/shared/ui/page'
-import type { GradedQuestion } from '../queries'
+import type { GradedQuestion } from '../api/quizzes.queries'
 
 /** Each answered question with its feedback. The page puts an h2 above it. */
 export function GradedAnswers({ answers }: { answers: GradedQuestion[] }) {
@@ -27,9 +27,7 @@ export function GradedAnswers({ answers }: { answers: GradedQuestion[] }) {
             </p>
           )}
           {answer.explanation ? (
-            <p className="break-words whitespace-pre-line text-soft">
-              {answer.explanation}
-            </p>
+            <p className="break-words whitespace-pre-line text-soft">{answer.explanation}</p>
           ) : null}
         </li>
       ))}

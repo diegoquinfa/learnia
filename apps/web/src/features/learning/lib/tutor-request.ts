@@ -8,9 +8,7 @@ const MAX_MESSAGES = 100
 export const MAX_MESSAGE_LENGTH = 32_000
 
 export function messageText(message: Pick<UIMessage, 'parts'>): string {
-  return message.parts
-    .flatMap((part) => (part.type === 'text' ? [part.content] : []))
-    .join('\n\n')
+  return message.parts.flatMap((part) => (part.type === 'text' ? [part.content] : [])).join('\n\n')
 }
 
 /** /api/ai/chat takes plain text turns, not UI messages with parts. */

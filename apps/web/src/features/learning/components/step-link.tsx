@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { ComponentProps } from 'react'
-import type { Step } from './outline'
+import type { Step } from '../lib/outline'
 
 /** Link to a lesson or to its quiz. */
 export function StepLink({

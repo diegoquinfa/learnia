@@ -2,9 +2,9 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { ReadingLayout } from '#/shared/layout/reading-layout'
-import { courseQuery, progressQuery } from '../queries'
+import { courseQuery, progressQuery } from '../api/courses.queries'
+import type { Step } from '../lib/outline'
 import { CourseOutline } from './course-outline'
-import type { Step } from './outline'
 
 /** Lesson and quiz pages inside the reading shell, with the course outline at hand. */
 export function ReadingPage({

@@ -1,8 +1,8 @@
 import { m } from '@learnia/i18n/messages'
 import { cn } from '#/shared/lib/utils'
 import { rowsClass } from '#/shared/ui/page'
-import type { CourseOutline as Course, CourseProgress } from '../queries'
-import { courseSteps, isSameStep, type Step } from './outline'
+import type { CourseOutline as Course, CourseProgress } from '../api/courses.queries'
+import { courseSteps, isSameStep, type Step } from '../lib/outline'
 import { StepLink } from './step-link'
 
 /** Modules, lessons and quizzes with this user's state. Used on the course page and while reading. */
@@ -32,15 +32,11 @@ export function CourseOutline({
             <span className="min-w-0 break-words">{module.title}</span>
           </h3>
           {module.lessons.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {m.learning_no_lessons_short()}
-            </p>
+            <p className="text-sm text-muted-foreground">{m.learning_no_lessons_short()}</p>
           ) : (
             <ul className={rowsClass}>
               {courseSteps([module]).map((step) => {
-                const done = (step.kind === 'quiz' ? attempted : completed).has(
-                  step.lessonId,
-                )
+                const done = (step.kind === 'quiz' ? attempted : completed).has(step.lessonId)
                 const isCurrent = isSameStep(step, current)
                 return (
                   <li key={`${step.kind}-${step.lessonId}`}>
@@ -64,17 +60,13 @@ export function CourseOutline({
                       </span>
                       <span className="min-w-0 flex-1 break-words">
                         {step.title}
-                        {done ? (
-                          <span className="sr-only"> - {m.learning_completed()}</span>
-                        ) : null}
+                        {done ? <span className="sr-only"> - {m.learning_completed()}</span> : null}
                         {isCurrent && !open ? (
                           <span className="sr-only"> - {m.learning_up_next()}</span>
                         ) : null}
                       </span>
                       {step.kind === 'quiz' ? (
-                        <span className="label-mono text-muted-foreground">
-                          {m.common_quiz()}
-                        </span>
+                        <span className="label-mono text-muted-foreground">{m.common_quiz()}</span>
                       ) : null}
                     </StepLink>
                   </li>

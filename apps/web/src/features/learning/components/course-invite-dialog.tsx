@@ -6,13 +6,7 @@ import { api } from '#/shared/api/client'
 import { invalidateCourseInvites, inviteMaxUsesSchema } from '#/shared/invites'
 import { Button } from '#/shared/ui/button'
 import { CopyField } from '#/shared/ui/copy-field'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogTrigger,
-} from '#/shared/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogTrigger } from '#/shared/ui/dialog'
 import { InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
 
@@ -48,10 +42,7 @@ export function CourseInviteDialog({
       <DialogTrigger asChild>
         {children ?? <Button variant="outline">{m.learning_invite()}</Button>}
       </DialogTrigger>
-      <DialogContent
-        title={m.learning_invite_title()}
-        description={m.learning_invite_body()}
-      >
+      <DialogContent title={m.learning_invite_title()} description={m.learning_invite_body()}>
         {/* Unmounts on close, so the next invite starts from a clean form. */}
         <InviteForm courseId={courseId} canManage={canManage} />
       </DialogContent>
@@ -135,9 +126,7 @@ function InviteForm({ courseId, canManage }: { courseId: string; canManage: bool
         </form.AppField>
       ) : null}
       <form.AppField name="maxUses">
-        {(field) => (
-          <field.TextField label={m.learning_invite_max_uses()} inputMode="numeric" />
-        )}
+        {(field) => <field.TextField label={m.learning_invite_max_uses()} inputMode="numeric" />}
       </form.AppField>
       <form.AppField name="days">
         {(field) => (

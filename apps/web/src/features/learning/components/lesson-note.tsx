@@ -7,7 +7,8 @@ import { Button } from '#/shared/ui/button'
 import { InlineError } from '#/shared/ui/feedback'
 import { Field } from '#/shared/ui/field'
 import { Textarea } from '#/shared/ui/input'
-import { lessonPath, noteQuery, overviewQuery } from '../queries'
+import { invalidateOverview } from '../api/courses.queries'
+import { lessonPath, noteQuery } from '../api/lessons.queries'
 
 export function LessonNote({ courseId, lessonId }: { courseId: string; lessonId: string }) {
   const queryClient = useQueryClient()
@@ -25,7 +26,7 @@ export function LessonNote({ courseId, lessonId }: { courseId: string; lessonId:
       await queryClient.cancelQueries(query)
       queryClient.setQueryData(query.queryKey, saved)
       setDraft((current) => (current === sent ? null : current))
-      void queryClient.invalidateQueries(overviewQuery)
+      void invalidateOverview(queryClient)
     },
   })
 
@@ -67,11 +68,7 @@ export function LessonNote({ courseId, lessonId }: { courseId: string; lessonId:
           {m.learning_notes_save()}
         </Button>
         <span role="status" className="text-sm text-muted-foreground">
-          {dirty
-            ? m.learning_notes_unsaved()
-            : save.isSuccess
-              ? m.learning_notes_saved()
-              : null}
+          {dirty ? m.learning_notes_unsaved() : save.isSuccess ? m.learning_notes_saved() : null}
         </span>
       </div>
     </section>

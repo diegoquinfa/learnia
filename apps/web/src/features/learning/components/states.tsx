@@ -1,7 +1,9 @@
 import { ERROR_CODES } from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
+import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, type ErrorComponentProps } from '@tanstack/react-router'
 import { errorMessage } from '#/shared/api/client'
+import { meQuery } from '#/shared/auth/session'
 import { ErrorPage } from '#/shared/layout/status-pages'
 import { Button } from '#/shared/ui/button'
 import { EmptyState, Skeleton } from '#/shared/ui/feedback'
@@ -67,5 +69,49 @@ export function ReadingPending() {
         ))}
       </div>
     </Page>
+  )
+}
+
+export function NoCourses() {
+  const { data: me } = useSuspenseQuery(meQuery)
+  const canCreate = me.capabilities.canCreateCourses
+  return (
+    <EmptyState
+      title={m.learning_no_courses_title()}
+      action={
+        canCreate ? (
+          <Button asChild>
+            <Link to="/studio/new">{m.common_new_course()}</Link>
+          </Button>
+        ) : undefined
+      }
+    >
+      {canCreate ? m.learning_no_courses_body_creator() : m.learning_no_courses_body()}
+    </EmptyState>
+  )
+}
+
+export function NoQuiz({
+  title,
+  ...params
+}: {
+  courseId: string
+  lessonId: string
+  title: string
+}) {
+  return (
+    <div>
+      <PageHeader title={title} />
+      <EmptyState
+        title={m.learning_quiz_none_title()}
+        action={
+          <Button asChild variant="outline">
+            <Link to="/courses/$courseId/lessons/$lessonId" params={params}>
+              {m.learning_quiz_back_to_lesson()}
+            </Link>
+          </Button>
+        }
+      />
+    </div>
   )
 }
