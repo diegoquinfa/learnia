@@ -4,6 +4,7 @@ import { authRoutes } from './modules/auth/presentation/auth.routes'
 import { courseContentRoutes } from './modules/courses/presentation/course-content.routes'
 import { courseRoutes } from './modules/courses/presentation/course.routes'
 import { inviteRoutes } from './modules/invites/presentation/invite.routes'
+import { learningRoutes } from './modules/learning/presentation/learning.routes'
 import { systemRoutes } from './modules/system/presentation/system.routes'
 import { handleApiError } from './shared/errors'
 import type { ApiBindings, AppEnv } from './shared/types'
@@ -15,6 +16,7 @@ export const api = new OpenAPIHono<AppEnv>()
   .route('/', inviteRoutes)
   .route('/', courseRoutes)
   .route('/', courseContentRoutes)
+  .route('/', learningRoutes)
 
 api.onError(handleApiError)
 
