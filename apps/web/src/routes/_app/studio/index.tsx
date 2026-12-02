@@ -1,7 +1,8 @@
-import { m } from '@learnia/i18n/messages'
 import { createFileRoute } from '@tanstack/react-router'
-import { PlaceholderPage } from '#/shared/layout/status-pages'
+import { myCoursesQuery } from '#/features/studio/api'
+import { StudioPage } from '#/features/studio/studio-page'
 
 export const Route = createFileRoute('/_app/studio/')({
-  component: () => <PlaceholderPage title={m.common_nav_studio()} />,
+  loader: ({ context }) => context.queryClient.ensureQueryData(myCoursesQuery),
+  component: StudioPage,
 })

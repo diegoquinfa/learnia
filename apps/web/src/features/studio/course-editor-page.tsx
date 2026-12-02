@@ -1,0 +1,99 @@
+import { m } from '@learnia/i18n/messages'
+import { useSuspenseQuery } from '@tanstack/react-query'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
+import { api } from '#/shared/api/client'
+import { meQuery } from '#/shared/auth/session'
+import { Button } from '#/shared/ui/button'
+import { Page, PageHeader, Section } from '#/shared/ui/page'
+import { courseQuery, useRefresh } from './api'
+import { ConfirmDialog } from './confirm-dialog'
+import { ContentSection } from './content-section'
+import { CourseForm } from './course-form'
+import { CreateInvite, InvitesList } from './invites-section'
+import { MembersList } from './members-section'
+import { coursePermissions } from './rules'
+import { StudioForbidden } from './status'
+import { UnsavedGuard } from './unsaved-guard'
+
+export function CourseEditorPage({ courseId }: { courseId: string }) {
+  const { data: me } = useSuspenseQuery(meQuery)
+  const { data } = useSuspenseQuery(courseQuery(courseId))
+  const navigate = useNavigate()
+  const refresh = useRefresh()
+  const [dirty, setDirty] = useState(false)
+  const can = coursePermissions(me.user.instanceRole, data.myRole)
+
+  if (!can.canEdit) return <StudioForbidden />
+  const { title, description, coverColor } = data.course
+
+  return (
+    <Page>
+      <UnsavedGuard when={dirty} />
+      <PageHeader
+        title={title}
+        meta={
+          <Link to="/studio" className="hover:text-ink">
+            {m.common_nav_studio()}
+          </Link>
+        }
+        actions={
+          <Button asChild variant="outline">
+            <Link to="/courses/$courseId" params={{ courseId }}>
+              {m.studio_view_course()}
+            </Link>
+          </Button>
+        }
+      />
+      <Section index={1} title={m.studio_section_content()}>
+        <ContentSection courseId={courseId} modules={data.modules} />
+      </Section>
+      <Section index={2} title={m.studio_section_details()}>
+        <CourseForm
+          initial={{ title, description, coverColor }}
+          submitLabel={m.common_save()}
+          onDirtyChange={setDirty}
+          onSubmit={async (value) => {
+            await api.patch(`/courses/${courseId}`, value)
+            await refresh()
+          }}
+        />
+      </Section>
+      <Section index={3} title={m.studio_section_members()}>
+        <MembersList
+          courseId={courseId}
+          myId={me.user.id}
+          canManage={can.canManageMembers}
+        />
+      </Section>
+      <Section
+        index={4}
+        title={m.common_invites()}
+        action={<CreateInvite courseId={courseId} />}
+      >
+        <InvitesList courseId={courseId} />
+      </Section>
+      {can.canDelete ? (
+        <Section index={5} title={m.studio_section_delete()}>
+          <div className="flex flex-col items-start gap-6">
+            <p className="max-w-prose text-base text-muted-foreground">
+              {m.studio_course_delete_body()}
+            </p>
+            <ConfirmDialog
+              trigger={<Button variant="destructive">{m.studio_course_delete()}</Button>}
+              title={m.studio_delete_named({ name: title })}
+              description={m.studio_course_delete_body()}
+              confirmLabel={m.studio_course_delete()}
+              onConfirm={async () => {
+                await api.delete(`/courses/${courseId}`)
+                // Leave first: refreshing here would refetch a course that is gone.
+                await navigate({ to: '/studio', ignoreBlocker: true })
+                await refresh()
+              }}
+            />
+          </div>
+        </Section>
+      ) : null}
+    </Page>
+  )
+}

@@ -1,7 +1,4 @@
-import { m } from '@learnia/i18n/messages'
 import { createFileRoute } from '@tanstack/react-router'
-import { PlaceholderPage } from '#/shared/layout/status-pages'
+import { NewCoursePage } from '#/features/studio/new-course-page'
 
-export const Route = createFileRoute('/_app/studio/new')({
-  component: () => <PlaceholderPage title={m.common_new_course()} />,
-})
+export const Route = createFileRoute('/_app/studio/new')({ component: NewCoursePage })
