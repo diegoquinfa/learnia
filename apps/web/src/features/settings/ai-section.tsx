@@ -6,9 +6,10 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query'
 import { useState } from 'react'
-import { z } from 'zod'
+import type { z } from 'zod'
 import { api } from '#/shared/api/client'
 import { meQuery } from '#/shared/auth/session'
+import { aiKeySchema } from '#/shared/lib/ai-key-schema'
 import { Button } from '#/shared/ui/button'
 import {
   Dialog,
@@ -41,22 +42,12 @@ const PROVIDERS = [
 const providerLabel = (value: string | null) =>
   PROVIDERS.find((provider) => provider.value === value)?.label ?? value ?? ''
 
-// Same limits as the API.
-const schema = z.object({
-  provider: z.string(),
-  model: z.string().trim().min(1, { error: () => m.settings_ai_error_model() }).max(120, {
-    error: () => m.settings_ai_error_model(),
-  }),
-  apiKey: z.string().trim().min(8, { error: () => m.settings_ai_error_key() }).max(512, {
-    error: () => m.settings_ai_error_key(),
-  }),
-})
-
 export function AiSection() {
   const queryClient = useQueryClient()
   const { data: config } = useSuspenseQuery(aiConfigQuery)
   const [confirming, setConfirming] = useState(false)
   const stored = config.source === 'user'
+  const schema = aiKeySchema(stored ? config.provider : null)
 
   const applied = (next: AiConfig) => {
     queryClient.setQueryData(aiConfigQuery.queryKey, next)
@@ -174,7 +165,7 @@ export function AiSection() {
           {(field) => (
             <field.TextField
               label={m.settings_ai_key()}
-              hint={stored ? m.settings_ai_key_replace_hint() : undefined}
+              hint={stored ? m.settings_ai_key_keep_hint() : undefined}
               type="password"
               autoComplete="off"
             />
@@ -184,7 +175,7 @@ export function AiSection() {
         <div className="flex flex-wrap items-center gap-4">
           <form.AppForm>
             <form.SubmitButton>
-              {stored ? m.settings_ai_replace() : m.settings_ai_save()}
+              {stored ? m.common_save() : m.settings_ai_save()}
             </form.SubmitButton>
           </form.AppForm>
           <p role="status" className="text-sm text-soft">

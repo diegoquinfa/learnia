@@ -1,8 +1,8 @@
 import { m } from '@learnia/i18n/messages'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { z } from 'zod'
 import { api } from '#/shared/api/client'
+import { aiKeySchema } from '#/shared/lib/ai-key-schema'
 import { Button } from '#/shared/ui/button'
 import {
   Dialog,
@@ -26,24 +26,9 @@ export function providerLabel(provider: string): string {
   return PROVIDERS.find(({ value }) => value === provider)?.label ?? provider
 }
 
-// Limits of the API's `upsertAiConfigBodySchema`.
-const schema = z.object({
-  provider: z.string(),
-  model: z
-    .string()
-    .trim()
-    .min(1, { error: () => m.admin_error_model() })
-    .max(120, { error: () => m.admin_error_model() }),
-  apiKey: z
-    .string()
-    .trim()
-    .min(8, { error: () => m.admin_error_key() })
-    .max(512, { error: () => m.admin_error_key() }),
-})
-
 export function AiKeyDialog({ config }: { config: InstanceAiConfig }) {
   const [open, setOpen] = useState(false)
-  const title = config.configured ? m.admin_ai_replace() : m.admin_ai_add()
+  const title = config.configured ? m.admin_ai_edit() : m.admin_ai_add()
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -66,6 +51,7 @@ function AiKeyForm({
 }) {
   const queryClient = useQueryClient()
   const [error, setError] = useState<unknown>()
+  const schema = aiKeySchema(config.provider)
   const form = useAppForm({
     defaultValues: {
       provider: config.provider ?? 'openai',
@@ -77,7 +63,7 @@ function AiKeyForm({
     onSubmit: async ({ value }) => {
       setError(undefined)
       try {
-        await api.put('/admin/ai-config', value)
+        await api.put('/admin/ai-config', schema.parse(value))
       } catch (cause) {
         setError(cause)
         return
@@ -118,7 +104,9 @@ function AiKeyForm({
         {(field) => (
           <field.TextField
             label={m.admin_ai_key()}
-            hint={m.admin_ai_key_hint()}
+            hint={
+              config.configured ? m.admin_ai_key_keep_hint() : m.admin_ai_key_hint()
+            }
             type="password"
             autoComplete="off"
           />

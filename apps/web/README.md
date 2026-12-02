@@ -29,6 +29,7 @@ const { data } = useSuspenseQuery(coursesQuery)
 - `api.get|post|put|patch|delete` work in SSR (in process, with the visitor's cookies) and in the browser. The response type is declared by the caller, not checked against the API.
 - Failures throw `ApiError` with `code`, `status`, `params`. Show them with `<InlineError error={error} />` or `errorMessage(error)`.
 - `authClient` (`#/shared/auth/auth-client`) returns `{ error }`: translate it with `authErrorMessage` (`#/features/auth/auth-error`).
+- A loader error keeps its API status in SSR (403, 404). Mutations never wait for the network: offline they fail at once.
 - After a mutation that changes the user or their AI key: `queryClient.invalidateQueries(meQuery)`.
 
 ## Session and guards (`#/shared/auth/session`)
@@ -37,6 +38,7 @@ const { data } = useSuspenseQuery(coursesQuery)
 | --- | --- |
 | `requireUser` | `beforeLoad` for pages outside `_app`. Everything under `routes/_app/` already has it, plus the shell |
 | `requireStudio`, `requireAdmin` | Already on `_app/studio` and `_app/admin` |
+| `requireSignedOut` | `/login` and `/register` |
 | `loadMe(queryClient)` | User or `null`, for pages open to both (`/invite/$token`) |
 | `meQuery`, `canAccessStudio(me)` | Capabilities in components. Under `_app`, `Route.useRouteContext().me` also works |
 
