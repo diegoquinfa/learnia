@@ -70,5 +70,6 @@ export function createTestEnv() {
     DB: createMemoryD1(),
     BETTER_AUTH_SECRET: 'test-secret-at-least-32-characters-long',
     BETTER_AUTH_URL: 'http://localhost:3000',
+    ENCRYPTION_SECRET: 'test-encryption-secret-at-least-32-chars',
   }
 }
