@@ -33,7 +33,8 @@ flowchart LR
     Auth["Better Auth + @better-auth/mcp"]
     MCP["@tanstack/ai-mcp (createMCPServer)"]
     OpenAPI["OpenAPI + Scalar (/api/docs)"]
-    Core["Shared Domain & Use Cases"]
+    Core["Backend Modules (Policies & Use Cases)"]
+    Repos["Persistence Adapters (Repositories)"]
   end
 
   SSR --> API
@@ -42,9 +43,32 @@ flowchart LR
   API --> OpenAPI
   API --> Core
   MCP --> Core
-  Core --> D1["Cloudflare D1 (SQLite / Drizzle)"]
+  Core --> Repos
+  Repos --> D1["Cloudflare D1 (SQLite / Drizzle)"]
   Core --> AI["@tanstack/ai (BYOK / Instance Key)"]
 ```
+
+## Backend Structure
+
+**Trace a request:** [TanStack Start `/api/$`](../apps/web/src/routes/api/%24.ts) → [Hono router](../apps/api/src/index.ts) → feature route. `apps/web` passes the request and Worker bindings to `@learnia/api` through `api.fetch`. SSR can call Hono in-process; there is no second service.
+
+**Find code by feature:** start at `apps/api/src/modules/<feature>/`. A feature has only the folders it needs; `system/` has just `presentation/`.
+
+| Looking for… | Start in… |
+|--------------|-----------|
+| HTTP contracts, middleware, or MCP tools | `presentation/` |
+| A workflow shared across entry points | `application/` |
+| A business rule, such as who can add a course | `domain/` |
+| A query, repository, or external adapter | `infrastructure/` |
+| API-wide plumbing, shared contracts, or persistence schema | `apps/api/src/shared/`, `packages/domain/`, or `packages/db/`, respectively |
+
+**Change a backend module:** use the [backend coding standards](../CODING_STANDARDS.md#backend) for dependency direction, Worker bindings, and when to introduce a use case.
+
+### Follow a request: replace a program's course list
+
+1. **Route:** [`PUT /api/programs/{programId}/courses`](../apps/api/src/modules/programs/presentation/program.routes.ts) authenticates, validates, and creates the repository from `c.env.DB`.
+2. **Use case:** [`setProgramCourses`](../apps/api/src/modules/programs/application/set-program-courses.ts), also called by the [MCP program tool](../apps/api/src/modules/mcp/presentation/program-tools.ts), checks permissions through [program policies](../apps/api/src/modules/programs/domain/program.policy.ts).
+3. **Repository:** [`setCourses`](../apps/api/src/modules/programs/infrastructure/program.repository.ts) writes the ordered list in a D1 batch. The route reloads and returns the program. See the [HTTP tests](../apps/api/src/modules/programs/presentation/program.routes.test.ts) for the observable behavior.
 
 ## Access Control & Invitations
 
@@ -141,7 +165,7 @@ Instead of separate role-based dashboards, TanStack Start renders one unified wo
 - **Course View (`/courses/:courseId`)** — unified lesson/quiz reader; exposes **Edit** mode for `owner`/`editor` and **Invite** action when permitted.
 - **Security rule**: frontend hides UI for UX; Hono middleware and domain use cases enforce every permission check.
 
-## Target Monorepo Layout
+## Monorepo Layout
 
 Clean package boundaries that compile and deploy as **one Cloudflare Worker**, organized with **Modular Vertical Slicing + Clean Architecture** and shared **Paraglide JS** i18n:
 
@@ -154,9 +178,9 @@ apps/
       shared/   # Auth client, layout, base UI components
   api/          # Hono app (@learnia/api: REST + OpenAPI/Scalar + Better Auth + MCP server)
     src/
-      shared/   # Cross-cutting infra (error handler, OpenAPIHono factory, crypto, types)
-      modules/  # Business vertical slices (system/, auth/, admin/, invites/, courses/, programs/, learning/, ai/, mcp/)
-                # Each module: domain/ -> application/ -> infrastructure/ -> presentation/
+      index.ts  # Composes module routers under /api
+      shared/   # Cross-cutting API plumbing (error handler, OpenAPI factory, crypto, types)
+      modules/  # Feature slices (system/, auth/, admin/, invites/, courses/, programs/, learning/, ai/, mcp/)
 packages/
   domain/       # Shared types, Zod schemas, RBAC capabilities, ErrorCode & DomainError
   i18n/         # Paraglide JS (@learnia/i18n): en/es catalogs + type-safe ErrorCode translator
@@ -168,7 +192,8 @@ docs/
 
 ### Error & Internationalization Contract
 
-- **Domain emits codes, never UI copy**: use cases throw `DomainError(code, status, params?)` using the closed `ErrorCode` union in `@learnia/domain`.
+For authoring error codes and translations, follow the [errors and i18n standards](../CODING_STANDARDS.md#errors--internationalization).
+
 - **Uniform API error envelope**: `{ error: { code, params?, message } }` where `message` is resolved via `@learnia/i18n` using `Accept-Language` (fallback `en`) for Scalar, logs, and MCP clients, while the Web UI translates `code + params` using the active Paraglide locale.
 - **Compile-time coverage**: `@learnia/i18n` maps `Record<ErrorCode, ...>` directly to Paraglide compiled message functions so missing translations fail TypeScript checks.
 
