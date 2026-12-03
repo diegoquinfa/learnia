@@ -1,0 +1,84 @@
+import { z } from '@hono/zod-openapi'
+import { courseCoverColorSchema } from '@learnia/domain'
+
+/** Stays under D1's limit of 100 bound parameters per statement. */
+export const MAX_PROGRAM_COURSES = 50
+
+export const programIdParamSchema = z.object({
+  programId: z.string().min(1),
+})
+
+export const programMemberParamSchema = programIdParamSchema.extend({
+  userId: z.string().min(1),
+})
+
+export const listProgramsQuerySchema = z.object({
+  scope: z.enum(['mine', 'all']).optional(),
+})
+
+export const createProgramBodySchema = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    description: z.string().max(2000).default(''),
+  })
+  .openapi('CreateProgramInput')
+
+export const updateProgramBodySchema = z
+  .object({
+    title: z.string().trim().min(1).max(200).optional(),
+    description: z.string().max(2000).optional(),
+  })
+  .openapi('UpdateProgramInput')
+
+export const setProgramCoursesBodySchema = z
+  .object({
+    courseIds: z
+      .array(z.string().min(1))
+      .max(MAX_PROGRAM_COURSES)
+      .refine((ids) => new Set(ids).size === ids.length, {
+        message: 'courseIds must be unique',
+      }),
+  })
+  .openapi('SetProgramCoursesInput')
+
+export const programSummarySchema = z
+  .object({
+    id: z.string(),
+    title: z.string(),
+    description: z.string(),
+    canManage: z.boolean(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .openapi('ProgramSummary')
+
+export const listProgramsResponseSchema = z
+  .object({ programs: z.array(programSummarySchema) })
+  .openapi('ListProgramsResponse')
+
+export const programDetailSchema = programSummarySchema
+  .extend({
+    courses: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        description: z.string(),
+        coverColor: courseCoverColorSchema,
+        position: z.number().int(),
+      }),
+    ),
+  })
+  .openapi('ProgramDetail')
+
+export const listProgramMembersResponseSchema = z
+  .object({
+    members: z.array(
+      z.object({
+        userId: z.string(),
+        name: z.string(),
+        email: z.string(),
+        joinedAt: z.string(),
+      }),
+    ),
+  })
+  .openapi('ListProgramMembersResponse')

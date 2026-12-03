@@ -192,6 +192,7 @@ export const courseRoutes = createOpenApiApp()
         },
         myRole: courseRole,
         canInvite,
+        viaProgram: membership?.viaProgram ?? false,
         modules: outline.modules.map((mod) => ({
           id: mod.id,
           courseId: mod.courseId,

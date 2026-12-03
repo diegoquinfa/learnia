@@ -55,7 +55,9 @@ function InvitePage() {
       intro={
         invite.type === 'course'
           ? m.auth_invite_intro_course()
-          : m.auth_invite_intro_instance()
+          : invite.type === 'program'
+            ? m.auth_invite_intro_program()
+            : m.auth_invite_intro_instance()
       }
     >
       <div className="flex flex-col gap-8">
@@ -75,11 +77,16 @@ const ACCESS = {
   student: m.auth_invite_role_student,
   creator: m.auth_invite_role_creator,
   learner: m.auth_invite_role_learner,
+  program: m.auth_invite_role_program,
 }
 
 function InviteDetails({ invite }: { invite: InvitePreview }) {
   const access =
-    invite.type === 'course' ? (invite.courseRole ?? 'student') : invite.instanceRole
+    invite.type === 'course'
+      ? (invite.courseRole ?? 'student')
+      : invite.type === 'program'
+        ? 'program'
+        : invite.instanceRole
   // UTC so the server and the browser print the same day.
   const expires = new Intl.DateTimeFormat(getLocale(), {
     dateStyle: 'long',
@@ -90,6 +97,9 @@ function InviteDetails({ invite }: { invite: InvitePreview }) {
       rows={[
         ...(invite.courseTitle
           ? [[m.auth_invite_course(), invite.courseTitle] as [string, string]]
+          : []),
+        ...(invite.programTitle
+          ? [[m.programs_program(), invite.programTitle] as [string, string]]
           : []),
         [m.auth_invite_access(), ACCESS[access]()],
         [m.auth_invite_expires(), expires],
@@ -112,7 +122,7 @@ function SignedIn({
   const queryClient = useQueryClient()
   const accept = useMutation({
     mutationFn: () => acceptInvite(token),
-    onSuccess: ({ courseId }) => openJoined(courseId),
+    onSuccess: openJoined,
     onError: (error) => {
       if (isUnusableInvite(error)) void queryClient.invalidateQueries(inviteQuery(token))
     },
@@ -128,7 +138,7 @@ function SignedIn({
   )
 
   // Accepting would spend an invite that grants nothing to an existing account.
-  if (!invite.courseId) {
+  if (invite.type === 'instance') {
     return (
       <div className="flex flex-col gap-6">
         {account}
@@ -149,7 +159,7 @@ function SignedIn({
     )
   }
 
-  if (isMember) {
+  if (isMember && invite.courseId) {
     return (
       <div className="flex flex-col gap-6">
         {account}
@@ -171,7 +181,7 @@ function SignedIn({
         aria-busy={accept.isPending}
         onClick={() => accept.mutate()}
       >
-        {m.auth_invite_accept()}
+        {invite.type === 'program' ? m.auth_invite_accept_program() : m.auth_invite_accept()}
       </Button>
       {accept.isError ? <InlineError error={accept.error} /> : null}
     </div>
@@ -210,7 +220,7 @@ function UnusableInvite({
 function ReopenCourse({ token }: { token: string }) {
   const reopen = useMutation({
     mutationFn: () => acceptInvite(token),
-    onSuccess: ({ courseId }) => openJoined(courseId),
+    onSuccess: openJoined,
   })
   const notJoined =
     isUnusableInvite(reopen.error) ||

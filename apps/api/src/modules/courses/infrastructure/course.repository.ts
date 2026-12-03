@@ -24,17 +24,22 @@ export function createCourseRepository(binding: D1Binding) {
     async getCourseMembership(
       courseId: string,
       userId: string,
-    ): Promise<{ role: CourseRole; canInvite: boolean } | null> {
+    ): Promise<{
+      role: CourseRole
+      canInvite: boolean
+      viaProgram: boolean
+    } | null> {
       const [row] = await db
         .select({
-          role: schema.courseMembers.role,
-          canInvite: schema.courseMembers.canInvite,
+          role: schema.courseAccess.role,
+          canInvite: schema.courseAccess.canInvite,
+          viaProgram: schema.courseAccess.viaProgram,
         })
-        .from(schema.courseMembers)
+        .from(schema.courseAccess)
         .where(
           and(
-            eq(schema.courseMembers.courseId, courseId),
-            eq(schema.courseMembers.userId, userId),
+            eq(schema.courseAccess.courseId, courseId),
+            eq(schema.courseAccess.userId, userId),
           ),
         )
         .limit(1)
@@ -52,19 +57,21 @@ export function createCourseRepository(binding: D1Binding) {
     async listCourseMembers(courseId: string) {
       return db
         .select({
-          userId: schema.courseMembers.userId,
+          userId: schema.courseAccess.userId,
           name: schema.user.name,
           email: schema.user.email,
-          role: schema.courseMembers.role,
-          canInvite: schema.courseMembers.canInvite,
-          joinedAt: schema.courseMembers.joinedAt,
+          role: schema.courseAccess.role,
+          canInvite: schema.courseAccess.canInvite,
+          viaProgram: schema.courseAccess.viaProgram,
+          joinedAt: schema.courseAccess.joinedAt,
         })
-        .from(schema.courseMembers)
-        .innerJoin(schema.user, eq(schema.courseMembers.userId, schema.user.id))
-        .where(eq(schema.courseMembers.courseId, courseId))
-        .orderBy(asc(schema.courseMembers.joinedAt))
+        .from(schema.courseAccess)
+        .innerJoin(schema.user, eq(schema.courseAccess.userId, schema.user.id))
+        .where(eq(schema.courseAccess.courseId, courseId))
+        .orderBy(asc(schema.courseAccess.joinedAt))
     },
 
+    /** Direct members only: program access is managed from the program. */
     async findCourseMember(courseId: string, userId: string) {
       const [row] = await db
         .select({
@@ -134,6 +141,8 @@ export function createCourseRepository(binding: D1Binding) {
         title: params.title,
         description: params.description,
         coverColor: params.coverColor ?? ('ink' as const),
+        programId: null,
+        position: 0,
         createdByUserId: params.userId,
         createdAt: params.now,
         updatedAt: params.now,
@@ -153,21 +162,23 @@ export function createCourseRepository(binding: D1Binding) {
       const rows = await db
         .select({
           course: schema.courses,
-          role: schema.courseMembers.role,
-          canInvite: schema.courseMembers.canInvite,
+          role: schema.courseAccess.role,
+          canInvite: schema.courseAccess.canInvite,
+          viaProgram: schema.courseAccess.viaProgram,
         })
-        .from(schema.courseMembers)
+        .from(schema.courseAccess)
         .innerJoin(
           schema.courses,
-          eq(schema.courseMembers.courseId, schema.courses.id),
+          eq(schema.courseAccess.courseId, schema.courses.id),
         )
-        .where(eq(schema.courseMembers.userId, userId))
+        .where(eq(schema.courseAccess.userId, userId))
         .orderBy(desc(schema.courses.updatedAt))
 
       return rows.map((row) => ({
         ...row.course,
         myRole: row.role,
         canInvite: row.canInvite,
+        viaProgram: row.viaProgram,
       }))
     },
 
@@ -175,14 +186,15 @@ export function createCourseRepository(binding: D1Binding) {
       const rows = await db
         .select({
           course: schema.courses,
-          role: schema.courseMembers.role,
+          role: schema.courseAccess.role,
+          viaProgram: schema.courseAccess.viaProgram,
         })
         .from(schema.courses)
         .leftJoin(
-          schema.courseMembers,
+          schema.courseAccess,
           and(
-            eq(schema.courseMembers.courseId, schema.courses.id),
-            eq(schema.courseMembers.userId, userId),
+            eq(schema.courseAccess.courseId, schema.courses.id),
+            eq(schema.courseAccess.userId, userId),
           ),
         )
         .orderBy(desc(schema.courses.updatedAt))
@@ -191,6 +203,7 @@ export function createCourseRepository(binding: D1Binding) {
         ...row.course,
         myRole: row.role ?? null,
         canInvite: true,
+        viaProgram: row.viaProgram ?? false,
       }))
     },
 

@@ -12,6 +12,8 @@
   "error_invite_requires_new_account": "Esta invitación es para crear una cuenta nueva. Cierra sesión antes de aceptarla.",
   "error_course_not_found": "Curso no encontrado.",
   "error_course_forbidden": "No tienes acceso a este curso.",
+  "error_program_not_found": "Programa no encontrado.",
+  "error_program_forbidden": "No tienes acceso a este programa.",
   "error_lesson_not_found": "Lección no encontrada.",
   "error_user_not_found": "Usuario no encontrado.",
   "error_member_not_found": "Miembro del curso no encontrado.",

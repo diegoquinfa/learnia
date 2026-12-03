@@ -10,6 +10,7 @@ import { inviteRoutes } from './modules/invites/presentation/invite.routes'
 import { learningRoutes } from './modules/learning/presentation/learning.routes'
 import { mcpRoutes } from './modules/mcp/presentation/mcp.routes'
 import { handleWellKnownRequest } from './modules/mcp/presentation/well-known.handler'
+import { programRoutes } from './modules/programs/presentation/program.routes'
 import { systemRoutes } from './modules/system/presentation/system.routes'
 import { handleApiError } from './shared/errors'
 import { createOpenApiApp } from './shared/openapi'
@@ -24,6 +25,7 @@ export const api = createOpenApiApp()
   .route('/', courseRoutes)
   .route('/', courseMembersRoutes)
   .route('/', courseContentRoutes)
+  .route('/', programRoutes)
   .route('/', learningRoutes)
   .route('/', aiConfigRoutes)
   .route('/', aiChatRoutes)

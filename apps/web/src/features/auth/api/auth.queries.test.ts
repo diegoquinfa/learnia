@@ -62,6 +62,11 @@ it('caches membership independently for each course', async () => {
   expect(api.get).toHaveBeenLastCalledWith('/courses')
 })
 
+it('lets someone with program access accept a direct course invite', async () => {
+  vi.mocked(api.get).mockResolvedValueOnce({ courses: [{ id: 'course-1', viaProgram: true }] })
+  expect(await client().fetchQuery(inviteMembershipQuery('course-1'))).toBe(false)
+})
+
 it('keeps the OAuth client ID in the key and encodes it in the URL', async () => {
   const clientId = 'a&scope=b#fragment'
   const query = oauthClientQuery(clientId)

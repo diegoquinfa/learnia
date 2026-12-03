@@ -14,7 +14,11 @@ export type Course = {
 }
 
 /** `myRole` is null only in the list of every course. */
-export type ListedCourse = Course & { myRole: CourseRole | null }
+export type ListedCourse = Course & {
+  myRole: CourseRole | null
+  programId: string | null
+  position: number
+}
 
 export type OutlineLesson = {
   id: string

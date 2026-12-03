@@ -28,6 +28,7 @@ import { Route as AppCoursesIndexRouteImport } from './routes/_app/courses/index
 import { Route as AppStudioIndexRouteImport } from './routes/_app/studio/index'
 import { Route as AppStudioNewRouteImport } from './routes/_app/studio/new'
 import { Route as AppCoursesCourseIdIndexRouteImport } from './routes/_app/courses/$courseId/index'
+import { Route as AppStudioProgramsProgramIdRouteImport } from './routes/_app/studio/programs/$programId'
 import { Route as AppStudioCoursesCourseIdIndexRouteImport } from './routes/_app/studio/courses/$courseId/index'
 import { Route as AppCoursesCourseIdLessonsLessonIdIndexRouteImport } from './routes/_app/courses/$courseId/lessons/$lessonId/index'
 import { Route as AppStudioCoursesCourseIdLessonsLessonIdRouteImport } from './routes/_app/studio/courses/$courseId/lessons/$lessonId'
@@ -128,6 +129,12 @@ const AppCoursesCourseIdIndexRoute = AppCoursesCourseIdIndexRouteImport.update({
   path: '/courses/$courseId/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppStudioProgramsProgramIdRoute =
+  AppStudioProgramsProgramIdRouteImport.update({
+    id: '/programs/$programId',
+    path: '/programs/$programId',
+    getParentRoute: () => AppStudioRouteRoute,
+  } as any)
 const AppStudioCoursesCourseIdIndexRoute =
   AppStudioCoursesCourseIdIndexRouteImport.update({
     id: '/courses/$courseId/',
@@ -177,6 +184,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AppAdminIndexRoute
   '/courses/': typeof AppCoursesIndexRoute
   '/studio/': typeof AppStudioIndexRoute
+  '/studio/programs/$programId': typeof AppStudioProgramsProgramIdRoute
   '/courses/$courseId/': typeof AppCoursesCourseIdIndexRoute
   '/studio/courses/$courseId/': typeof AppStudioCoursesCourseIdIndexRoute
   '/studio/courses/$courseId/lessons/$lessonId': typeof AppStudioCoursesCourseIdLessonsLessonIdRoute
@@ -200,6 +208,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AppAdminIndexRoute
   '/courses': typeof AppCoursesIndexRoute
   '/studio': typeof AppStudioIndexRoute
+  '/studio/programs/$programId': typeof AppStudioProgramsProgramIdRoute
   '/courses/$courseId': typeof AppCoursesCourseIdIndexRoute
   '/studio/courses/$courseId': typeof AppStudioCoursesCourseIdIndexRoute
   '/studio/courses/$courseId/lessons/$lessonId': typeof AppStudioCoursesCourseIdLessonsLessonIdRoute
@@ -227,6 +236,7 @@ export interface FileRoutesById {
   '/_app/admin/': typeof AppAdminIndexRoute
   '/_app/courses/': typeof AppCoursesIndexRoute
   '/_app/studio/': typeof AppStudioIndexRoute
+  '/_app/studio/programs/$programId': typeof AppStudioProgramsProgramIdRoute
   '/_app/courses/$courseId/': typeof AppCoursesCourseIdIndexRoute
   '/_app/studio/courses/$courseId/': typeof AppStudioCoursesCourseIdIndexRoute
   '/_app/studio/courses/$courseId/lessons/$lessonId': typeof AppStudioCoursesCourseIdLessonsLessonIdRoute
@@ -254,6 +264,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/courses/'
     | '/studio/'
+    | '/studio/programs/$programId'
     | '/courses/$courseId/'
     | '/studio/courses/$courseId/'
     | '/studio/courses/$courseId/lessons/$lessonId'
@@ -277,6 +288,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/courses'
     | '/studio'
+    | '/studio/programs/$programId'
     | '/courses/$courseId'
     | '/studio/courses/$courseId'
     | '/studio/courses/$courseId/lessons/$lessonId'
@@ -303,6 +315,7 @@ export interface FileRouteTypes {
     | '/_app/admin/'
     | '/_app/courses/'
     | '/_app/studio/'
+    | '/_app/studio/programs/$programId'
     | '/_app/courses/$courseId/'
     | '/_app/studio/courses/$courseId/'
     | '/_app/studio/courses/$courseId/lessons/$lessonId'
@@ -457,6 +470,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCoursesCourseIdIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/studio/programs/$programId': {
+      id: '/_app/studio/programs/$programId'
+      path: '/programs/$programId'
+      fullPath: '/studio/programs/$programId'
+      preLoaderRoute: typeof AppStudioProgramsProgramIdRouteImport
+      parentRoute: typeof AppStudioRouteRoute
+    }
     '/_app/studio/courses/$courseId/': {
       id: '/_app/studio/courses/$courseId/'
       path: '/courses/$courseId'
@@ -514,6 +534,7 @@ const AppAdminRouteRouteWithChildren = AppAdminRouteRoute._addFileChildren(
 interface AppStudioRouteRouteChildren {
   AppStudioNewRoute: typeof AppStudioNewRoute
   AppStudioIndexRoute: typeof AppStudioIndexRoute
+  AppStudioProgramsProgramIdRoute: typeof AppStudioProgramsProgramIdRoute
   AppStudioCoursesCourseIdIndexRoute: typeof AppStudioCoursesCourseIdIndexRoute
   AppStudioCoursesCourseIdLessonsLessonIdRoute: typeof AppStudioCoursesCourseIdLessonsLessonIdRoute
 }
@@ -521,6 +542,7 @@ interface AppStudioRouteRouteChildren {
 const AppStudioRouteRouteChildren: AppStudioRouteRouteChildren = {
   AppStudioNewRoute: AppStudioNewRoute,
   AppStudioIndexRoute: AppStudioIndexRoute,
+  AppStudioProgramsProgramIdRoute: AppStudioProgramsProgramIdRoute,
   AppStudioCoursesCourseIdIndexRoute: AppStudioCoursesCourseIdIndexRoute,
   AppStudioCoursesCourseIdLessonsLessonIdRoute:
     AppStudioCoursesCourseIdLessonsLessonIdRoute,

@@ -16,7 +16,7 @@ Learnia (working title) is an open-source, self-hosted AI learning platform depl
 | **Access model** | First visitor creates `super_admin`; closed registration via invite (`invite_only` setting) | Safe default for self-hosted instances; extensible to open registration later via config |
 | **Authorization** | Two-level RBAC (Instance role + Course role) + `can_invite` flag | Avoids global role explosion; one user can own Course A and be a student in Course B |
 | **AI key resolution** | `User BYOK` → optional `Instance Key` → `MCP-only` mode | Supports both zero-config friend groups and zero-cost self-hosting |
-| **In-app AI vs. MCP** | Read-only in-app AI drafting/tutoring; full 12-tool read/write surface over OAuth 2.1 MCP | In-app AI drafts outlines, lessons, and quizzes that the author reviews and saves in Studio; external MCP clients keep the full 12-tool surface behind per-request RBAC |
+| **In-app AI vs. MCP** | Read-only in-app AI drafting/tutoring; full 15-tool read/write surface over OAuth 2.1 MCP | In-app AI drafts outlines, lessons, and quizzes that the author reviews and saves in Studio; external MCP clients keep the full 15-tool surface behind per-request RBAC |
 | **Dashboard UX** | Single capability-driven workspace (no separate role dashboards) | Prevents duplicated UI; backend `/api/me` drives navigation and route guards |
 | **Env & tooling** | Generated Cloudflare Worker `Env` types (no T3Env) + `oxlint` + `oxfmt` | Matches Workers `c.env` runtime model with fast zero-bloat linting/formatting |
 
@@ -66,14 +66,22 @@ flowchart LR
 | `editor` | Edits modules, lessons, and quizzes; manages course invites. |
 | `student` | Reads lessons, takes quizzes, saves personal progress and notes. Can invite others only if `can_invite = true`. |
 
+**Program access** (`programs`, `program_members`): a program is an optional, ordered container of courses (English → A1, A2). Courses can also stand alone.
+
+- Only its creator or a `super_admin` manages a program. Adding a course requires being its direct `owner` (or `super_admin`), because it opens the course to every program member.
+- Program members are `student` in every course of the program. Access is live: courses added later are included, and removed courses are lost while progress is kept.
+- A direct `course_members` role always wins over program access.
+- Read access from the `course_access` SQL view; write to `course_members` or `program_members`.
+
 ### 2. Unified Invite Model
 
-A single `invites` table handles both instance onboarding and course sharing:
+A single `invites` table handles instance onboarding, course sharing, and program sharing:
 
-- **Instance invite** (`course_id = NULL`, created by `super_admin`): registers a new user with `instance_role` (`creator` or `learner`).
+- **Instance invite** (`course_id` and `program_id` are `NULL`, created by `super_admin`): registers a new user with `instance_role` (`creator` or `learner`).
 - **Course invite** (`course_id != NULL`, created by `owner`, `editor`, or `student` with `can_invite`):
   - Existing user → joins `course_members` immediately.
   - New user → registers as `learner` and joins `course_members` in one flow.
+- **Program invite** (`program_id != NULL`, never together with `course_id`; created by the program manager): joins `program_members`; always `student`.
 - **Safety controls**: every invite has `token_hash`, `expires_at`, `max_uses`, `uses_count`, and `revoked_at`.
 
 ## Domain Model (Cloudflare D1)
@@ -83,8 +91,8 @@ Course content (shared template) is strictly separated from per-user learning st
 | Group | Core Tables | Notes |
 |-------|-------------|-------|
 | **Identity & Auth** | Better Auth schema (`user`, `session`, `account`, `verification`, `jwks`, OAuth/MCP tables) + `instance_settings`, `invites` | `instance_settings` stores `registration_mode` (`invite_only`) and optional encrypted instance AI config |
-| **Course Content** | `courses`, `modules`, `lessons`, `quizzes`, `quiz_questions` | Ordered structure; editable manually or generated via AI / MCP |
-| **Collaboration** | `course_members` | `(course_id, user_id, role, can_invite)` |
+| **Course Content** | `programs`, `courses`, `modules`, `lessons`, `quizzes`, `quiz_questions` | Ordered structure; editable manually or generated via AI / MCP |
+| **Collaboration** | `course_members`, `program_members`, `course_access` (view) | `(course_id, user_id, role, can_invite)`, `(program_id, user_id)` |
 | **Learning State** | `lesson_progress`, `quiz_attempts`, `lesson_notes` | Always scoped to `user_id`; feeds both Web progress bars and MCP tools |
 | **AI Config** | `user_ai_configs` | Per-user provider, model, and encrypted API key |
 
@@ -106,10 +114,10 @@ Tools are authored once using TanStack AI `toolDefinition()` in `apps/api/src/mo
 - **In-app AI (`POST /api/ai/chat`)**: strictly read-only. `mode: "tutor"` (`tutorStyle: "socratic" | "qa"`) registers only the 5 read tools; `mode: "author"` registers only 3 read tools (`list_my_courses`, `get_course_outline`, `get_lesson_content`) and drafts content for the author to review and save in Studio. No write tools are registered in-app.
 - **External MCP server (`@tanstack/ai-mcp` `createMCPServer`)**: mounted at `/api/mcp` behind `@better-auth/mcp` OAuth 2.1 authorization (`jwt()` + `mcp()`), with `/.well-known/*` discovery routes served by the Worker with public CORS. Dynamic client registration (`/api/auth/oauth2/register`) is open for public PKCE clients; every token grant requires PKCE, login (`/login`), and explicit user consent (`/consent`), and banned users receive `401` on every request.
 
-Tool surface (12 tools on MCP; read-only subset in-app):
-- **Read & Navigate**: `list_my_courses`, `get_course_outline`, `get_next_lesson`, `get_lesson_content`, `get_my_progress`
+Tool surface (15 tools on MCP; read-only subset in-app):
+- **Read & Navigate**: `list_my_courses`, `get_course_outline`, `get_next_lesson`, `get_lesson_content`, `get_my_progress`, `list_my_programs` (MCP only)
 - **Learn & Track** (MCP): `submit_quiz_attempt`, `mark_lesson_completed`, `save_lesson_note`
-- **Authoring** (MCP, requires `creator`/`super_admin` or course `owner`/`editor`): `create_course`, `upsert_module`, `upsert_lesson`, `upsert_quiz`
+- **Authoring** (MCP, requires `creator`/`super_admin` or course `owner`/`editor`): `create_course`, `upsert_module`, `upsert_lesson`, `upsert_quiz`, `upsert_program`, `add_course_to_program` (program manager and course `owner`)
 
 ## Capability-Driven Workspace UI
 
@@ -147,7 +155,7 @@ apps/
   api/          # Hono app (@learnia/api: REST + OpenAPI/Scalar + Better Auth + MCP server)
     src/
       shared/   # Cross-cutting infra (error handler, OpenAPIHono factory, crypto, types)
-      modules/  # Business vertical slices (system/, auth/, admin/, invites/, courses/, learning/, ai/, mcp/)
+      modules/  # Business vertical slices (system/, auth/, admin/, invites/, courses/, programs/, learning/, ai/, mcp/)
                 # Each module: domain/ -> application/ -> infrastructure/ -> presentation/
 packages/
   domain/       # Shared types, Zod schemas, RBAC capabilities, ErrorCode & DomainError
@@ -173,4 +181,4 @@ docs/
 - [x] Implement first-run Super Admin setup, `/api/me` (with `canAccessStudio`), unified `invites`, admin settings/users, and two-level RBAC middleware
 - [x] Build Course → Module → Lesson → Quiz CRUD, atomic outline reordering, course members, and per-user progress, persisted quiz attempts, and notes tracking
 - [x] Add encrypted BYOK / Instance AI layer (`@tanstack/ai`) with read-only in-app drafting + Socratic/Q&A tutor
-- [x] Expose shared `toolDefinition()` tools (all 12) via `@tanstack/ai-mcp` (`createMCPServer`) behind `@better-auth/mcp` with open PKCE DCR and explicit user consent
+- [x] Expose shared `toolDefinition()` tools (all 15) via `@tanstack/ai-mcp` (`createMCPServer`) behind `@better-auth/mcp` with open PKCE DCR and explicit user consent

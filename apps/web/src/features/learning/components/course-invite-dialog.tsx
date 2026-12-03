@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { z } from 'zod'
 import { api } from '#/shared/api/client'
-import { invalidateCourseInvites, inviteMaxUsesSchema } from '#/shared/invites'
+import { invalidateInvites, inviteMaxUsesSchema } from '#/shared/invites'
 import { Button } from '#/shared/ui/button'
 import { CopyField } from '#/shared/ui/copy-field'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogTrigger } from '#/shared/ui/dialog'
@@ -68,7 +68,7 @@ function InviteForm({ courseId, canManage }: { courseId: string; canManage: bool
           expiresInHours: Number(value.days) * 24,
         })
         setLink(`${window.location.origin}/invite/${encodeURIComponent(token)}`)
-        void invalidateCourseInvites(queryClient, courseId)
+        void invalidateInvites(queryClient, { courseId })
       } catch (cause) {
         setError(cause)
       }

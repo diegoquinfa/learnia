@@ -86,9 +86,9 @@ function CourseEditorPage({ courseId }: { courseId: string }) {
       <Section
         index={4}
         title={m.common_invites()}
-        action={<CreateInvite courseId={courseId} />}
+        action={<CreateInvite target={{ courseId }} />}
       >
-        <InvitesList courseId={courseId} />
+        <InvitesList target={{ courseId }} />
       </Section>
       {can.canDelete ? (
         <Section index={5} title={m.studio_section_delete()}>

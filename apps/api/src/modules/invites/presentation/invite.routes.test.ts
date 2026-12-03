@@ -319,6 +319,7 @@ describe('invites integration (instance & course invites)', () => {
       joined: true,
       userId: admin.userId,
       courseId: 'course-idem',
+      programId: null,
     })
 
     const [ownerMember] = await db

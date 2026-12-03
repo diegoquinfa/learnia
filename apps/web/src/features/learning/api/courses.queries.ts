@@ -9,6 +9,10 @@ export type OverviewCourse = {
   title: string
   description: string
   coverColor: CourseCoverColor
+  programId: string | null
+  programTitle: string | null
+  /** Order inside the program. */
+  position: number
   myRole: CourseRole
   completedCount: number
   totalLessons: number
@@ -26,6 +30,7 @@ export type CourseOutline = {
   /** Null for a super admin who is not a member. */
   myRole: CourseRole | null
   canInvite: boolean
+  viaProgram: boolean
   modules: OutlineModule[]
 }
 

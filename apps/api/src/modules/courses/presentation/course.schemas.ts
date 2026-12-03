@@ -37,6 +37,8 @@ export const courseSummarySchema = z
     title: z.string(),
     description: z.string(),
     coverColor: courseCoverColorSchema,
+    programId: z.string().nullable(),
+    position: z.number().int(),
     createdByUserId: z.string(),
     createdAt: z.string(),
     updatedAt: z.string(),
@@ -51,6 +53,8 @@ export const myCourseItemSchema = courseSummarySchema
   .extend({
     myRole: courseRoleSchema.nullable(),
     canInvite: z.boolean(),
+    /** True when access comes only from the program, not from a direct membership. */
+    viaProgram: z.boolean(),
   })
   .openapi('MyCourseItem')
 
@@ -93,6 +97,7 @@ export const courseOutlineResponseSchema = z
     course: courseSummarySchema,
     myRole: courseRoleSchema.nullable(),
     canInvite: z.boolean(),
+    viaProgram: z.boolean(),
     modules: z.array(moduleOutlineItemSchema),
   })
   .openapi('CourseOutlineResponse')
@@ -222,6 +227,7 @@ export const courseMemberItemSchema = z
     email: z.string().nullable(),
     role: courseRoleSchema,
     canInvite: z.boolean(),
+    viaProgram: z.boolean(),
     joinedAt: z.string(),
   })
   .openapi('CourseMemberItem')

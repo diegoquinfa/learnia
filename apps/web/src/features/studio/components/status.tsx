@@ -49,6 +49,10 @@ export function StudioForbidden() {
   return <Blocked title={m.studio_forbidden_title()} body={m.studio_forbidden_body()} />
 }
 
+export function ProgramForbidden() {
+  return <Blocked title={m.programs_program()} body={m.programs_not_manager()} />
+}
+
 /** Permission and missing-content failures are final; anything else offers a retry. */
 export function StudioError(props: ErrorComponentProps) {
   // SSR keeps only `message`, which carries the code.
@@ -56,6 +60,9 @@ export function StudioError(props: ErrorComponentProps) {
     case 'COURSE_FORBIDDEN':
     case 'AUTH_FORBIDDEN':
       return <StudioForbidden />
+    case 'PROGRAM_FORBIDDEN':
+      return <ProgramForbidden />
+    case 'PROGRAM_NOT_FOUND':
     case 'COURSE_NOT_FOUND':
     case 'LESSON_NOT_FOUND':
       return (
