@@ -36,10 +36,10 @@ export const Route = createFileRoute('/_app/admin/')({
 function InstancePage() {
   return (
     <AdminLayout title={m.admin_instance_title()}>
-      <Section index={1} title={m.admin_registration_title()}>
+      <Section title={m.admin_registration_title()}>
         <RegistrationForm />
       </Section>
-      <Section index={2} title={m.admin_ai_title()}>
+      <Section title={m.admin_ai_title()}>
         <InstanceAi />
       </Section>
     </AdminLayout>
@@ -51,10 +51,10 @@ function InstancePending() {
     <AdminLayout title={m.admin_instance_title()}>
       <span className="sr-only">{m.common_loading()}</span>
       <div aria-busy>
-        <Section index={1} title={m.admin_registration_title()}>
+        <Section title={m.admin_registration_title()}>
           <Skeleton className="h-32 max-w-md" />
         </Section>
-        <Section index={2} title={m.admin_ai_title()}>
+        <Section title={m.admin_ai_title()}>
           <Skeleton className="h-32 max-w-prose" />
         </Section>
       </div>
@@ -71,8 +71,7 @@ function RegistrationForm() {
     networkMode: 'always',
     mutationFn: (registrationMode: RegistrationMode) =>
       api.patch<AdminSettings>('/admin/settings', { registrationMode }),
-    onSuccess: (settings) =>
-      queryClient.setQueryData(adminSettingsQuery.queryKey, settings),
+    onSuccess: (settings) => queryClient.setQueryData(adminSettingsQuery.queryKey, settings),
   })
 
   return (
@@ -87,9 +86,7 @@ function RegistrationForm() {
         <Field
           label={m.admin_registration_label()}
           hint={
-            mode === 'open'
-              ? m.admin_registration_open_hint()
-              : m.admin_registration_invite_hint()
+            mode === 'open' ? m.admin_registration_open_hint() : m.admin_registration_invite_hint()
           }
         >
           {(control) => (
@@ -130,10 +127,7 @@ function InstanceAi() {
       <p className="max-w-prose text-base text-soft">{m.admin_ai_intro()}</p>
       {config.configured ? (
         <dl className="grid w-full grid-cols-2 gap-6 border-y border-line py-6 md:grid-cols-4">
-          <Detail
-            label={m.admin_ai_provider()}
-            value={providerLabel(config.provider ?? '')}
-          />
+          <Detail label={m.admin_ai_provider()} value={providerLabel(config.provider ?? '')} />
           <Detail label={m.admin_ai_model()} value={config.model} />
           <Detail label={m.admin_ai_key()} value="••••" />
           <Detail

@@ -62,10 +62,10 @@ function CourseEditorPage({ courseId }: { courseId: string }) {
           </Button>
         }
       />
-      <Section index={1} title={m.studio_section_content()}>
+      <Section title={m.studio_section_content()}>
         <ContentSection courseId={courseId} modules={data.modules} />
       </Section>
-      <Section index={2} title={m.studio_section_details()}>
+      <Section title={m.studio_section_details()}>
         <CourseForm
           initial={{ title, description, coverColor }}
           submitLabel={m.common_save()}
@@ -76,22 +76,14 @@ function CourseEditorPage({ courseId }: { courseId: string }) {
           }}
         />
       </Section>
-      <Section index={3} title={m.studio_section_members()}>
-        <MembersList
-          courseId={courseId}
-          myId={me.user.id}
-          canManage={can.canManageMembers}
-        />
+      <Section title={m.studio_section_members()}>
+        <MembersList courseId={courseId} myId={me.user.id} canManage={can.canManageMembers} />
       </Section>
-      <Section
-        index={4}
-        title={m.common_invites()}
-        action={<CreateInvite target={{ courseId }} />}
-      >
+      <Section title={m.common_invites()} action={<CreateInvite target={{ courseId }} />}>
         <InvitesList target={{ courseId }} />
       </Section>
       {can.canDelete ? (
-        <Section index={5} title={m.studio_section_delete()}>
+        <Section title={m.studio_section_delete()}>
           <div className="flex flex-col items-start gap-6">
             <p className="max-w-prose text-base text-muted-foreground">
               {m.studio_course_delete_body()}

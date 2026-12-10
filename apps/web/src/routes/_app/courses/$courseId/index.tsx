@@ -77,7 +77,7 @@ function CoursePage() {
           ) : null}
         </div>
       </header>
-      <Section index={1} title={m.learning_outline()}>
+      <Section title={m.learning_outline()}>
         {modules.length === 0 ? (
           <EmptyState title={m.learning_no_content_title()}>
             {editable ? m.learning_no_content_body_editor() : m.learning_no_content_body()}
