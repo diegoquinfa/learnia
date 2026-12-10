@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { chat } from '@tanstack/ai'
+import { describe, expect, it, vi } from 'vitest'
 import { api } from '../../../index'
 import { createTestEnv } from '../../../test-utils/memory-d1'
 import { createLearniaTools } from '../../mcp/presentation/learnia-tools'
@@ -18,11 +19,52 @@ describe('AI chat integration & adapter factory', () => {
       const adapter = createAiTextAdapter({
         source: 'user',
         provider: item.provider,
+        baseUrl: null,
         model: item.model,
         apiKey: 'test-api-key-123456',
       })
       expect(adapter.kind).toBe('text')
       expect(adapter.model).toBe(item.model)
+    }
+  })
+
+  it('sends chat requests to the custom base URL of each compatible API', async () => {
+    const cases = [
+      { provider: 'openai', baseUrl: 'https://llm.example.com/v1' },
+      { provider: 'anthropic', baseUrl: 'https://llm.example.com/anthropic' },
+      { provider: 'gemini', baseUrl: 'https://llm.example.com/gemini' },
+    ] as const
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 418 }))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      for (const item of cases) {
+        fetchMock.mockClear()
+        const adapter = createAiTextAdapter({
+          source: 'user',
+          provider: item.provider,
+          baseUrl: item.baseUrl,
+          model: 'custom-model',
+          apiKey: 'test-api-key-123456',
+        })
+        await (async () => {
+          for await (const _ of chat({
+            adapter,
+            threadId: 'thread-1',
+            messages: [{ role: 'user', content: 'Hi' }],
+          }));
+        })().catch(() => undefined)
+        const urls = fetchMock.mock.calls.map((call) =>
+          String((call as unknown[])[0] instanceof Request
+            ? ((call as unknown[])[0] as Request).url
+            : (call as unknown[])[0]),
+        )
+        expect(urls.length, item.provider).toBeGreaterThan(0)
+        for (const url of urls) {
+          expect(url.startsWith(item.baseUrl), `${item.provider}: ${url}`).toBe(true)
+        }
+      }
+    } finally {
+      vi.unstubAllGlobals()
     }
   })
 

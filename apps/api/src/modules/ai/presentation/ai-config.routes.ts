@@ -10,7 +10,10 @@ import {
   requireAuth,
   requireInstanceRole,
 } from '../../auth/presentation/auth.middleware'
-import { createAiConfigRepository } from '../infrastructure/ai-config.repository'
+import {
+  createAiConfigRepository,
+  type StoredAiConfig,
+} from '../infrastructure/ai-config.repository'
 import {
   effectiveAiConfigResponseSchema,
   instanceAiConfigResponseSchema,
@@ -124,6 +127,7 @@ async function buildEffectiveResponse(
       configured: true,
       source: 'user' as const,
       provider: userConfig.provider,
+      baseUrl: userConfig.baseUrl,
       model: userConfig.model,
       hasUserConfig: true,
       hasInstanceConfig: Boolean(instanceConfig),
@@ -135,6 +139,7 @@ async function buildEffectiveResponse(
       configured: true,
       source: 'instance' as const,
       provider: instanceConfig.provider,
+      baseUrl: instanceConfig.baseUrl,
       model: instanceConfig.model,
       hasUserConfig: false,
       hasInstanceConfig: true,
@@ -145,22 +150,29 @@ async function buildEffectiveResponse(
     configured: false,
     source: 'none' as const,
     provider: null,
+    baseUrl: null,
     model: null,
     hasUserConfig: false,
     hasInstanceConfig: false,
   }
 }
 
+/** A stored key is reused only for the same provider and URL, so it never reaches a new endpoint. */
 async function resolveEncryptedApiKey(params: {
-  existing: { provider: string; encryptedApiKey: string } | null
+  existing: StoredAiConfig | null
   provider: string
+  baseUrl: string | null
   apiKey?: string
   secret: string
 }): Promise<string> {
   if (params.apiKey) {
     return encryptSecret(params.apiKey, params.secret)
   }
-  if (params.existing && params.existing.provider === params.provider) {
+  if (
+    params.existing &&
+    params.existing.provider === params.provider &&
+    params.existing.baseUrl === params.baseUrl
+  ) {
     return params.existing.encryptedApiKey
   }
   throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
@@ -190,12 +202,14 @@ export const aiConfigRoutes = createOpenApiApp()
     const encryptedApiKey = await resolveEncryptedApiKey({
       existing,
       provider: body.provider,
+      baseUrl: body.baseUrl ?? null,
       apiKey: body.apiKey,
       secret: c.env.ENCRYPTION_SECRET,
     })
     await repo.upsertUserConfig({
       userId: authUser.id,
       provider: body.provider,
+      baseUrl: body.baseUrl ?? null,
       model: body.model,
       encryptedApiKey,
       now: new Date(),
@@ -222,6 +236,7 @@ export const aiConfigRoutes = createOpenApiApp()
       {
         configured: Boolean(config),
         provider: config?.provider ?? null,
+        baseUrl: config?.baseUrl ?? null,
         model: config?.model ?? null,
         updatedAt: config ? config.updatedAt.toISOString() : null,
       },
@@ -239,11 +254,13 @@ export const aiConfigRoutes = createOpenApiApp()
     const encryptedApiKey = await resolveEncryptedApiKey({
       existing,
       provider: body.provider,
+      baseUrl: body.baseUrl ?? null,
       apiKey: body.apiKey,
       secret: c.env.ENCRYPTION_SECRET,
     })
     await repo.upsertInstanceConfig({
       provider: body.provider,
+      baseUrl: body.baseUrl ?? null,
       model: body.model,
       encryptedApiKey,
       now,
@@ -253,6 +270,7 @@ export const aiConfigRoutes = createOpenApiApp()
       {
         configured: true,
         provider: body.provider,
+        baseUrl: body.baseUrl ?? null,
         model: body.model,
         updatedAt: now.toISOString(),
       },
@@ -269,6 +287,7 @@ export const aiConfigRoutes = createOpenApiApp()
       {
         configured: false,
         provider: null,
+        baseUrl: null,
         model: null,
         updatedAt: null,
       },

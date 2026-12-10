@@ -11,6 +11,8 @@ export const instanceSettings = sqliteTable('instance_settings', {
     .default('invite_only'),
   aiProvider: text('ai_provider'),
   aiModel: text('ai_model'),
+  /** Set for a custom provider that speaks the `ai_provider` API. */
+  aiBaseUrl: text('ai_base_url'),
   encryptedAiApiKey: text('encrypted_ai_api_key'),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 })
@@ -206,6 +208,8 @@ export const userAiConfigs = sqliteTable('user_ai_configs', {
   userId: text('user_id').primaryKey(),
   provider: text('provider').notNull(),
   model: text('model').notNull(),
+  /** Set for a custom provider that speaks the `provider` API. */
+  baseUrl: text('base_url'),
   encryptedApiKey: text('encrypted_api_key').notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 })

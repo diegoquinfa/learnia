@@ -36,6 +36,13 @@
       "when": 1796248158264,
       "tag": "0004_course_programs",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796887856118,
+      "tag": "0005_ai_base_url",
+      "breakpoints": true
     }
   ]
 }

@@ -118,7 +118,7 @@ Course content (shared template) is strictly separated from per-user learning st
 | **Course Content** | `programs`, `courses`, `modules`, `lessons`, `quizzes`, `quiz_questions` | Ordered structure; editable manually or generated via AI / MCP |
 | **Collaboration** | `course_members`, `program_members`, `course_access` (view) | `(course_id, user_id, role, can_invite)`, `(program_id, user_id)` |
 | **Learning State** | `lesson_progress`, `quiz_attempts`, `lesson_notes` | Always scoped to `user_id`; feeds both Web progress bars and MCP tools |
-| **AI Config** | `user_ai_configs` | Per-user provider, model, and encrypted API key |
+| **AI Config** | `user_ai_configs` | Per-user provider, optional custom base URL, model, and encrypted API key |
 
 ## AI & MCP Layer
 
@@ -128,6 +128,8 @@ Course content (shared template) is strictly separated from per-user learning st
 1. User's own BYOK configuration (`user_ai_configs`).
 2. Instance-level shared key (`instance_settings`), if enabled by `super_admin`.
 3. None → in-app AI actions gracefully disable and point the user to MCP connection setup.
+
+A custom provider is a `provider` (`openai`, `anthropic`, or `gemini`) plus a `base_url` that speaks that API: `https`, or `http` on localhost for development. A stored key is reused only while provider and base URL stay the same, so it never reaches a new endpoint.
 
 > [!IMPORTANT]
 > All stored API keys MUST be encrypted at rest using **AES-GCM** with a Worker secret (`ENCRYPTION_SECRET`). Never store raw keys in D1 or return them in API responses.
