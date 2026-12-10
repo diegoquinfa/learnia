@@ -1,6 +1,6 @@
 import { m } from '@learnia/i18n/messages'
 import { useChat } from '@tanstack/ai-react'
-import { useId } from 'react'
+import { useState } from 'react'
 import { postAiChat } from '#/shared/ai'
 import { errorMessage } from '#/shared/api/client'
 import { draftText } from '../lib/ai-draft'
@@ -10,10 +10,10 @@ import { draftText } from '../lib/ai-draft'
  * a draft until the author saves it through the normal forms.
  */
 export function useAiDraft(target: { courseId?: string; lessonId?: string } = {}) {
-  const threadId = useId()
+  const [conversationId] = useState(() => crypto.randomUUID())
   const chat = useChat({
-    threadId,
-    fetcher: ({ messages, runId }, { signal }) => {
+    threadId: conversationId,
+    fetcher: ({ messages, threadId }, { signal }) => {
       const content = messages
         .at(-1)
         ?.parts.map((part) => (part.type === 'text' ? part.content : ''))
@@ -21,7 +21,7 @@ export function useAiDraft(target: { courseId?: string; lessonId?: string } = {}
       return postAiChat(
         {
           mode: 'author',
-          threadId: runId,
+          threadId,
           ...target,
           messages: [{ role: 'user', content }],
         },
