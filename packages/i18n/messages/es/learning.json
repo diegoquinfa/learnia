@@ -61,6 +61,7 @@
   "learning_previous": "Anterior",
   "learning_next": "Siguiente",
   "learning_step_nav": "Navegación del curso",
+  "learning_breadcrumb": "Ubicación en el curso",
   "learning_finish": "Volver al curso",
   "learning_notes": "Mis notas",
   "learning_notes_label": "Nota personal",

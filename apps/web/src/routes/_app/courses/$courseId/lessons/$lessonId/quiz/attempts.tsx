@@ -4,6 +4,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { loadCourse } from '#/features/learning/api/courses.queries'
 import { lessonQuery } from '#/features/learning/api/lessons.queries'
 import { QuizAttempts } from '#/features/learning/components/quiz-attempts'
+import { ReadingBreadcrumb } from '#/features/learning/components/reading-breadcrumb'
 import { ReadingPage } from '#/features/learning/components/reading-page'
 import { LearningError, NoQuiz, ReadingPending } from '#/features/learning/components/states'
 import { pageTitle } from '#/shared/lib/page-title'
@@ -35,8 +36,14 @@ function RouteComponent() {
 function AttemptsPage(params: { courseId: string; lessonId: string }) {
   const { data: lesson } = useSuspenseQuery(lessonQuery(params.courseId, params.lessonId))
   return (
-    <ReadingPage courseId={params.courseId} open={{ kind: 'quiz', lessonId: params.lessonId }}>
+    <ReadingPage>
       <Page>
+        <div className="pb-8">
+          <ReadingBreadcrumb
+            courseId={params.courseId}
+            current={{ kind: 'quiz', lessonId: params.lessonId }}
+          />
+        </div>
         <div className="max-w-prose md:text-lg">
           {/* The API answers 404 for the attempts of a lesson without a quiz. */}
           {lesson.quiz ? (
