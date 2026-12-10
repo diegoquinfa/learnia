@@ -59,8 +59,10 @@ The scale is `@utility type-*`, not `--text-*` theme sizes: `cn` (tailwind-merge
 
 ## Layout
 
-- **Container.** One `container-page` (max 1360px, gutters 20 / 48 / 80px), 12 columns with `gap-x-12` from `lg`. **Controlled asymmetry:** labels left, content right.
-- **Rail.** A label column (3 of 12) beside its content (9 of 12), collapsing to one column below `lg`. Learning screens use it for a program beside its courses. Management pages (Studio, Admin, Settings) use the `Section` component, the rail with a two-line heading: `// 0X` (number in `signal`) above the label in `type-heading`. Section numbers run from 01 per page without gaps, and the page h1 is never numbered.
+- **Container.** One `container-page` (max 1360px, gutters 20 / 48 / 80px), 12 columns with `gap-x-12` from `lg`.
+- **Section.** Every section of every page reads top to bottom: a heading row with the title in `type-heading` (an `h2`) and its action, if any ("View all →", "New course"), aligned right on the same baseline; the content spans the full width below it. The `Section` component (`shared/ui/page.tsx`) is the one way to build it; sections carry no numbers.
+- **Group.** A titled subset inside a section (a program and its courses) stacks the same way at a smaller scale: an optional `label-mono` kind ("Program") above the title in `type-heading-sm` (an `h3`), its total progress aligned right on the title row, and its hairline rows below.
+- **Page columns.** Side-by-side columns are reserved for a page whose two parts work together: the course page (summary beside syllabus), the "Continue learning" card beside its queue, and the reading margin.
 - **Hairline rows.** Lists (courses, modules, lessons, members, invites, attempts) are rows separated by `line` (`rowsClass`: a line above every row and one closing the list). The bordered boxes are three: the "Continue learning" card, quiz answer targets, and the current-step blocks.
 - **Margin.** Reading screens put tools beside the text: from `xl`, a 20rem column to the right of the 65ch prose, sticky under the top bar and scrolling on its own. Below `xl` it stacks under the text.
 - **Spacing.** Sections are separated by space (`py-8 md:py-12`); alternating backgrounds and divider lines between sections stay out.
@@ -84,12 +86,12 @@ What each route holds; routes follow `docs/architecture.md`.
 
 - A "Continue learning" card on `raised` (8 of 12 columns): the course cover, its program, the course title, the next step in `type-title`, the Continue (or "Take the quiz") button and the course progress.
 - Beside it, an "Up next" queue: the next step of the other active courses, newest activity first; it disappears when there are none.
-- "My courses": each program as a rail (a "Program" label and its title; its total progress only with more than one course) beside its courses as hairline rows with "Next: ..." and progress. Standalone courses follow.
+- "My courses" section: each program as a group (its total progress only with more than one course) with its courses as hairline rows showing "Next: ..." and progress. Standalone courses follow as the last group.
 - MCP setup folds behind one disclosure row at the end.
 
 ### Courses (`/courses`)
 
-- Each program as a rail (label, title, total progress) beside its courses as a numbered sequence in program order. A row holds the title, description, "Next: ..." once started, and progress; a completed course swaps its number for `✓` in `correct`.
+- Each program as a group (label, title, total progress) with its courses below as a numbered sequence in program order. A row holds the title, description, "Next: ..." once started, and progress; a completed course swaps its number for `✓` in `correct`.
 - Standalone courses close the page under their own label.
 
 ### Course (`/courses/:courseId`)
