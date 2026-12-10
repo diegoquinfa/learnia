@@ -13,7 +13,7 @@ export function useAiDraft(target: { courseId?: string; lessonId?: string } = {}
   const threadId = useId()
   const chat = useChat({
     threadId,
-    fetcher: ({ messages }, { signal }) => {
+    fetcher: ({ messages, runId }, { signal }) => {
       const content = messages
         .at(-1)
         ?.parts.map((part) => (part.type === 'text' ? part.content : ''))
@@ -21,6 +21,7 @@ export function useAiDraft(target: { courseId?: string; lessonId?: string } = {}
       return postAiChat(
         {
           mode: 'author',
+          threadId: runId,
           ...target,
           messages: [{ role: 'user', content }],
         },

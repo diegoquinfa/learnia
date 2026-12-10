@@ -28,7 +28,7 @@ type TutorProps = {
 }
 
 export function TutorPanel({ available, ...props }: TutorProps & { available: boolean }) {
-  if (available) return <Tutor {...props} />
+  if (available) return <Tutor key={props.lessonId} {...props} />
   return (
     <>
       <Button variant="outline" size="sm" disabled>
@@ -54,15 +54,17 @@ function Tutor({ courseId, lessonId, open, onOpenChange }: TutorProps) {
   const [modal, setModal] = useState(false)
   const [input, setInput] = useState('')
   const [tutorStyle, setTutorStyle] = useState<TutorStyle>('socratic')
+  const [conversationId] = useState(() => crypto.randomUUID())
   // Lives outside the sheet content so closing it keeps the conversation.
   const { messages, sendMessage, isLoading, error, stop, reload } = useChat({
-    threadId: `lesson-${lessonId}`,
+    threadId: conversationId,
     // useChat keeps the first fetcher, so the style in use arrives through `data`.
     forwardedProps: { tutorStyle },
-    fetcher: ({ messages: history, data }, { signal }) =>
+    fetcher: ({ messages: history, data, threadId }, { signal }) =>
       requestTutor(
         {
           messages: history,
+          threadId,
           courseId,
           lessonId,
           tutorStyle: data?.tutorStyle === 'qa' ? 'qa' : 'socratic',

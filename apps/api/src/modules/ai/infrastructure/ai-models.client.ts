@@ -1,4 +1,5 @@
 import { DomainError, ERROR_CODES } from '@learnia/domain'
+import { isOpenCodeGo, OPENCODE_GO_MODELS_URL } from './opencode-go'
 
 type ModelSource = { provider: string; baseUrl: string | null; apiKey: string }
 
@@ -14,7 +15,13 @@ function listingFor({ provider, baseUrl, apiKey }: ModelSource): Listing {
   const bearer = { authorization: `Bearer ${apiKey}` }
   switch (provider) {
     case 'openai':
-      return { url: `${baseUrl ?? 'https://api.openai.com/v1'}/models`, headers: bearer, ids: dataIds }
+      return {
+        url: isOpenCodeGo(provider, baseUrl)
+          ? OPENCODE_GO_MODELS_URL
+          : `${baseUrl ?? 'https://api.openai.com/v1'}/models`,
+        headers: bearer,
+        ids: dataIds,
+      }
     case 'anthropic':
       return {
         url: `${baseUrl ?? 'https://api.anthropic.com'}/v1/models?limit=1000`,
@@ -46,6 +53,7 @@ export async function listProviderModels(source: ModelSource): Promise<string[]>
   try {
     const response = await fetch(listing.url, {
       headers: listing.headers,
+      ...(listing.url === OPENCODE_GO_MODELS_URL ? { redirect: 'error' } : {}),
       signal: AbortSignal.timeout(10_000),
     })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)

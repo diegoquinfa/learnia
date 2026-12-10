@@ -2,14 +2,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../../index'
 import { createTestEnv } from '../../../test-utils/memory-d1'
 
-type Call = { url: string; headers: Headers }
+type Call = { url: string; headers: Headers; redirect?: RequestRedirect }
 
 function stubProvider(body: unknown, status = 200) {
   const calls: Call[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      calls.push({ url: String(input), headers: new Headers(init?.headers) })
+      calls.push({
+        url: String(input),
+        headers: new Headers(init?.headers),
+        redirect: init?.redirect,
+      })
       return Response.json(body, { status })
     }),
   )
@@ -72,11 +76,45 @@ describe('AI model listing', () => {
         models: ['llama3'],
       },
       {
+        body: {
+          provider: 'openai',
+          baseUrl: 'https://opencode.ai/inference/go/openai/v1/',
+          apiKey: 'test-go-key-1234',
+        },
+        reply: { data: [{ id: 'go-model' }] },
+        url: 'https://opencode.ai/inference/go/v1/models',
+        header: ['authorization', 'Bearer test-go-key-1234'],
+        models: ['go-model'],
+        redirect: 'error',
+      },
+      {
+        body: {
+          provider: 'openai',
+          baseUrl: 'https://opencode.ai/inference/openai/v1',
+          apiKey: 'test-credits-key-1234',
+        },
+        reply: { data: [{ id: 'credits-model' }] },
+        url: 'https://opencode.ai/inference/openai/v1/models',
+        header: ['authorization', 'Bearer test-credits-key-1234'],
+        models: ['credits-model'],
+      },
+      {
         body: { provider: 'anthropic', apiKey: 'sk-ant-key-1234' },
         reply: { data: [{ id: 'claude-sonnet-4-5' }] },
         url: 'https://api.anthropic.com/v1/models?limit=1000',
         header: ['x-api-key', 'sk-ant-key-1234'],
         models: ['claude-sonnet-4-5'],
+      },
+      {
+        body: {
+          provider: 'anthropic',
+          baseUrl: 'https://custom.example.com/anthropic',
+          apiKey: 'sk-ant-test-key',
+        },
+        reply: { data: [{ id: 'custom-claude' }] },
+        url: 'https://custom.example.com/anthropic/v1/models?limit=1000',
+        header: ['x-api-key', 'sk-ant-test-key'],
+        models: ['custom-claude'],
       },
       {
         body: { provider: 'gemini', apiKey: 'AIza-gemini-key' },
@@ -89,6 +127,19 @@ describe('AI model listing', () => {
         url: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',
         header: ['x-goog-api-key', 'AIza-gemini-key'],
         models: ['gemini-2.5-flash'],
+      },
+      {
+        body: {
+          provider: 'gemini',
+          baseUrl: 'https://custom.example.com/gemini',
+          apiKey: 'test-gemini-key',
+        },
+        reply: {
+          models: [{ name: 'models/custom-gemini', supportedGenerationMethods: ['generateContent'] }],
+        },
+        url: 'https://custom.example.com/gemini/v1beta/models?pageSize=1000',
+        header: ['x-goog-api-key', 'test-gemini-key'],
+        models: ['custom-gemini'],
       },
       {
         body: { provider: 'openrouter', apiKey: 'sk-or-key-1234' },
@@ -108,6 +159,7 @@ describe('AI model listing', () => {
         expect(calls).toHaveLength(1)
         expect(calls[0]!.url).toBe(item.url)
         expect(calls[0]!.headers.get(item.header[0]!)).toBe(item.header[1])
+        expect(calls[0]!.redirect).toBe(item.redirect)
       }
     }
   })

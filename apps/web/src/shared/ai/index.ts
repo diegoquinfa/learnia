@@ -122,6 +122,7 @@ export type TutorStyle = 'socratic' | 'qa'
 type AiChatBody = {
   mode: 'author' | 'tutor'
   messages: ReadonlyArray<{ role: string; content: string | undefined }>
+  threadId?: string
   courseId?: string
   lessonId?: string
   tutorStyle?: TutorStyle

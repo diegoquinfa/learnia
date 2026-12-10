@@ -27,6 +27,7 @@ export function toChatMessages(messages: ReadonlyArray<Pick<UIMessage, 'role' | 
 export function requestTutor(
   input: {
     messages: ReadonlyArray<Pick<UIMessage, 'role' | 'parts'>>
+    threadId: string
     courseId: string
     lessonId: string
     tutorStyle: TutorStyle
@@ -37,6 +38,7 @@ export function requestTutor(
     {
       messages: toChatMessages(input.messages),
       mode: 'tutor',
+      threadId: input.threadId,
       courseId: input.courseId,
       lessonId: input.lessonId,
       tutorStyle: input.tutorStyle,

@@ -41,9 +41,12 @@ describe('requestTutor', () => {
     const { signal } = new AbortController()
     const input = { courseId: 'course', lessonId: 'lesson', tutorStyle: 'qa' } as const
 
-    expect(await requestTutor({ ...input, messages: [text('user', 'Question')] }, signal)).toBe(
-      response,
-    )
+    expect(
+      await requestTutor(
+        { ...input, threadId: 'conversation-a', messages: [text('user', 'Question')] },
+        signal,
+      ),
+    ).toBe(response)
     expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/ai/chat', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -51,6 +54,7 @@ describe('requestTutor', () => {
       body: JSON.stringify({
         messages: [{ role: 'user', content: 'Question' }],
         mode: 'tutor',
+        threadId: 'conversation-a',
         ...input,
       }),
     })

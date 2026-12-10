@@ -26,6 +26,7 @@ import {
   selectInAppChatTools,
 } from '../domain/ai-prompt.policy'
 import { createAiTextAdapter } from '../infrastructure/ai-adapter.factory'
+import { isOpenCodeGo, openCodeGoSessionId } from '../infrastructure/opencode-go'
 
 const aiChatMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -115,7 +116,11 @@ export const aiChatRoutes = createOpenApiApp().openapi(
       throw new DomainError(ERROR_CODES.AI_NOT_CONFIGURED, 400)
     }
 
-    const adapter = createAiTextAdapter(resolved)
+    const threadId = body.threadId ?? crypto.randomUUID()
+    const goSessionId = isOpenCodeGo(resolved.provider, resolved.baseUrl)
+      ? await openCodeGoSessionId(authUser.id, threadId, [body.mode, body.courseId, body.lessonId])
+      : undefined
+    const adapter = createAiTextAdapter(resolved, goSessionId)
     const allTools = createLearniaTools({
       binding: c.env.DB,
       actor: { id: authUser.id, instanceRole: authUser.instanceRole },
@@ -130,7 +135,7 @@ export const aiChatRoutes = createOpenApiApp().openapi(
     const stream = chat({
       adapter,
       messages: body.messages as ModelMessage[],
-      threadId: body.threadId ?? crypto.randomUUID(),
+      threadId,
       systemPrompts: buildAiSystemPrompts({
         mode: body.mode,
         tutorStyle: body.mode === 'tutor' ? body.tutorStyle : undefined,

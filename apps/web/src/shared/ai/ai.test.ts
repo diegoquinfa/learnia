@@ -93,6 +93,12 @@ describe('aiKeySchema', () => {
       'baseUrl',
     ])
     expect(failedFields(null, { ...withKey, baseUrl: 'http://localhost:11434/v1' })).toBeUndefined()
+    expect(failedFields(null, { ...withKey, baseUrl: 'http://127.0.0.1:8080/v1' })).toBeUndefined()
+    expect(failedFields(null, { ...withKey, baseUrl: 'http://[::1]:8080/v1' })).toBeUndefined()
+    const prefix = 'https://llm.example.com/'
+    const maxLength = prefix.padEnd(300, 'a')
+    expect(failedFields(null, { ...withKey, baseUrl: maxLength })).toBeUndefined()
+    expect(failedFields(null, { ...withKey, baseUrl: `${maxLength}a` })).toEqual(['baseUrl'])
     // A built-in provider ignores the hidden base URL field.
     expect(failedFields(null, { baseUrl: 'nonsense', apiKey: '12345678' })).toBeUndefined()
   })

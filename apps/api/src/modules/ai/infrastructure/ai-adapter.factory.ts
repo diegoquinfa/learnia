@@ -5,8 +5,12 @@ import { createGeminiChat } from '@tanstack/ai-gemini'
 import { createOpenaiChat, createOpenaiChatCompletions } from '@tanstack/ai-openai'
 import { createOpenRouterText } from '@tanstack/ai-openrouter'
 import type { ResolvedAiProvider } from '../application/resolve-ai-provider'
+import { isOpenCodeGo } from './opencode-go'
 
-export function createAiTextAdapter(config: ResolvedAiProvider): AnyTextAdapter {
+export function createAiTextAdapter(
+  config: ResolvedAiProvider,
+  goSessionId?: string,
+): AnyTextAdapter {
   const options = { baseURL: config.baseUrl ?? undefined }
   switch (config.provider) {
     case 'openai':
@@ -15,7 +19,16 @@ export function createAiTextAdapter(config: ResolvedAiProvider): AnyTextAdapter 
         ? createOpenaiChatCompletions(
             config.model as Parameters<typeof createOpenaiChatCompletions>[0],
             config.apiKey,
-            options,
+            isOpenCodeGo(config.provider, config.baseUrl) && goSessionId
+              ? {
+                  ...options,
+                  defaultHeaders: {
+                    'x-opencode-session': goSessionId,
+                    'user-agent': 'Learnia/1.0',
+                  },
+                  fetchOptions: { redirect: 'error' },
+                }
+              : options,
           )
         : createOpenaiChat(
             config.model as Parameters<typeof createOpenaiChat>[0],

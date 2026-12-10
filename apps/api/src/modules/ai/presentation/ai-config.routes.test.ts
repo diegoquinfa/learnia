@@ -280,6 +280,8 @@ describe('AI config integration (AES-GCM at rest + BYOK -> Instance fallback)', 
         },
         env,
       )
+    const readConfig = async (endpoint: string) =>
+      (await api.request(endpoint, { headers: { Cookie: adminCookie } }, env)).json()
 
     for (const endpoint of ['/api/ai/config', '/api/admin/ai-config']) {
       // 1. Plain http to a remote host is refused; https and localhost are accepted.
@@ -346,6 +348,7 @@ describe('AI config integration (AES-GCM at rest + BYOK -> Instance fallback)', 
         model: 'other-model',
       })
       expect(sameUrl.status, endpoint).toBe(200)
+      const beforeRejection = await readConfig(endpoint)
 
       // 3. A new URL (or none) never receives the stored key.
       const newUrl = await put(endpoint, {
@@ -359,6 +362,7 @@ describe('AI config integration (AES-GCM at rest + BYOK -> Instance fallback)', 
         model: 'other-model',
       })
       expect(noUrl.status, endpoint).toBe(400)
+      expect(await readConfig(endpoint)).toEqual(beforeRejection)
     }
 
     // 4. Reads expose the URL and chat resolves it with the decrypted key.
