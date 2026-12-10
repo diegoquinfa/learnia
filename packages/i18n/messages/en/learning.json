@@ -83,6 +83,8 @@
   "learning_quiz_meta": "{count} questions",
   "learning_quiz_meta_one": "1 question",
   "learning_quiz_question": "Question {number}",
+  "learning_quiz_question_of": "Question {number} / {total}",
+  "learning_quiz_answered": "Answered questions",
   "learning_quiz_submit": "Submit answers",
   "learning_quiz_unanswered": "Answer question {number} to continue.",
   "learning_quiz_none_title": "This lesson has no quiz",

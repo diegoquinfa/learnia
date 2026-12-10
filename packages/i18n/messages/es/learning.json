@@ -83,6 +83,8 @@
   "learning_quiz_meta": "{count} preguntas",
   "learning_quiz_meta_one": "1 pregunta",
   "learning_quiz_question": "Pregunta {number}",
+  "learning_quiz_question_of": "Pregunta {number} / {total}",
+  "learning_quiz_answered": "Preguntas respondidas",
   "learning_quiz_submit": "Enviar respuestas",
   "learning_quiz_unanswered": "Responde la pregunta {number} para continuar.",
   "learning_quiz_none_title": "Esta lección no tiene cuestionario",

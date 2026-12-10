@@ -21,7 +21,7 @@ Reference source: the prototype at commit `80ffba4` on branch `prototype/learnin
 - [x] T2 (S2, S7, S8): Courses list - route: delegated - RED/GREEN course-state.test.ts (3 tests); pnpm test 206/206; parent re-ran the test and checked desktop + mobile
 - [x] T3 (S3, S7): Course page - route: delegated - RED/GREEN syllabus.test.ts (4 tests); pnpm test 210/210; parent browser check found the module count wrapping at 390px, one correction batch fixed it, rechecked
 - [x] T4 (S4, S7): Lesson reader, margin outline and working breadcrumb (lesson, quiz, attempts); outline panel removed - route: delegated - RED/GREEN outline.test.ts (lessonPosition, readingContext); pnpm test 213/213; parent browser check: both menus, mobile, quiz breadcrumb; one correction (course link carried aria-current), rechecked
-- [ ] T5 (S5, S7): Quiz - route: delegated
+- [x] T5 (S5, S7): Quiz - route: delegated - RED/GREEN quiz-step.test.ts (3 tests); pnpm test 216/216; parent checked guards in code and stepped Q1-Q3 in the browser (Next/Submit gating, answers kept on Previous, focus moves), desktop + mobile, no submission
 - [ ] T6 (S6, S7): Quiz attempts - route: delegated
 - [ ] T7 (S1-S7): Independent verification of the whole feature - route: delegated
 
