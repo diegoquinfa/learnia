@@ -5,6 +5,7 @@ import { Button } from '#/shared/ui/button'
 import { Progress } from '#/shared/ui/feedback'
 import { rowsClass, Section } from '#/shared/ui/page'
 import type { OverviewCourse } from '../api/courses.queries'
+import { ProgramGroupHeading } from './program-group-heading'
 
 const sum = (courses: OverviewCourse[], key: 'completedCount' | 'totalLessons') =>
   courses.reduce((total, course) => total + course[key], 0)
@@ -47,22 +48,15 @@ export function MyCourses({ courses }: { courses: OverviewCourse[] }) {
           const total = sum(group.courses, 'totalLessons')
           return (
             <div key={group.id} className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                {group.label ? (
-                  <span className="label-mono text-muted-foreground">{group.label}</span>
-                ) : null}
-                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-                  <h3 className="type-heading-sm min-w-0 break-words">{group.title}</h3>
-                  {total > 0 && group.courses.length > 1 ? (
-                    <Progress
-                      value={sum(group.courses, 'completedCount')}
-                      max={total}
-                      label={group.title}
-                      className="w-40 shrink-0"
-                    />
-                  ) : null}
-                </div>
-              </div>
+              <ProgramGroupHeading
+                label={group.label}
+                title={group.title}
+                progress={
+                  total > 0 && group.courses.length > 1
+                    ? { value: sum(group.courses, 'completedCount'), max: total }
+                    : null
+                }
+              />
               <ul className={rowsClass}>
                 {group.courses.map((course) => (
                   <li key={course.id}>

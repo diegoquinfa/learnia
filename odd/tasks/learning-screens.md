@@ -18,7 +18,7 @@ Reference source: the prototype at commit `80ffba4` on branch `prototype/learnin
 - [x] T0 (S0): Rewrite DESIGN.md with writing-for-agents and the chosen screens - route: inline (parent, per user) - commit: a3f2c8e (review assess: medium, under_budget, not due)
 - [x] T1 (S1, S7): My Learning - route: delegated (user asked for Muse Ember 1.1 subagents) - RED/GREEN study-desk.test.ts (4 tests); pnpm test 203/203; check-types OK; parent re-ran the test and checked the page in the browser
 - [x] T8 (S8, S1): Stacked `Section` everywhere, no numbers; My Learning program groups stacked - route: delegated - pnpm test 203/203, check-types OK; parent checked Home (desktop + mobile), Studio, Admin, Settings in the browser (Risk: item 6, visual only; covered by T7)
-- [ ] T2 (S2, S7, S8): Courses list - route: delegated
+- [x] T2 (S2, S7, S8): Courses list - route: delegated - RED/GREEN course-state.test.ts (3 tests); pnpm test 206/206; parent re-ran the test and checked desktop + mobile
 - [ ] T3 (S3, S7): Course page - route: delegated
 - [ ] T4 (S4, S7): Lesson reader - route: delegated
 - [ ] T5 (S5, S7): Quiz - route: delegated
