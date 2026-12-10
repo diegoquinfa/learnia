@@ -14,6 +14,7 @@ export type AdminSettings = { registrationMode: RegistrationMode }
 export type InstanceAiConfig = {
   configured: boolean
   provider: string | null
+  baseUrl: string | null
   model: string | null
   updatedAt: string | null
 }

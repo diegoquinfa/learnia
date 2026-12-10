@@ -5,6 +5,7 @@ import { settingsKeys } from './settings.keys'
 export type AiConfig = {
   source: 'user' | 'instance' | 'none'
   provider: string | null
+  baseUrl: string | null
   model: string | null
 }
 

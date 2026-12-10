@@ -8,9 +8,10 @@ type Listing = {
   ids: (body: any) => string[]
 }
 
+const dataIds = (body: any) => (body.data ?? []).map((model: any) => model.id)
+
 function listingFor({ provider, baseUrl, apiKey }: ModelSource): Listing {
   const bearer = { authorization: `Bearer ${apiKey}` }
-  const dataIds = (body: any) => (body.data ?? []).map((model: any) => model.id)
   switch (provider) {
     case 'openai':
       return { url: `${baseUrl ?? 'https://api.openai.com/v1'}/models`, headers: bearer, ids: dataIds }
@@ -49,7 +50,7 @@ export async function listProviderModels(source: ModelSource): Promise<string[]>
     })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const ids: unknown[] = listing.ids(await response.json())
-    return [...new Set(ids.filter((id): id is string => typeof id === 'string'))].sort()
+    return [...new Set(ids.filter((id): id is string => typeof id === 'string'))].toSorted()
   } catch {
     throw new DomainError(ERROR_CODES.AI_PROVIDER_UNREACHABLE, 502)
   }
