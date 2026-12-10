@@ -85,7 +85,7 @@ describe('AI model listing', () => {
         url: 'https://opencode.ai/inference/go/v1/models',
         header: ['authorization', 'Bearer test-go-key-1234'],
         models: ['go-model'],
-        redirect: 'error',
+        redirect: 'manual',
       },
       {
         body: {

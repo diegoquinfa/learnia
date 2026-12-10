@@ -53,7 +53,7 @@ export async function listProviderModels(source: ModelSource): Promise<string[]>
   try {
     const response = await fetch(listing.url, {
       headers: listing.headers,
-      ...(listing.url === OPENCODE_GO_MODELS_URL ? { redirect: 'error' } : {}),
+      ...(listing.url === OPENCODE_GO_MODELS_URL ? { redirect: 'manual' } : {}),
       signal: AbortSignal.timeout(10_000),
     })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)

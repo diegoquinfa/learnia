@@ -26,7 +26,8 @@ export function createAiTextAdapter(
                     'x-opencode-session': goSessionId,
                     'user-agent': 'Learnia/1.0',
                   },
-                  fetchOptions: { redirect: 'error' },
+                  // Workers supports manual redirects, but not redirect: 'error'.
+                  fetchOptions: { redirect: 'manual' },
                 }
               : options,
           )

@@ -56,9 +56,13 @@ it('sends an opaque, stable session to Go without forwarding it to other chat en
   }
 
   const calls: Request[] = []
+  let redirectFromGo = false
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init)
     calls.push(request)
+    // Node accepts this mode; workerd rejects it before sending the request.
+    if (request.redirect === 'error') throw new TypeError('Invalid redirect value')
+    if (redirectFromGo) return Response.redirect('https://unrelated.example.com/chat', 307)
     if (
       request.url.startsWith('https://opencode.ai/inference/go/') &&
       !request.headers.has('x-opencode-session')
@@ -99,8 +103,13 @@ it('sends an opaque, stable session to Go without forwarding it to other chat en
     for (const call of calls.slice(0, 6)) {
       expect(call.url).toBe('https://opencode.ai/inference/go/openai/v1/chat/completions')
       expect(call.headers.get('user-agent')).toMatch(/^Learnia\//)
-      expect(call.redirect).toBe('error')
+      expect(call.redirect).toBe('manual')
     }
+    redirectFromGo = true
+    await configure('https://opencode.ai/inference/go/openai/v1')
+    expect(await chat('conversation-a')).toContain('RUN_ERROR')
+    expect(calls).toHaveLength(9)
+    expect(calls[8]?.url).toBe('https://opencode.ai/inference/go/openai/v1/chat/completions')
   } finally {
     vi.unstubAllGlobals()
   }
