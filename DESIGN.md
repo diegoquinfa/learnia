@@ -73,7 +73,7 @@ The scale is `@utility type-*`, not `--text-*` theme sizes: `cn` (tailwind-merge
 
 Navigation follows `/api/me` capabilities.
 
-- **Desktop rail** (from `xl`): 16rem on `canvas` with a hairline on its right edge. The lockup ("Learnia" in `label-mono`, `ink`, until a logo exists), then each destination as a mono row with a lucide icon: My Learning, Courses, Studio (when `canCreateCourses` or editor on any course), Admin (when `canManageInstance`), Settings. The current route is `ink` with a 1px `signal` mark on its left edge. It collapses to a 3rem icon rail with tooltips; Ctrl/Cmd+B toggles it.
+- **Desktop rail** (from `xl`): 16rem on `canvas` with a hairline on its right edge. The lockup ("Learnia" in `label-mono`, `ink`, until a logo exists; the future mark keeps square corners, `ink` on `canvas` or `raised`, at most one `signal` touch, one clear-space unit around it, and its own `favicon.svg` under 20px), then each destination as a mono row with a lucide icon: My Learning, Courses, Studio (when `canCreateCourses` or editor on any course), Admin (when `canManageInstance`), Settings. The current route is `ink` with a 1px `signal` mark on its left edge. It collapses to a 3rem icon rail with tooltips; Ctrl/Cmd+B toggles it.
 - **Top bar** (64px, sticky): at `xl` the rail toggle, "New course" when the user can create courses, and the avatar (square, initials in mono) opening name, email, Settings and Sign out.
 - **Bottom bar** (below `xl`): My Learning, Courses and Studio as icons with `sr-only` names, the current one marked by a 1px lilac line on top, plus "Menu": a full-screen list of every destination as a large numbered link, name, email and "Sign out". New pages go in the rail and the menu; the bar keeps its four slots.
 - **Reading mode:** in a lesson, quiz or attempts page the rail collapses to icons and the **breadcrumb** carries navigation: course (a link to the course page) / module (opens the list of modules) / "Lesson N / M" (opens the list of that module's lessons and quizzes). Each list is a dropdown menu, the current item marked in `signal`. The breadcrumb is the one way to move around a course below `xl`, where the margin outline is hidden.
@@ -128,7 +128,7 @@ Quiet and useful: `--ease-out-expo`, 300-600ms, animating only `transform`, `opa
 
 ## Language
 
-Bilingual (English and Spanish) from the first screen. The catalog is `packages/i18n` (Paraglide, one file per module), so a missing key fails the type check. API errors arrive as `{ error: { code, params?, message } }`; the UI translates `code + params` in the active locale. Visible text uses a hyphen `-` as its dash. Course content stays in the language its author chose.
+Bilingual (English and Spanish) from the first screen. The catalog is `packages/i18n` (Paraglide, one file per module), so a missing key fails the type check. API errors arrive as `{ error: { code, params?, message } }`; the UI translates `code + params` in the active locale and never renders `message`. Visible text uses a hyphen `-` as its dash. Course content stays in the language its author chose.
 
 ## Accessibility
 
