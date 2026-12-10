@@ -1,98 +1,135 @@
 import { m } from '@learnia/i18n/messages'
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { ClientOnly, Link } from '@tanstack/react-router'
-import { ChevronDownIcon } from 'lucide-react'
-import { getLocale } from '#/shared/i18n/locale'
+import { Link } from '@tanstack/react-router'
+import { cn } from '#/shared/lib/utils'
 import { Button } from '#/shared/ui/button'
 import { EmptyState } from '#/shared/ui/feedback'
-import { PageHeader, rowsClass } from '#/shared/ui/page'
-import { attemptsQuery, type QuizAttempt } from '../api/quizzes.queries'
+import { PageHeader } from '#/shared/ui/page'
+import { attemptsQuery } from '../api/quizzes.queries'
+import { attemptsTable, type AttemptCell } from '../lib/attempts-table'
 import { GradedAnswers } from './graded-answers'
 
 type LessonIds = { courseId: string; lessonId: string }
 
-export function QuizAttempts({ quizTitle, ...params }: LessonIds & { quizTitle: string }) {
-  const { data } = useSuspenseQuery(attemptsQuery(params.courseId, params.lessonId))
-  const { attempts } = data
+// The breadcrumb already names the quiz, so `quizTitle` is accepted but not repeated as meta.
+export function QuizAttempts({ courseId, lessonId }: LessonIds & { quizTitle: string }) {
+  const params = { courseId, lessonId }
+  const { data } = useSuspenseQuery(attemptsQuery(courseId, lessonId))
+  const table = attemptsTable(data.attempts)
   const takeQuiz = (
     <Button asChild>
       <Link to="/courses/$courseId/lessons/$lessonId/quiz" params={params}>
-        {attempts.length === 0 ? m.learning_start_quiz() : m.learning_quiz_retry()}
+        {table.attempts.length === 0 ? m.learning_start_quiz() : m.learning_quiz_retry()}
       </Link>
     </Button>
   )
   return (
     <>
-      <PageHeader title={m.learning_attempts_title()} meta={quizTitle} />
-      {attempts.length === 0 ? (
+      <PageHeader title={m.learning_attempts_title()} />
+      {table.attempts.length === 0 || !table.latestResults ? (
         <EmptyState title={m.learning_attempts_none_title()} action={takeQuiz}>
           {m.learning_attempts_none_body()}
         </EmptyState>
       ) : (
-        <div className="flex flex-col items-start gap-8">
-          <ol reversed className={`${rowsClass} w-full`}>
-            {attempts.map((attempt, index) => (
-              <li key={attempt.id}>
-                <Attempt attempt={attempt} number={attempts.length - index} />
-              </li>
-            ))}
-          </ol>
-          {takeQuiz}
+        <div className="flex flex-col gap-12">
+          <section className="flex flex-col gap-4">
+            <h2 id="attempts-by-question" className="label-mono text-muted-foreground">
+              {m.learning_attempts_by_question()}
+            </h2>
+            <div className="overflow-x-auto">
+              <table
+                className="w-full min-w-[30rem] border-collapse text-left"
+                aria-labelledby="attempts-by-question"
+              >
+                <thead>
+                  <tr className="border-b border-line-strong">
+                    <th scope="col" className="sr-only">
+                      {m.common_quiz()}
+                    </th>
+                    {table.attempts.map((attempt, index) => (
+                      <th
+                        key={attempt.id}
+                        scope="col"
+                        className="label-mono w-16 py-3 text-center font-normal text-muted-foreground"
+                      >
+                        <span aria-hidden>#{index + 1}</span>
+                        <span className="sr-only">
+                          {m.learning_attempts_number({ number: index + 1 })}
+                        </span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {table.questions.map((question, questionIndex) => {
+                    const misses = question.cells.filter((cell) => cell !== 'correct').length
+                    return (
+                      <tr key={question.questionId}>
+                        <th scope="row" className="py-4 pr-6 text-base font-normal">
+                          <span className="flex items-baseline gap-4">
+                            <span aria-hidden className="label-mono text-faint">
+                              {String(questionIndex + 1).padStart(2, '0')}
+                            </span>
+                            <span
+                              className={cn('break-words', misses > 1 ? 'text-ink' : 'text-soft')}
+                            >
+                              {question.prompt}
+                            </span>
+                          </span>
+                        </th>
+                        {question.cells.map((cell, cellIndex) => (
+                          <AttemptCell key={table.attempts[cellIndex]?.id} cell={cell} />
+                        ))}
+                      </tr>
+                    )
+                  })}
+                  <tr className="border-t border-line-strong">
+                    <th scope="row" className="label-mono py-4 font-normal text-muted-foreground">
+                      {m.learning_quiz_score()}
+                    </th>
+                    {table.attempts.map((attempt) => (
+                      <td
+                        key={attempt.id}
+                        className="label-mono py-4 text-center text-soft tabular-nums"
+                      >
+                        {attempt.score}/{attempt.maxScore}
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section className="flex flex-col gap-4">
+            <h2 className="type-heading-sm">{m.learning_quiz_answers()}</h2>
+            <GradedAnswers answers={table.latestResults} />
+          </section>
+          <div>{takeQuiz}</div>
         </div>
       )}
     </>
   )
 }
 
-function Attempt({ attempt, number }: { attempt: QuizAttempt; number: number }) {
-  const summary = (
-    <>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <h2 className="text-base">{m.learning_attempts_number({ number })}</h2>
-        <span className="label-mono text-muted-foreground">
-          {/* The server does not know the visitor's time zone. */}
-          <ClientOnly fallback={'\u00a0'}>
-            <AttemptDate value={attempt.createdAt} />
-          </ClientOnly>
-        </span>
-      </span>
-      <span className="type-heading-sm tabular-nums">
-        {m.learning_quiz_score_value({ score: attempt.score, max: attempt.maxScore })}
-      </span>
-    </>
-  )
-  // The spacer keeps the scores aligned with the rows that expand.
-  if (!attempt.results) {
-    return (
-      <div className="flex items-center gap-4 py-5">
-        {summary}
-        <span className="size-4" />
-      </div>
-    )
-  }
+function AttemptCell({ cell }: { cell: AttemptCell }) {
+  const mark = cell === 'correct' ? '✓' : cell === 'incorrect' ? '✕' : '-'
+  const srText =
+    cell === 'correct'
+      ? m.learning_attempts_cell_correct()
+      : cell === 'incorrect'
+        ? m.learning_attempts_cell_incorrect()
+        : m.learning_attempts_missing()
   return (
-    <details className="group">
-      <summary className="flex cursor-pointer list-none items-center gap-4 py-5 [&::-webkit-details-marker]:hidden">
-        {summary}
-        <ChevronDownIcon
-          aria-hidden
-          className="size-4 text-muted-foreground transition group-open:rotate-180 group-hover:text-ink"
-        />
-      </summary>
-      <div className="pb-8">
-        <GradedAnswers answers={attempt.results} />
-      </div>
-    </details>
-  )
-}
-
-function AttemptDate({ value }: { value: string }) {
-  return (
-    <time dateTime={value}>
-      {new Intl.DateTimeFormat(getLocale(), {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }).format(new Date(value))}
-    </time>
+    <td
+      className={cn(
+        'py-4 text-center',
+        cell === 'correct' && 'text-correct',
+        cell === 'incorrect' && 'text-ink',
+        cell === 'missing' && 'text-faint',
+      )}
+    >
+      <span aria-hidden>{mark}</span>
+      <span className="sr-only">{srText}</span>
+    </td>
   )
 }
