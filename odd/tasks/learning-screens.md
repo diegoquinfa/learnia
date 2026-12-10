@@ -14,8 +14,8 @@ Reference source: the prototype at commit `80ffba4` on branch `prototype/learnin
 - S7: Every visible string comes from `packages/i18n` in English and Spanish (no literals); no prototype switcher or variant code ships; new non-trivial logic (course state, the attempts table) gets focused tests; components that become unused are deleted; accessibility rules in `DESIGN.md` hold (one h1, sr-only text for icons and marks, `aria-hidden` decorative marks).
 
 ## Tasks
-- [ ] T0 (S0): Rewrite DESIGN.md with writing-for-agents and the chosen screens - route: inline (parent, per user)
-- [ ] T1 (S1, S7): My Learning - route: delegated (user asked for Muse Ember 1.1 subagents)
+- [x] T0 (S0): Rewrite DESIGN.md with writing-for-agents and the chosen screens - route: inline (parent, per user) - commit: a3f2c8e (review assess: medium, under_budget, not due)
+- [x] T1 (S1, S7): My Learning - route: delegated (user asked for Muse Ember 1.1 subagents) - RED/GREEN study-desk.test.ts (4 tests); pnpm test 203/203; check-types OK; parent re-ran the test and checked the page in the browser
 - [ ] T2 (S2, S7): Courses list - route: delegated
 - [ ] T3 (S3, S7): Course page - route: delegated
 - [ ] T4 (S4, S7): Lesson reader - route: delegated
@@ -30,3 +30,4 @@ Reference source: the prototype at commit `80ffba4` on branch `prototype/learnin
 - L4 (2026-12-10): "Si, usa sub agente de ember 1.1 para eso, tu orquesta nada mas ahora" - approves folding the winners per the proposed plan. Model: `opencode/muse-ember-1.1-free#medium`.
 - L5 (2026-12-10): "Tambien, actualiza @DESIGN.md con @writing-for-agents", then "Lo del design.md eso lo haces tu".
 - L6 (2026-12-10): Prototype committed as 80ffba4 on prototype/learning-sections. `opencode.jsonc` (local MCP) kept untracked through `.git/info/exclude`. Tasks run one at a time because every screen adds keys to the same `learning.json` catalogs; T0 runs in parallel with T1 (disjoint files).
+- L7 (2026-12-10): T0 done. DESIGN.md: values now point to `styles.css` as the source (the stale "still ships starter styles" note and duplicated hex values removed), positive phrasing, layout leading words (rail, hairline rows, margin), one block per screen with the chosen designs, `Section` scoped to management pages. Added the missing `DESIGN.md` context pointer to `AGENTS.md`. Checks: links resolve, `git diff --check` clean, no em/en dashes. Passive docs: structural readback only.
