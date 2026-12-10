@@ -17,5 +17,6 @@
   "error_lesson_not_found": "Lección no encontrada.",
   "error_user_not_found": "Usuario no encontrado.",
   "error_member_not_found": "Miembro del curso no encontrado.",
-  "error_ai_not_configured": "No hay un proveedor de IA configurado. Agrega tu API key o conéctate por MCP."
+  "error_ai_not_configured": "No hay un proveedor de IA configurado. Agrega tu API key o conéctate por MCP.",
+  "error_ai_provider_unreachable": "No se pudieron cargar los modelos del proveedor. Revisa la URL base y la clave, o escribe el ID del modelo."
 }

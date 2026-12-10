@@ -1,6 +1,6 @@
 import { createRoute } from '@hono/zod-openapi'
 import { DomainError, ERROR_CODES } from '@learnia/domain'
-import { encryptSecret } from '../../../shared/crypto'
+import { decryptSecret, encryptSecret } from '../../../shared/crypto'
 import {
   apiErrorSchema,
   createOpenApiApp,
@@ -14,9 +14,12 @@ import {
   createAiConfigRepository,
   type StoredAiConfig,
 } from '../infrastructure/ai-config.repository'
+import { listProviderModels } from '../infrastructure/ai-models.client'
 import {
+  aiModelsResponseSchema,
   effectiveAiConfigResponseSchema,
   instanceAiConfigResponseSchema,
+  listAiModelsBodySchema,
   upsertAiConfigBodySchema,
 } from './ai-config.schemas'
 
@@ -113,6 +116,37 @@ const deleteInstanceAiConfigRoute = createRoute({
   },
 })
 
+const listUserAiModelsRoute = createRoute({
+  method: 'post',
+  path: '/ai/models',
+  tags: ['AI'],
+  middleware: [requireAuth] as const,
+  request: {
+    body: jsonContent(listAiModelsBodySchema, 'Provider to list, with the typed or stored user key'),
+  },
+  responses: {
+    200: jsonContent(aiModelsResponseSchema, 'Models the provider offers to this key'),
+    401: jsonContent(apiErrorSchema, 'Authentication required'),
+    502: jsonContent(apiErrorSchema, 'The provider could not be reached'),
+  },
+})
+
+const listInstanceAiModelsRoute = createRoute({
+  method: 'post',
+  path: '/admin/ai-models',
+  tags: ['AI', 'Admin'],
+  middleware: [requireAuth, requireInstanceRole('super_admin')] as const,
+  request: {
+    body: jsonContent(listAiModelsBodySchema, 'Provider to list, with the typed or stored instance key'),
+  },
+  responses: {
+    200: jsonContent(aiModelsResponseSchema, 'Models the provider offers to this key'),
+    401: jsonContent(apiErrorSchema, 'Authentication required'),
+    403: jsonContent(apiErrorSchema, 'Super admin required'),
+    502: jsonContent(apiErrorSchema, 'The provider could not be reached'),
+  },
+})
+
 async function buildEffectiveResponse(
   repo: ReturnType<typeof createAiConfigRepository>,
   userId: string,
@@ -157,25 +191,31 @@ async function buildEffectiveResponse(
   }
 }
 
-/** A stored key is reused only for the same provider and URL, so it never reaches a new endpoint. */
-async function resolveEncryptedApiKey(params: {
+type KeyRequest = {
   existing: StoredAiConfig | null
   provider: string
   baseUrl: string | null
   apiKey?: string
   secret: string
-}): Promise<string> {
-  if (params.apiKey) {
-    return encryptSecret(params.apiKey, params.secret)
-  }
-  if (
-    params.existing &&
-    params.existing.provider === params.provider &&
-    params.existing.baseUrl === params.baseUrl
-  ) {
-    return params.existing.encryptedApiKey
+}
+
+/** A stored key is reused only for the same provider and URL, so it never reaches a new endpoint. */
+function storedKeyFor({ existing, provider, baseUrl }: KeyRequest): string {
+  if (existing && existing.provider === provider && existing.baseUrl === baseUrl) {
+    return existing.encryptedApiKey
   }
   throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
+}
+
+async function resolveEncryptedApiKey(params: KeyRequest): Promise<string> {
+  return params.apiKey
+    ? encryptSecret(params.apiKey, params.secret)
+    : storedKeyFor(params)
+}
+
+async function listModelsWith(params: KeyRequest) {
+  const apiKey = params.apiKey ?? (await decryptSecret(storedKeyFor(params), params.secret))
+  return { models: await listProviderModels({ ...params, apiKey }) }
 }
 
 export const aiConfigRoutes = createOpenApiApp()
@@ -276,6 +316,40 @@ export const aiConfigRoutes = createOpenApiApp()
       },
       200,
     )
+  })
+  .openapi(listUserAiModelsRoute, async (c) => {
+    const authUser = c.get('authUser')
+    if (!authUser || !c.env.DB) {
+      throw new DomainError(ERROR_CODES.AUTH_UNAUTHORIZED, 401)
+    }
+    if (!c.env.ENCRYPTION_SECRET) {
+      throw new DomainError(ERROR_CODES.INTERNAL_ERROR, 500)
+    }
+    const body = c.req.valid('json')
+    const repo = createAiConfigRepository(c.env.DB)
+    const result = await listModelsWith({
+      existing: await repo.getUserConfig(authUser.id),
+      provider: body.provider,
+      baseUrl: body.baseUrl ?? null,
+      apiKey: body.apiKey,
+      secret: c.env.ENCRYPTION_SECRET,
+    })
+    return c.json(result, 200)
+  })
+  .openapi(listInstanceAiModelsRoute, async (c) => {
+    if (!c.env.DB || !c.env.ENCRYPTION_SECRET) {
+      throw new DomainError(ERROR_CODES.INTERNAL_ERROR, 500)
+    }
+    const body = c.req.valid('json')
+    const repo = createAiConfigRepository(c.env.DB)
+    const result = await listModelsWith({
+      existing: await repo.getInstanceConfig(),
+      provider: body.provider,
+      baseUrl: body.baseUrl ?? null,
+      apiKey: body.apiKey,
+      secret: c.env.ENCRYPTION_SECRET,
+    })
+    return c.json(result, 200)
   })
   .openapi(deleteInstanceAiConfigRoute, async (c) => {
     if (!c.env.DB) {

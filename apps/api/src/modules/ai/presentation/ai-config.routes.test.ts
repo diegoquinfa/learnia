@@ -297,6 +297,26 @@ describe('AI config integration (AES-GCM at rest + BYOK -> Instance fallback)', 
         apiKey: 'sk-custom-secret-1234',
       })
       expect(openRouter.status, endpoint).toBe(400)
+      for (const baseUrl of [
+        'https://user:token@llm.example.com/v1',
+        'ftp://llm.example.com/v1',
+        `https://llm.example.com/${'a'.repeat(300)}`,
+      ]) {
+        const rejected = await put(endpoint, {
+          provider: 'openai',
+          baseUrl,
+          model: 'llama3',
+          apiKey: 'sk-custom-secret-1234',
+        })
+        expect(rejected.status, `${endpoint} ${baseUrl.slice(0, 40)}`).toBe(400)
+      }
+      const loopback = await put(endpoint, {
+        provider: 'openai',
+        baseUrl: 'http://127.0.0.1:1234/v1',
+        model: 'llama3',
+        apiKey: 'sk-custom-secret-1234',
+      })
+      expect(loopback.status, endpoint).toBe(200)
 
       const local = await put(endpoint, {
         provider: 'openai',

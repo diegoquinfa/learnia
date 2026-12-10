@@ -33,6 +33,14 @@ describe('AI chat integration & adapter factory', () => {
       { provider: 'openai', baseUrl: 'https://llm.example.com/v1' },
       { provider: 'anthropic', baseUrl: 'https://llm.example.com/anthropic' },
       { provider: 'gemini', baseUrl: 'https://llm.example.com/gemini' },
+      // Built-in providers keep their default hosts.
+      { provider: 'openai', baseUrl: null, host: 'https://api.openai.com/' },
+      { provider: 'anthropic', baseUrl: null, host: 'https://api.anthropic.com/' },
+      {
+        provider: 'gemini',
+        baseUrl: null,
+        host: 'https://generativelanguage.googleapis.com/',
+      },
     ] as const
     const fetchMock = vi.fn(async () => new Response('{}', { status: 418 }))
     vi.stubGlobal('fetch', fetchMock)
@@ -59,8 +67,9 @@ describe('AI chat integration & adapter factory', () => {
             : (call as unknown[])[0]),
         )
         expect(urls.length, item.provider).toBeGreaterThan(0)
+        const expected = item.baseUrl ?? ('host' in item ? item.host : '')
         for (const url of urls) {
-          expect(url.startsWith(item.baseUrl), `${item.provider}: ${url}`).toBe(true)
+          expect(url.startsWith(expected), `${item.provider}: ${url}`).toBe(true)
         }
       }
     } finally {

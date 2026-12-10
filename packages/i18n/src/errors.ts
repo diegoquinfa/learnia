@@ -29,6 +29,8 @@ const ERROR_TRANSLATORS: Record<ErrorCode, ErrorTranslator> = {
   USER_NOT_FOUND: (_, locale) => m.error_user_not_found({}, { locale }),
   MEMBER_NOT_FOUND: (_, locale) => m.error_member_not_found({}, { locale }),
   AI_NOT_CONFIGURED: (_, locale) => m.error_ai_not_configured({}, { locale }),
+  AI_PROVIDER_UNREACHABLE: (_, locale) =>
+    m.error_ai_provider_unreachable({}, { locale }),
 }
 
 export function translateError(

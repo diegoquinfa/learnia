@@ -131,6 +131,8 @@ Course content (shared template) is strictly separated from per-user learning st
 
 A custom provider is a `provider` (`openai`, `anthropic`, or `gemini`) plus a `base_url` that speaks that API: `https`, or `http` on localhost for development. A stored key is reused only while provider and base URL stay the same, so it never reaches a new endpoint.
 
+`POST /api/ai/models` (own key) and `POST /api/admin/ai-models` (instance key, `super_admin`) ask the provider live which models a key can use; with no key in the body they use the stored key under the same rule. A failed listing returns `502 AI_PROVIDER_UNREACHABLE`, and the model ID can still be typed by hand.
+
 > [!IMPORTANT]
 > All stored API keys MUST be encrypted at rest using **AES-GCM** with a Worker secret (`ENCRYPTION_SECRET`). Never store raw keys in D1 or return them in API responses.
 
