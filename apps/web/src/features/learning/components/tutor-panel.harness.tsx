@@ -101,7 +101,15 @@ export function text(children: ReactNode): string {
 export const lessonTitle = 'Present tense of "to be"'
 
 // The panel's own child components, expanded so their bindings can be driven.
-const OWN = new Set(['TutorWelcome', 'StyleToggle', 'FocusChip', 'PassageUsed'])
+const OWN = new Set([
+  'TutorWelcome',
+  'StyleToggle',
+  'TutorActivityBar',
+  'TutorPracticeExercise',
+  'SaveToNotesButton',
+  'FocusChip',
+  'PassageUsed',
+])
 
 type PanelProps = Parameters<typeof TutorPanel>[0]
 

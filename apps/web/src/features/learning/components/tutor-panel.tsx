@@ -1,7 +1,9 @@
 import {
   ERROR_CODES,
+  tutorActivityModeSchema,
   tutorFocusSchema,
   type LessonProjection,
+  type TutorActivityMode,
   type TutorFocus,
 } from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
@@ -26,7 +28,10 @@ import {
   type TutorStyle,
 } from '../lib/tutor-request'
 import { focusLabel, sameFocus } from '../lib/tutor-focus'
+import { parsePracticeExercises } from '../lib/tutor-practice'
 import type { TutorStarter } from '../lib/tutor-starters'
+import { StyleToggle, TutorActivityBar } from './tutor-activity-bar'
+import { SaveToNotesButton, TutorPracticeExercise } from './tutor-practice-exercise'
 import { FocusChip, focusText, PassageUsed } from './tutor-source'
 import { TutorWelcome } from './tutor-welcome'
 
@@ -38,19 +43,13 @@ type TutorProps = {
   lessonTitle: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** The lesson on screen, to name passages and tell when a source went stale. */
   projection?: LessonProjection
-  /** A deliberate reader action: a new object per click, consumed once. */
   action?: TutorAction
-  /** The section at the reading position: a weak default when no passage is attached. */
   viewport?: TutorFocus
-  /** Follow a turn's verified passage; the parent closes the panel and shows the passage. */
   onSource?: (focus: TutorFocus, turnId: string) => void
-  /** Reopen on this turn instead of the latest answer. */
   returnTurnId?: string
 }
 
-// Survives remounts, so an action already handled never sends again.
 const consumed = new WeakSet<TutorAction>()
 
 const FOCUS_ERRORS = new Set<string>([
@@ -116,24 +115,29 @@ function Tutor({
   const [turnElements] = useState(() => new Map<string, HTMLElement>())
   const composer = useRef<HTMLTextAreaElement>(null)
   const [tutorStyle, setTutorStyle] = useState<TutorStyle>('socratic')
+  const [activityMode, setActivityMode] = useState<TutorActivityMode>('chat')
   const [conversationId] = useState(() => crypto.randomUUID())
   // The style each question was first sent in: reload() resends only the chat-level props.
   const [turnStyles] = useState(() => new Map<string, TutorStyle>())
+  // Likewise the activity mode: a retry resends the mode the turn started in.
+  const [turnModes] = useState(() => new Map<string, TutorActivityMode>())
   const [stopped, setStopped] = useState(false)
   // Assistant answers cut by Stop or a failure; they stay partial after later turns.
   const [partials] = useState(() => new Set<string>())
   // The transcript while the learner reads an earlier answer.
   const [reading, setReading] = useState<HTMLElement | null>(null)
-  // Lives outside the sheet content so closing it keeps the conversation.
   const { messages, sendMessage, setMessages, isLoading, error, stop, reload } = useChat({
     threadId: conversationId,
     // useChat keeps the first fetcher, so the style in use arrives through `data`.
-    forwardedProps: { tutorStyle },
+    forwardedProps: { tutorStyle, activityMode },
     fetcher: async ({ messages: history, data, threadId }, { signal }) => {
       const question = history.findLast(({ role }) => role === 'user')
       const turn = question?.id ?? ''
       const style = turnStyles.get(turn) ?? (data?.tutorStyle === 'qa' ? 'qa' : 'socratic')
       turnStyles.set(turn, style)
+      const mode =
+        turnModes.get(turn) ?? tutorActivityModeSchema.safeParse(data?.activityMode).data ?? 'chat'
+      turnModes.set(turn, mode)
       // Like the style, a retry resends the passage first sent, not the current one.
       const focus = turnFocus.has(turn)
         ? turnFocus.get(turn)
@@ -141,7 +145,15 @@ function Tutor({
       turnFocus.set(turn, focus)
       try {
         const response = await requestTutor(
-          { messages: history, threadId, courseId, lessonId, tutorStyle: style, focus },
+          {
+            messages: history,
+            threadId,
+            courseId,
+            lessonId,
+            tutorStyle: style,
+            activityMode: mode,
+            focus,
+          },
           signal,
         )
         const source = tutorSource(response)
@@ -180,8 +192,7 @@ function Tutor({
     dropRejected()
     void (focus ? sendMessage(question, { body: { focus } }) : sendMessage(question))
   }
-  // Explain and Example send one Direct turn; Ask only attaches. Neither replaces a draft
-  // or interrupts an answer: the passage is offered for attaching instead.
+  // Explain/Example send one Direct turn; Ask only attaches; neither replaces a draft.
   useEffect(() => {
     if (!action || consumed.has(action)) return
     consumed.add(action)
@@ -252,7 +263,6 @@ function Tutor({
           target.focus()
         }}
       >
-        {/* Reversed column: the browser keeps the newest text in view unless the user scrolls up. */}
         <div
           className="flex min-h-40 flex-1 flex-col-reverse overflow-y-auto overscroll-contain"
           // Reversed, scrollTop is 0 at the newest text and negative above it.
@@ -296,17 +306,46 @@ function Tutor({
                 // The answer's own question: a passage belongs to its turn, not the latest one.
                 const turn = messages.findLast((other, i) => i < index && other.role === 'user')?.id
                 const source = turn ? sources.get(turn) : undefined
+                const segments = parsePracticeExercises(text, message.id)
+                const plain = segments
+                  .flatMap((segment) => (segment.kind === 'text' ? [segment.text] : []))
+                  .join('\n\n')
+                  .trim()
+                const turnMode = turn ? (turnModes.get(turn) ?? activityMode) : activityMode
                 return (
                   <div key={message.id} className="flex flex-col gap-2">
                     <span className="label-mono text-muted-foreground">
                       {partials.has(message.id) ? m.learning_tutor_partial() : m.learning_tutor()}
                     </span>
-                    <Markdown
-                      streaming={isLoading && message === messages.at(-1)}
-                      className="md:prose-base"
-                    >
-                      {text}
-                    </Markdown>
+                    {segments.map((segment, segmentIndex) =>
+                      segment.kind === 'text' ? (
+                        <Markdown
+                          // oxlint-disable-next-line react/no-array-index-key
+                          key={segmentIndex}
+                          streaming={isLoading && message === messages.at(-1)}
+                          className="md:prose-base"
+                        >
+                          {segment.text}
+                        </Markdown>
+                      ) : (
+                        <TutorPracticeExercise
+                          key={segment.sourceEventId}
+                          courseId={courseId}
+                          lessonId={lessonId}
+                          exercise={segment.exercise}
+                          sourceEventId={segment.sourceEventId}
+                          activityMode={turnMode}
+                        />
+                      ),
+                    )}
+                    {plain ? (
+                      <SaveToNotesButton
+                        courseId={courseId}
+                        lessonId={lessonId}
+                        content={plain}
+                        sourceEventId={`${message.id}:note`}
+                      />
+                    ) : null}
                     {turn && source ? (
                       <PassageUsed
                         label={focusLabel(projection, source)}
@@ -350,7 +389,6 @@ function Tutor({
             send()
           }}
         >
-          {/* Offered, never forced: streaming text does not pull the learner down. */}
           {reading?.isConnected ? (
             <Button
               variant="outline"
@@ -403,6 +441,7 @@ function Tutor({
               />
             )}
           </Field>
+          <TutorActivityBar value={activityMode} onChange={setActivityMode} />
           <div className="flex items-center justify-between gap-3">
             <StyleToggle value={tutorStyle} onChange={setTutorStyle} />
             {isLoading ? (
@@ -424,41 +463,5 @@ function Tutor({
         </form>
       </SheetContent>
     </Sheet>
-  )
-}
-
-function StyleToggle({
-  value,
-  onChange,
-}: {
-  value: TutorStyle
-  onChange: (value: TutorStyle) => void
-}) {
-  const options = [
-    { id: 'socratic', label: m.learning_tutor_socratic() },
-    { id: 'qa', label: m.learning_tutor_qa() },
-  ] as const
-  return (
-    <fieldset>
-      <legend className="sr-only">{m.learning_tutor_style()}</legend>
-      <div className="flex border border-line-strong">
-        {options.map(({ id, label }) => (
-          <label
-            key={id}
-            className="flex h-9 cursor-pointer items-center px-3 text-sm text-muted-foreground transition-colors hover:text-ink has-checked:bg-surface has-checked:text-ink has-focus-visible:outline has-focus-visible:outline-signal"
-          >
-            <input
-              type="radio"
-              name="tutor-style"
-              className="sr-only"
-              value={id}
-              checked={value === id}
-              onChange={() => onChange(id)}
-            />
-            {label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
   )
 }

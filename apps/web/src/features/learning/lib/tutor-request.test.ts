@@ -80,6 +80,32 @@ describe('requestTutor', () => {
     expect(body.focus).toEqual(focus)
     expect(body.messages).toEqual([{ role: 'user', content: 'Why?' }])
   })
+
+  it('sends the activity mode alongside style, course and lesson', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(''))
+    vi.stubGlobal('fetch', fetch)
+    for (const activityMode of ['chat', 'practice', 'assess', 'review'] as const) {
+      await requestTutor(
+        {
+          courseId: 'course',
+          lessonId: 'lesson',
+          tutorStyle: 'socratic',
+          activityMode,
+          threadId: 't',
+          messages: [text('user', 'Practice me')],
+        },
+        new AbortController().signal,
+      )
+      const body = JSON.parse(fetch.mock.calls.at(-1)![1].body as string)
+      expect(body).toMatchObject({
+        mode: 'tutor',
+        tutorStyle: 'socratic',
+        activityMode,
+        courseId: 'course',
+        lessonId: 'lesson',
+      })
+    }
+  })
 })
 
 const withHeader = (value?: string) =>

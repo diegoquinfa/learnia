@@ -30,6 +30,12 @@ vi.mock('@tanstack/react-query', async (load) => ({
 vi.mock('@tanstack/ai-react', () => ({ useChat: vi.fn() }))
 vi.mock('#/shared/ui/markdown', () => ({ Markdown: () => null }))
 vi.mock('#/shared/api/client', () => ({ errorMessage: (error: Error) => error.message }))
+vi.mock('../api/practice.queries', () => ({
+  appendLessonNote: vi.fn(async () => ({})),
+  createFlashcard: vi.fn(async () => ({})),
+  recordPracticeEvidence: vi.fn(async () => ({})),
+}))
+import { appendLessonNote } from '../api/practice.queries'
 
 it('opens on the actual lesson title with local starters and no model request', () => {
   const fetch = vi.fn()
@@ -59,7 +65,7 @@ it('sends a starter once with its own style, keeping the chosen style and any dr
   const after = render()
   expect(after.textarea!.value).toBe('My own question')
   expect(after.style('socratic').props.checked).toBe(true)
-  expect(chatOptions?.forwardedProps).toEqual({ tutorStyle: 'socratic' })
+  expect(chatOptions?.forwardedProps).toEqual({ tutorStyle: 'socratic', activityMode: 'chat' })
 })
 
 it('removes the starters once a turn is under way', () => {
@@ -78,7 +84,7 @@ it('names the styles Guide and Direct and keeps Guide as the default', () => {
   expect(view.style('socratic').props.checked).toBe(true)
   ;(view.style('qa').props.onChange as () => void)()
   render()
-  expect(chatOptions?.forwardedProps).toEqual({ tutorStyle: 'qa' })
+  expect(chatOptions?.forwardedProps).toEqual({ tutorStyle: 'qa', activityMode: 'chat' })
 })
 
 it('still sends the composer question on Enter, stops, retries and refreshes progress', () => {
@@ -321,6 +327,70 @@ it('keeps the draft, style and reading state while the same lesson panel closes 
   expect(reopened.textarea!.value).toBe('Half a question')
   expect(reopened.style('qa').props.checked).toBe(true)
   expect(reopened.button('Jump to latest')).toBeUndefined()
+})
+
+it('offers Chat, Practice, Assess and Review, forwarding the chosen mode', () => {
+  const view = render()
+  for (const label of ['Chat', 'Practice', 'Assess', 'Review']) expect(view.copy).toContain(label)
+  expect(view.style('chat').props.checked).toBe(true)
+  ;(view.style('practice').props.onChange as () => void)()
+  const after = render()
+  expect(after.style('practice').props.checked).toBe(true)
+  expect(chatOptions?.forwardedProps).toEqual({ tutorStyle: 'socratic', activityMode: 'practice' })
+})
+
+it('retries a turn in the activity mode it was first sent in', async () => {
+  const modes: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init: RequestInit) => {
+      modes.push(JSON.parse(init.body as string).activityMode)
+      return new Response(null, { status: 500 })
+    }),
+  )
+  render()
+  const client = new ChatClient({
+    threadId: 't',
+    fetcher: chatOptions!.fetcher!,
+    forwardedProps: { tutorStyle: 'socratic', activityMode: 'practice' },
+  })
+  await client.sendMessage('Practise me')
+  client.updateOptions({ forwardedProps: { tutorStyle: 'socratic', activityMode: 'assess' } })
+  await client.reload()
+  expect(modes).toEqual(['practice', 'practice'])
+})
+
+it('saves an assistant answer to notes only on the explicit click', async () => {
+  chat.messages = [say('u1', 'user', 'Why?'), say('a1', 'assistant', 'She takes "is".')]
+  const view = render()
+  expect(view.copy).toContain('She takes "is".')
+  expect(appendLessonNote).not.toHaveBeenCalled()
+  view.click('Save to notes')
+  expect(appendLessonNote).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'course', 'lesson', {
+    contentMarkdown: 'She takes "is".',
+    sourceEventId: 'a1:note',
+  })
+  await new Promise((resolve) => setImmediate(resolve))
+  expect(render().copy).toContain('Saved to notes')
+})
+
+it('renders a structured exercise from an assistant answer in place', () => {
+  const exercise = {
+    id: 'ex-1',
+    type: 'multiple_choice',
+    concept: 'agreement',
+    prompt: 'She ___ a doctor.',
+    options: ['are', 'is'],
+    correctIndex: 1,
+  }
+  chat.messages = [
+    say('u1', 'user', 'Practise me'),
+    say('a1', 'assistant', 'Try:\n\n```practice-exercise\n' + JSON.stringify(exercise) + '\n```'),
+  ]
+  const view = render()
+  expect(view.copy).toContain('She ___ a doctor.')
+  expect(view.copy).toContain('are')
+  expect(view.button('Submit answer')).toBeDefined()
 })
 
 it('keeps the unavailable state without starting a chat', () => {

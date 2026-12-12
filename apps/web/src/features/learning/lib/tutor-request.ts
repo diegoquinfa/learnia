@@ -1,8 +1,14 @@
-import { TUTOR_FOCUS_HEADER, tutorFocusSchema, type TutorFocus } from '@learnia/domain'
+import {
+  TUTOR_FOCUS_HEADER,
+  tutorFocusSchema,
+  type TutorActivityMode,
+  type TutorFocus,
+} from '@learnia/domain'
 import type { UIMessage } from '@tanstack/ai-react'
 import { postAiChat, type TutorStyle } from '#/shared/ai'
 
-export type { TutorStyle } from '#/shared/ai'
+export type { TutorStyle }
+export type { TutorActivityMode }
 
 // Limits of the /api/ai/chat body.
 const MAX_MESSAGES = 100
@@ -32,22 +38,24 @@ export function requestTutor(
     courseId: string
     lessonId: string
     tutorStyle: TutorStyle
+    activityMode?: TutorActivityMode
     focus?: TutorFocus
   },
   signal: AbortSignal,
 ): Promise<Response> {
-  return postAiChat(
-    {
-      messages: toChatMessages(input.messages),
-      mode: 'tutor',
-      threadId: input.threadId,
-      courseId: input.courseId,
-      lessonId: input.lessonId,
-      tutorStyle: input.tutorStyle,
-      focus: input.focus,
-    },
-    signal,
-  )
+  // shortcut: the shared postAiChat body type does not expose activityMode yet;
+  // the API schema already accepts it, so it rides on this assembled body.
+  const body = {
+    messages: toChatMessages(input.messages),
+    mode: 'tutor' as const,
+    threadId: input.threadId,
+    courseId: input.courseId,
+    lessonId: input.lessonId,
+    tutorStyle: input.tutorStyle,
+    activityMode: input.activityMode,
+    focus: input.focus,
+  }
+  return postAiChat(body, signal)
 }
 
 /** The focus the server verified for a turn, from its response header; null if absent or invalid. */
