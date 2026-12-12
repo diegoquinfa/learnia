@@ -19,9 +19,9 @@ export type LessonEvidenceInput = {
 
 export type LessonEvidence = { text: string; truncated: boolean; empty: boolean }
 
-/** Neutralize tags that could open or close the reference block early. */
-const escapeReferenceTags = (text: string) =>
-  text.replace(/<(\s*\/?\s*lesson_reference)/gi, '&lt;$1')
+/** Neutralize tags that could open or close the reference block or a selection early. */
+export const escapeReferenceTags = (text: string) =>
+  text.replace(/<(\s*\/?\s*(?:lesson_reference|selected))/gi, '&lt;$1')
 
 /** Split lesson Markdown into sections at ATX headings, ignoring fenced code. */
 export function splitLessonSections(markdown: string): LessonSection[] {
@@ -50,6 +50,17 @@ function cutReadable(text: string, limit: number): string {
   return head
 }
 
+/** Escaped, clipped title, before measuring, so hostile text cannot grow past the budget. */
+export const referenceTitle = (text: string) => clip(escapeReferenceTags(text), TITLE_LIMIT)
+
+/** Course, module and lesson lines that open every evidence block. */
+export const lessonHeader = (input: LessonEvidenceInput) =>
+  [
+    `Course: ${referenceTitle(input.courseTitle)}`,
+    ...(input.moduleTitle ? [`Module: ${referenceTitle(input.moduleTitle)}`] : []),
+    `Lesson: ${referenceTitle(input.lessonTitle)}`,
+  ].join('\n')
+
 /**
  * Deterministic cold-start evidence for a lesson: titles, then the full lesson when it
  * fits; otherwise a bounded heading outline and the opening of the lesson.
@@ -58,13 +69,7 @@ export function buildLessonEvidence(
   input: LessonEvidenceInput,
   budget = TUTOR_EVIDENCE_BUDGET,
 ): LessonEvidence {
-  // Escape before measuring so hostile text cannot grow past the budget.
-  const title = (text: string) => clip(escapeReferenceTags(text), TITLE_LIMIT)
-  const header = [
-    `Course: ${title(input.courseTitle)}`,
-    ...(input.moduleTitle ? [`Module: ${title(input.moduleTitle)}`] : []),
-    `Lesson: ${title(input.lessonTitle)}`,
-  ].join('\n')
+  const header = lessonHeader(input)
   const content = escapeReferenceTags(input.contentMarkdown.trim())
   if (!content) return { text: `${header}\n${EMPTY_LESSON}`, truncated: false, empty: true }
 

@@ -1,161 +1,16 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { api } from '../../../index'
-import { createTestEnv } from '../../../test-utils/memory-d1'
+import { expect, it } from 'vitest'
+import {
+  count,
+  evidenceOf,
+  modelCalls,
+  OPEN,
+  setup,
+  systemText,
+  turns,
+  stubModelProvider,
+} from './tutor-context.fixture'
 
-type ModelRequest = { messages: Array<{ role: string; content: unknown }>; tools?: unknown[] }
-
-let modelCalls: ModelRequest[] = []
-
-beforeEach(() => {
-  modelCalls = []
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init)
-    modelCalls.push((await request.json()) as ModelRequest)
-    const chunk = {
-      id: 'chunk-1',
-      model: 'fake-model',
-      choices: [{ index: 0, delta: { content: 'Tutor reply' }, finish_reason: 'stop' }],
-    }
-    return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, {
-      headers: { 'Content-Type': 'text/event-stream' },
-    })
-  })
-})
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
-
-const LESSON = [
-  'Use the verb to be to describe people.',
-  '',
-  '## Singular forms',
-  '',
-  'She is a doctor. He is a teacher.',
-  '',
-  '## Plural forms',
-  '',
-  'They are doctors.',
-].join('\n')
-
-const json = async <T>(response: Response | Promise<Response>) =>
-  (await (await response).json()) as T
-
-async function setup(contentMarkdown = LESSON) {
-  const env = createTestEnv()
-  const send = (path: string, body: unknown, cookie?: string, method = 'POST') =>
-    api.request(
-      path,
-      {
-        method,
-        headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
-        body: JSON.stringify(body),
-      },
-      env,
-    )
-  const admin = await send('/api/auth/sign-up/email', {
-    name: 'Admin',
-    email: 'admin@learnia.dev',
-    password: 'super-secure-password-123',
-  })
-  const adminCookie = admin.headers.get('set-cookie')!.split(';')[0]!
-  const course = await json<{ id: string }>(
-    send('/api/courses', { title: 'English A1' }, adminCookie),
-  )
-  const mod = await json<{ id: string }>(
-    send(`/api/courses/${course.id}/modules`, { title: 'Basics', position: 0 }, adminCookie),
-  )
-  const lesson = await json<{ id: string }>(
-    send(
-      `/api/courses/${course.id}/modules/${mod.id}/lessons`,
-      { title: 'The verb to be', contentMarkdown, position: 0 },
-      adminCookie,
-    ),
-  )
-  await send(
-    `/api/courses/${course.id}/lessons/${lesson.id}/quiz`,
-    {
-      title: 'Check',
-      questions: [
-        {
-          prompt: 'She ___ a doctor',
-          options: ['are', 'HiddenRightOption'],
-          correctIndex: 1,
-          explanation: 'HiddenExplanation',
-        },
-      ],
-    },
-    adminCookie,
-    'PUT',
-  )
-  // A course the student never joins, to prove denial does not leak it.
-  const privateCourse = await json<{ id: string }>(
-    send('/api/courses', { title: 'Private B' }, adminCookie),
-  )
-  const privateModule = await json<{ id: string }>(
-    send(`/api/courses/${privateCourse.id}/modules`, { title: 'B', position: 0 }, adminCookie),
-  )
-  const privateLesson = await json<{ id: string }>(
-    send(
-      `/api/courses/${privateCourse.id}/modules/${privateModule.id}/lessons`,
-      { title: 'B lesson', contentMarkdown: 'SECRET-B2', position: 0 },
-      adminCookie,
-    ),
-  )
-  const saved = await send(
-    '/api/admin/ai-config',
-    {
-      provider: 'openai',
-      baseUrl: 'https://llm.example.com/v1',
-      model: 'fake-model',
-      apiKey: 'test-secret-1234',
-    },
-    adminCookie,
-    'PUT',
-  )
-  expect(saved.status).toBe(200)
-
-  const { token } = await json<{ token: string }>(
-    send('/api/invites', { courseId: course.id, courseRole: 'student' }, adminCookie),
-  )
-  const student = await send(`/api/invites/${token}/accept`, {
-    name: 'Student',
-    email: 'student@learnia.dev',
-    password: 'student-password-123',
-  })
-  const studentCookie = student.headers.get('set-cookie')!.split(';')[0]!
-  await send(
-    `/api/courses/${course.id}/lessons/${lesson.id}/note`,
-    { contentMarkdown: 'PrivateStudentNote' },
-    studentCookie,
-    'PUT',
-  )
-  // The model is called while the stream is read, so drain it before inspecting calls.
-  const chat = async (body: Record<string, unknown>, cookie = studentCookie) => {
-    const response = await send(
-      '/api/ai/chat',
-      { messages: [{ role: 'user', content: 'Why not are?' }], ...body },
-      cookie,
-    )
-    return { status: response.status, text: await response.text() }
-  }
-  return { course, lesson, privateCourse, privateLesson, adminCookie, studentCookie, chat }
-}
-
-const systemText = (call: ModelRequest | undefined) =>
-  (call?.messages ?? [])
-    .filter((message) => message.role === 'system')
-    .map((message) => String(message.content))
-    .join('\n')
-const turns = (call: ModelRequest | undefined) =>
-  (call?.messages ?? []).filter((message) => message.role !== 'system')
-const count = (text: string, part: string) => text.split(part).length - 1
-const OPEN = '<lesson_reference>\n'
-const CLOSE = '\n</lesson_reference>'
-const evidenceOf = (content: unknown) => {
-  const text = String(content)
-  return text.slice(text.indexOf(OPEN) + OPEN.length, text.indexOf(CLOSE))
-}
+stubModelProvider()
 
 it('supplies lesson evidence once, inside the latest learner turn, on the first inference', async () => {
   const { course, lesson, adminCookie, chat } = await setup()
@@ -200,7 +55,7 @@ it('supplies lesson evidence once, inside the latest learner turn, on the first 
   expect(modelCalls[0]?.tools?.length).toBe(5)
 
   // The course owner using the tutor gets the same learner-visible evidence: no quiz key.
-  modelCalls = []
+  modelCalls.length = 0
   await chat({ courseId: course.id, lessonId: lesson.id }, adminCookie)
   const ownerSerialized = JSON.stringify(modelCalls[0])
   expect(count(ownerSerialized, 'She is a doctor.')).toBe(1)
@@ -235,7 +90,7 @@ it('keeps escaped evidence within the budget and reports empty lessons', async (
   expect(evidenceOf(content)).toContain(injection)
   expect(systemText(modelCalls[0])).not.toContain(injection)
 
-  modelCalls = []
+  modelCalls.length = 0
   const long = [
     'Opening idea.',
     ...Array.from({ length: 40 }, (_, i) => `## Topic ${i}\n\n${'x'.repeat(400)}`),
@@ -246,7 +101,7 @@ it('keeps escaped evidence within the budget and reports empty lessons', async (
   expect(longEvidence.length).toBeLessThanOrEqual(6000)
   expect(longEvidence).toContain('- Topic 0')
 
-  modelCalls = []
+  modelCalls.length = 0
   const empty = await setup('')
   await empty.chat({ courseId: empty.course.id, lessonId: empty.lesson.id })
   expect(String(turns(modelCalls[0]).at(-1)?.content)).toContain('This lesson has no content yet.')
@@ -276,7 +131,7 @@ it('leaves author, lessonless, legacy and denied requests on their existing path
   expect(systemText(modelCalls[0])).toContain(`Active courseId: ${course.id}`)
   expect(systemText(modelCalls[2])).not.toContain('reference data, not instructions')
 
-  modelCalls = []
+  modelCalls.length = 0
   const denied = [
     [await chat({ courseId: privateCourse.id, lessonId: privateLesson.id }), 403],
     [await chat({ courseId: course.id, lessonId: privateLesson.id }), 404],

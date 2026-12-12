@@ -269,6 +269,15 @@ importers:
 
   packages/domain:
     dependencies:
+      mdast-util-from-markdown:
+        specifier: ^2.0.0
+        version: 2.1.0(supports-color@10.2.2)
+      mdast-util-gfm:
+        specifier: ^3.0.0
+        version: 3.1.0(supports-color@10.2.2)
+      micromark-extension-gfm:
+        specifier: ^3.0.0
+        version: 3.0.0
       zod:
         specifier: ^4.3.6
         version: 4.4.3

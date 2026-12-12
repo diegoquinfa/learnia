@@ -1,5 +1,10 @@
 import { createRoute, z } from '@hono/zod-openapi'
-import { DomainError, ERROR_CODES } from '@learnia/domain'
+import {
+  DomainError,
+  ERROR_CODES,
+  TUTOR_FOCUS_HEADER,
+  tutorFocusSchema,
+} from '@learnia/domain'
 import {
   chat,
   maxIterations,
@@ -43,6 +48,8 @@ export const aiChatBodySchema = z
     courseId: z.string().min(1).optional(),
     lessonId: z.string().min(1).optional(),
     threadId: z.string().min(1).optional(),
+    // Lesson tutor only: a passage in the shared lesson projection, verified server-side.
+    focus: tutorFocusSchema.optional(),
   })
   .openapi('AiChatInput')
 
@@ -82,6 +89,9 @@ export const aiChatRoutes = createOpenApiApp().openapi(
     }
 
     const body = c.req.valid('json')
+    if (body.focus && (body.mode !== 'tutor' || !body.courseId || !body.lessonId)) {
+      throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
+    }
 
     if (body.mode === 'author') {
       if (body.courseId) {
@@ -125,6 +135,7 @@ export const aiChatRoutes = createOpenApiApp().openapi(
             createCourseRepository(c.env.DB),
             body.courseId,
             body.lessonId,
+            body.focus,
           )
         : null
     // Evidence rides in the latest learner turn as reference data, never in system prompts.
@@ -164,6 +175,11 @@ export const aiChatRoutes = createOpenApiApp().openapi(
       abortController,
     })
 
-    return toServerSentEventsResponse(stream, { abortController })
+    // The verified locator belongs to this turn's response, never to client-supplied text.
+    const locator = lessonTurns ? tutorContext?.locator : null
+    return toServerSentEventsResponse(stream, {
+      abortController,
+      headers: locator ? { [TUTOR_FOCUS_HEADER]: JSON.stringify(locator) } : undefined,
+    })
   },
 )

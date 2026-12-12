@@ -31,6 +31,9 @@ const ERROR_TRANSLATORS: Record<ErrorCode, ErrorTranslator> = {
   AI_NOT_CONFIGURED: (_, locale) => m.error_ai_not_configured({}, { locale }),
   AI_PROVIDER_UNREACHABLE: (_, locale) =>
     m.error_ai_provider_unreachable({}, { locale }),
+  TUTOR_FOCUS_STALE: (_, locale) => m.error_tutor_focus_stale({}, { locale }),
+  TUTOR_FOCUS_TOO_LONG: (_, locale) =>
+    m.error_tutor_focus_too_long({}, { locale }),
 }
 
 export function translateError(

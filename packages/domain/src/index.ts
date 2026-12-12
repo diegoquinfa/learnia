@@ -5,6 +5,17 @@ export {
   type ErrorParams,
 } from './errors'
 export {
+  LESSON_PROJECTION_VERSION,
+  MAX_FOCUS_SELECTION,
+  TUTOR_FOCUS_HEADER,
+  projectLesson,
+  tutorFocusSchema,
+  type LessonBlock,
+  type LessonProjection,
+  type LessonSection,
+  type TutorFocus,
+} from './lesson-projection'
+export {
   canEditCourse,
   canInviteToCourse,
   computeUserCapabilities,
