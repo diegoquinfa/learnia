@@ -30,7 +30,9 @@ import {
 import { focusLabel, sameFocus } from '../lib/tutor-focus'
 import { buildPracticeEventId, parsePracticeExercises } from '../lib/tutor-practice'
 import type { TutorStarter } from '../lib/tutor-starters'
+import { useTutorThread } from '../hooks/use-tutor-thread'
 import { StyleToggle, TutorActivityBar } from './tutor-activity-bar'
+import { TutorMemorySheet } from './tutor-memory-sheet'
 import { SaveToNotesButton, TutorPracticeExercise } from './tutor-practice-exercise'
 import { FocusChip, focusText, PassageUsed } from './tutor-source'
 import { TutorWelcome } from './tutor-welcome'
@@ -173,6 +175,15 @@ function Tutor({
       }
     },
     onFinish: () => void queryClient.invalidateQueries({ queryKey: learningKeys.all }),
+  })
+  const { resetConversation } = useTutorThread({
+    courseId,
+    lessonId,
+    messages,
+    setMessages,
+    persistEnabled: !isLoading && !error && !stopped,
+    turnStyles,
+    turnModes,
   })
   // A rejected question comes back in the composer; drop its turn before any new send.
   const dropRejected = () => {
@@ -441,6 +452,12 @@ function Tutor({
               />
             )}
           </Field>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => void resetConversation()}>
+              {m.learning_tutor_new_conversation()}
+            </Button>
+            <TutorMemorySheet courseId={courseId} />
+          </div>
           <TutorActivityBar value={activityMode} onChange={setActivityMode} />
           <div className="flex items-center justify-between gap-3">
             <StyleToggle value={tutorStyle} onChange={setTutorStyle} />

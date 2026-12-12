@@ -2,6 +2,7 @@ const all = ['learning'] as const
 const course = (courseId: string) => [...all, 'course', courseId] as const
 const lesson = (courseId: string, lessonId: string) =>
   [...course(courseId), 'lesson', lessonId] as const
+const memory = [...all, 'memory'] as const
 
 export const learningKeys = {
   all,
@@ -14,4 +15,10 @@ export const learningKeys = {
     [...lesson(courseId, lessonId), 'attempts'] as const,
   practiceSummary: (courseId: string, lessonId: string) =>
     [...lesson(courseId, lessonId), 'practice', 'summary'] as const,
+  memory,
+  memorySettings: [...memory, 'settings'] as const,
+  memories: (scope: string | undefined, courseId: string | undefined) =>
+    [...memory, 'list', scope ?? 'all', courseId ?? 'all'] as const,
+  tutorThread: (courseId: string, lessonId: string) =>
+    [...lesson(courseId, lessonId), 'tutor-thread'] as const,
 }
