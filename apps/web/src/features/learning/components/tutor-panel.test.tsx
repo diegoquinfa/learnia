@@ -1,28 +1,27 @@
 import { ChatClient } from '@tanstack/ai-client'
 import { useChat } from '@tanstack/ai-react'
-import { useQueryClient } from '@tanstack/react-query'
-import {
-  Children,
-  isValidElement,
-  useState,
-  type ComponentProps,
-  type KeyboardEvent,
-  type ReactElement,
-  type ReactNode,
-} from 'react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { KeyboardEvent } from 'react'
+import { expect, it, vi } from 'vitest'
 import { Button } from '#/shared/ui/button'
-import { Sheet, SheetContent } from '#/shared/ui/dialog'
-import { Field } from '#/shared/ui/field'
-import { Textarea } from '#/shared/ui/input'
 import { learningKeys } from '../api/learning.keys'
 import { TutorPanel } from './tutor-panel'
-import { TutorWelcome } from './tutor-welcome'
+import {
+  chat,
+  chatOptions,
+  invalidateQueries,
+  lessonTitle,
+  render,
+  say,
+  text,
+  type,
+  type Node,
+} from './tutor-panel.harness'
 
-// The workspace runs Vitest in Node: call the components and drive their rendered bindings.
 vi.mock('react', async (load) => ({
   ...(await load<typeof import('react')>()),
   useState: vi.fn(),
+  useEffect: vi.fn(),
+  useRef: vi.fn(),
 }))
 vi.mock('@tanstack/react-query', async (load) => ({
   ...(await load<typeof import('@tanstack/react-query')>()),
@@ -31,126 +30,6 @@ vi.mock('@tanstack/react-query', async (load) => ({
 vi.mock('@tanstack/ai-react', () => ({ useChat: vi.fn() }))
 vi.mock('#/shared/ui/markdown', () => ({ Markdown: () => null }))
 vi.mock('#/shared/api/client', () => ({ errorMessage: (error: Error) => error.message }))
-
-type Chat = ReturnType<typeof useChat>
-type ChatOptions = Parameters<typeof useChat>[0]
-
-let hook = 0
-let chat: Partial<Chat>
-let chatOptions: ChatOptions | undefined
-const invalidateQueries = vi.fn()
-
-beforeEach(() => {
-  const slots: { current: unknown }[] = []
-  vi.mocked(useState).mockImplementation((initial?: unknown) => {
-    const state = (slots[hook++] ??= {
-      current: typeof initial === 'function' ? initial() : initial,
-    })
-    return [state.current, (next: unknown) => void (state.current = next)]
-  })
-  vi.mocked(useQueryClient).mockReturnValue({ invalidateQueries } as never)
-  chat = {
-    messages: [],
-    sendMessage: vi.fn(async () => {}),
-    isLoading: false,
-    error: undefined,
-    stop: vi.fn(),
-    reload: vi.fn(async () => {}),
-  }
-  chatOptions = undefined
-  vi.mocked(useChat).mockImplementation((options) => {
-    chatOptions = options
-    return chat as Chat
-  })
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) })
-})
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-  vi.clearAllMocks()
-})
-
-type Node = ReactElement<Record<string, unknown> & { children?: ReactNode }>
-
-function nodes(children: ReactNode): Node[] {
-  return Children.toArray(children).flatMap((node) =>
-    isValidElement<Node['props']>(node) ? [node, ...nodes(node.props.children)] : [],
-  )
-}
-
-function text(children: ReactNode): string {
-  return Children.toArray(children)
-    .map((node) => (isValidElement<Node['props']>(node) ? text(node.props.children) : String(node)))
-    .join('')
-}
-
-const lessonTitle = 'Present tense of "to be"'
-
-/** Renders the available tutor, expanding its own child components. */
-function render({ open = true } = {}) {
-  hook = 0
-  const panel = TutorPanel({
-    available: true,
-    courseId: 'course',
-    lessonId: 'lesson',
-    lessonTitle,
-    open,
-    onOpenChange: vi.fn(),
-  })
-  const expand = (node: ReactNode): ReactNode => {
-    if (!isValidElement<Node['props']>(node)) return node
-    const own =
-      node.type === TutorWelcome || (node.type as { name?: string }).name === 'StyleToggle'
-    if (own) return expand((node.type as (props: unknown) => ReactNode)(node.props))
-    const { children: nested } = node.props
-    // Leave render-prop children (Field) callable.
-    if (typeof nested === 'function' || nested === undefined) return node
-    const children = Children.map(nested, expand)
-    return { ...node, props: { ...node.props, children } } as Node
-  }
-  const tree = expand((panel.type as (props: unknown) => ReactNode)(panel.props))
-  const all = nodes(tree)
-  const field = all.find((node) => node.type === Field)!.props as unknown as ComponentProps<
-    typeof Field
-  >
-  const textarea = field.children({
-    id: 'input',
-    'aria-invalid': undefined,
-    'aria-describedby': undefined,
-  }) as Node
-  const buttons = all.filter((node) => node.type === Button)
-  // Starters also show their style after the label.
-  const button = (label: string) =>
-    buttons.find((node) => text(node.props.children).startsWith(label))
-  return {
-    all,
-    sheet: all.find((node) => node.type === Sheet)!.props,
-    content: all.find((node) => node.type === SheetContent)!.props,
-    welcome: button('Explain this lesson') !== undefined,
-    textarea: textarea.type === Textarea ? textarea.props : undefined,
-    button,
-    click: (label: string) => (button(label)!.props.onClick as () => void)(),
-    style: (id: string) =>
-      all.find((node) => node.props.type === 'radio' && node.props.value === id)!,
-    scroll: (element: object) =>
-      (
-        all.find((node) => typeof node.props.onScroll === 'function')!.props.onScroll as (
-          event: object,
-        ) => void
-      )({ currentTarget: element }),
-    copy: text(tree),
-  }
-}
-
-const say = (id: string, role: 'user' | 'assistant', content: string) => ({
-  id,
-  role,
-  parts: [{ type: 'text' as const, content }],
-})
-
-function type(value: string) {
-  ;(render().textarea!.onChange as (event: object) => void)({ target: { value } })
-}
 
 it('opens on the actual lesson title with local starters and no model request', () => {
   const fetch = vi.fn()

@@ -1,4 +1,4 @@
-import { ERROR_CODES } from '@learnia/domain'
+import { ERROR_CODES, type TutorFocus } from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
 import { z } from 'zod'
 
@@ -126,6 +126,7 @@ type AiChatBody = {
   courseId?: string
   lessonId?: string
   tutorStyle?: TutorStyle
+  focus?: TutorFocus
 }
 
 /** Post the API's flat chat body and leave the stream for useChat to read. */

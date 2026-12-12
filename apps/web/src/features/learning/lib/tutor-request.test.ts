@@ -1,5 +1,6 @@
+import { TUTOR_FOCUS_HEADER } from '@learnia/domain'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { requestTutor, toChatMessages } from './tutor-request'
+import { requestTutor, toChatMessages, tutorSource } from './tutor-request'
 
 function text(role: 'user' | 'assistant', content: string) {
   return { role, parts: [{ type: 'text' as const, content }] }
@@ -58,5 +59,42 @@ describe('requestTutor', () => {
         ...input,
       }),
     })
+  })
+
+  it('adds a focus snapshot outside the text history', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(''))
+    vi.stubGlobal('fetch', fetch)
+    const focus = { kind: 'section', revision: 'v1-abc', section: 2 } as const
+    await requestTutor(
+      {
+        courseId: 'course',
+        lessonId: 'lesson',
+        tutorStyle: 'qa',
+        threadId: 't',
+        messages: [text('user', 'Why?')],
+        focus,
+      },
+      new AbortController().signal,
+    )
+    const body = JSON.parse(fetch.mock.calls[0]![1].body as string)
+    expect(body.focus).toEqual(focus)
+    expect(body.messages).toEqual([{ role: 'user', content: 'Why?' }])
+  })
+})
+
+const withHeader = (value?: string) =>
+  new Response('', { headers: value === undefined ? {} : { [TUTOR_FOCUS_HEADER]: value } })
+
+describe('tutorSource', () => {
+  const focus = { kind: 'selection', revision: 'v1-abc', section: 1, block: 0, start: 0, end: 5 }
+
+  it('reads the server-verified focus from the response header', () => {
+    expect(tutorSource(withHeader(JSON.stringify(focus)))).toEqual(focus)
+  })
+
+  it('ignores a missing, malformed or invalid header', () => {
+    for (const value of [undefined, '{oops', JSON.stringify({ ...focus, end: 0 }), '"x"']) {
+      expect(tutorSource(withHeader(value))).toBeNull()
+    }
   })
 })
