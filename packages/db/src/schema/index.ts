@@ -10,6 +10,7 @@ import {
 } from 'drizzle-orm/sqlite-core'
 
 export * from './auth.schema'
+export * from './memory.schema'
 export * from './oauth.schema'
 
 export const instanceSettings = sqliteTable('instance_settings', {
