@@ -19,8 +19,8 @@ export function EditorPending({ sections }: { sections: string[] }) {
             </>
           }
         />
-        {sections.map((title, index) => (
-          <Section key={title} index={index + 1} title={title}>
+        {sections.map((title) => (
+          <Section key={title} title={title}>
             <Skeleton className="h-96" />
           </Section>
         ))}
@@ -65,9 +65,7 @@ export function StudioError(props: ErrorComponentProps) {
     case 'PROGRAM_NOT_FOUND':
     case 'COURSE_NOT_FOUND':
     case 'LESSON_NOT_FOUND':
-      return (
-        <Blocked title={m.studio_missing_title()} body={m.studio_missing_body()} />
-      )
+      return <Blocked title={m.studio_missing_title()} body={m.studio_missing_body()} />
     default:
       return <ErrorPage {...props} />
   }

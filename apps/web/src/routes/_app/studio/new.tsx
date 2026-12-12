@@ -32,7 +32,7 @@ function NewCoursePage() {
     <Page>
       <UnsavedGuard when={formDirty || draftDirty} />
       <PageHeader title={m.common_new_course()} />
-      <Section index={1} title={m.studio_new_manual()}>
+      <Section title={m.studio_new_manual()}>
         <CourseForm
           initial={EMPTY}
           submitLabel={m.studio_create()}
@@ -48,7 +48,7 @@ function NewCoursePage() {
           }}
         />
       </Section>
-      <Section index={2} title={m.studio_new_ai()}>
+      <Section title={m.studio_new_ai()}>
         {me.capabilities.hasInAppAi ? (
           <OutlineGenerator onDirtyChange={setDraftDirty} />
         ) : (

@@ -9,6 +9,7 @@
 ## Context Pointers
 
 - **Code, tests, i18n, or commits:** read `CODING_STANDARDS.md` — Worker bindings, vertical slicing, errors/i18n, value-first testing, and commit format.
+- **UI, styling, or screen layout:** read `DESIGN.md` — tokens, type scale, layout patterns, and what each screen holds.
 - **Architecture, RBAC, D1 schema, or AI/MCP:** read `docs/architecture.md` — system design and domain contracts.
 - **Large or high-risk tasks:** read `docs/odd-workflow.md` — ODD protocol, risk checklist, and task tracking.
 

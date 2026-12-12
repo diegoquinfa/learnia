@@ -61,11 +61,7 @@ function StudioPage() {
     <Page>
       <PageHeader title={m.common_nav_studio()} actions={create} />
       {hasPrograms ? (
-        <Section
-          index={1}
-          title={m.programs_title()}
-          action={canCreateCourses ? <CreateProgram /> : null}
-        >
+        <Section title={m.programs_title()} action={canCreateCourses ? <CreateProgram /> : null}>
           {programs.length === 0 ? (
             <EmptyState title={m.programs_empty_title()}>{m.programs_empty_body()}</EmptyState>
           ) : (
@@ -78,10 +74,7 @@ function StudioPage() {
         </Section>
       ) : null}
       {standalone.length > 0 || courses.length === 0 ? (
-        <Section
-          index={hasPrograms ? 2 : 1}
-          title={programs.length > 0 ? m.programs_standalone() : m.studio_my_courses()}
-        >
+        <Section title={programs.length > 0 ? m.programs_standalone() : m.studio_my_courses()}>
           {courses.length === 0 ? (
             <EmptyState title={m.studio_empty_title()}>
               {create ? m.studio_empty_body() : m.studio_empty_editor_body()}
@@ -92,10 +85,7 @@ function StudioPage() {
         </Section>
       ) : null}
       {canManageInstance ? (
-        <Section
-          index={standalone.length > 0 || courses.length === 0 ? 3 : 2}
-          title={m.studio_all_courses()}
-        >
+        <Section title={m.studio_all_courses()}>
           <AllCourses />
         </Section>
       ) : null}
