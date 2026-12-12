@@ -66,6 +66,22 @@ export const memoryRevisions = sqliteTable(
   ],
 )
 
+/** Idempotency keys outlive the undo window, but never the memory itself. */
+export const memoryEvents = sqliteTable(
+  'memory_events',
+  {
+    userId: text('user_id').notNull(),
+    sourceEventId: text('source_event_id').notNull(),
+    memoryId: text('memory_id')
+      .notNull()
+      .references(() => memories.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    uniqueIndex('memory_events_owner_source_idx').on(table.userId, table.sourceEventId),
+    index('memory_events_memory_idx').on(table.memoryId),
+  ],
+)
+
 export const memorySettings = sqliteTable('memory_settings', {
   userId: text('user_id').primaryKey(),
   memoryEnabled: integer('memory_enabled', { mode: 'boolean' }).notNull().default(false),

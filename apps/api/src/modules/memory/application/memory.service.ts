@@ -120,6 +120,12 @@ export function createMemoryService(binding: D1Binding) {
         candidate.sourceEventId ? repo.findBySourceEvent(actor.id, candidate.sourceEventId) : null
       const replayed = await replay()
       if (replayed) return { record: replayed, created: false }
+      // An event can win in another request between lookup and batch commit.
+      const recoverReplay = async (error: unknown) => {
+        const winner = await replay()
+        if (!winner) throw error
+        return winner
+      }
 
       const courseId = candidate.scope === 'course' ? (candidate.courseId ?? null) : null
       const lessonId = candidate.scope === 'course' ? (candidate.lessonId ?? null) : null
@@ -136,23 +142,33 @@ export function createMemoryService(binding: D1Binding) {
             checkRevision(existing, candidate.expectedRevision)
           }
           if (existing.content === candidate.content) {
+            if (
+              candidate.sourceEventId &&
+              !(await repo.acknowledge(existing, candidate.sourceEventId))
+            ) {
+              const winner = await replay()
+              if (winner) return { record: winner, created: false }
+              throw await staleError(actor, existing.id)
+            }
             return { record: existing, created: false }
           }
-          const updated = await repo.writeRevision({
-            userId: actor.id,
-            id: existing.id,
-            expectedRevision: existing.revision,
-            patch: {
-              content: candidate.content,
-              lessonId,
-              captureMode: candidate.captureMode,
-              expiresAt: candidate.expiresAt ?? existing.expiresAt,
-              status: 'active',
-            },
-            action: 'updated',
-            sourceEventId: candidate.sourceEventId ?? null,
-            now,
-          })
+          const updated = await repo
+            .writeRevision({
+              userId: actor.id,
+              id: existing.id,
+              expectedRevision: existing.revision,
+              patch: {
+                content: candidate.content,
+                lessonId,
+                captureMode: candidate.captureMode,
+                expiresAt: candidate.expiresAt ?? existing.expiresAt,
+                status: 'active',
+              },
+              action: 'updated',
+              sourceEventId: candidate.sourceEventId ?? null,
+              now,
+            })
+            .catch(recoverReplay)
           if (updated) return { record: updated, created: false }
           const raced = await replay()
           if (raced) return { record: raced, created: false }
@@ -177,7 +193,9 @@ export function createMemoryService(binding: D1Binding) {
         createdAt: now,
         updatedAt: now,
       }
-      if (await repo.create(record)) return { record, created: true }
+      const created = await repo.create(record).catch(recoverReplay)
+      if (created === true) return { record, created: true }
+      if (created) return { record: created, created: false }
       // A unique rule kept the row out: the same event or an active preference landed first.
       const raced = await replay()
       if (raced) return { record: raced, created: false }

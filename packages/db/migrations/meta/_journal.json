@@ -71,6 +71,13 @@
       "when": 1797095975180,
       "tag": "0009_memory_integrity",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797096746982,
+      "tag": "0010_memory_events",
+      "breakpoints": true
     }
   ]
 }

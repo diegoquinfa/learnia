@@ -20,6 +20,7 @@ type SqlCondition = NonNullable<ReturnType<typeof and>>
 
 const m = schema.memories
 const r = schema.memoryRevisions
+const events = schema.memoryEvents
 
 /** Revisions kept per memory; undo only ever needs the latest one. */
 export const MEMORY_HISTORY_LIMIT = 20
@@ -131,12 +132,22 @@ export function createMemoryRepository(binding: D1Binding) {
       return row ? toRecord(row) : null
     },
 
-    /** The memory a source event created or last changed, so replays never reapply it. */
+    async acknowledge(record: MemoryRecord, event: string): Promise<boolean> {
+      const saved = await db
+        .insert(events)
+        .select(sql`SELECT user_id, ${event}, id FROM memories
+          WHERE id = ${record.id} AND user_id = ${record.userId} AND revision = ${record.revision}`)
+        .onConflictDoNothing()
+        .returning()
+      return saved.length > 0
+    },
+
+    /** The memory a source event created, updated or reaffirmed. */
     async findBySourceEvent(userId: string, sourceEventId: string): Promise<MemoryRecord | null> {
       const revisedBy = db
-        .select({ id: r.memoryId })
-        .from(r)
-        .where(and(eq(r.userId, userId), eq(r.sourceEventId, sourceEventId)))
+        .select({ id: events.memoryId })
+        .from(events)
+        .where(and(eq(events.userId, userId), eq(events.sourceEventId, sourceEventId)))
       const [row] = await db
         .select()
         .from(m)
@@ -231,6 +242,8 @@ export function createMemoryRepository(binding: D1Binding) {
         db.insert(r)
           .select(sql`SELECT ${crypto.randomUUID()}, id, user_id, 1, NULL, NULL, 'created',
           source_event_id, ${record.createdAt.getTime()} FROM memories WHERE id = ${record.id}`),
+        db.insert(events).select(sql`SELECT user_id, source_event_id, id FROM memories
+          WHERE id = ${record.id} AND source_event_id IS NOT NULL`),
       ])
       return inserted.length > 0
     },
@@ -249,9 +262,9 @@ export function createMemoryRepository(binding: D1Binding) {
       now: Date
     }): Promise<MemoryRecord | null> {
       const { userId, id, expectedRevision, now } = params
+      const historyId = crypto.randomUUID()
       const [, updated] = await db.batch([
-        db.insert(r)
-          .select(sql`SELECT ${crypto.randomUUID()}, id, user_id, revision + 1, content, status,
+        db.insert(r).select(sql`SELECT ${historyId}, id, user_id, revision + 1, content, status,
           ${params.action}, ${params.sourceEventId}, ${now.getTime()}
           FROM memories WHERE id = ${id} AND user_id = ${userId} AND revision = ${expectedRevision}`),
         db
@@ -259,6 +272,9 @@ export function createMemoryRepository(binding: D1Binding) {
           .set({ ...params.patch, revision: expectedRevision + 1, updatedAt: now })
           .where(and(eq(m.userId, userId), eq(m.id, id), eq(m.revision, expectedRevision)))
           .returning(),
+        db.insert(events)
+          .select(sql`SELECT user_id, source_event_id, memory_id FROM memory_revisions
+          WHERE id = ${historyId} AND source_event_id IS NOT NULL`),
         db
           .delete(r)
           .where(
