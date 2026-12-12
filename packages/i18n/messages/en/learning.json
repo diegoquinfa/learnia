@@ -117,5 +117,18 @@
   "learning_tutor_prompt_guide": "Guide me through the lesson “{title}” one question at a time.",
   "learning_tutor_partial": "Partial answer",
   "learning_tutor_stopped": "Stopped before the answer finished.",
-  "learning_tutor_latest": "Jump to latest"
+  "learning_tutor_latest": "Jump to latest",
+  "learning_passage_actions": "Passage actions",
+  "learning_passage_explain": "Explain",
+  "learning_passage_example": "Example",
+  "learning_passage_ask": "Ask",
+  "learning_passage_note": "Note",
+  "learning_passage_section": "Use this section: {heading}",
+  "learning_passage_intro": "Introduction",
+  "learning_passage_too_long": "Select a shorter passage to ask about it exactly.",
+  "learning_passage_section_actions": "Ask the tutor about “{heading}”",
+  "learning_passage_source": "Passage used",
+  "learning_passage_stale": "This passage changed. Select it again.",
+  "learning_passage_return": "Return to answer",
+  "learning_passage_note_quote": "From the lesson"
 }

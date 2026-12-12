@@ -117,5 +117,18 @@
   "learning_tutor_prompt_guide": "Guíame por la lección “{title}” con una pregunta a la vez.",
   "learning_tutor_partial": "Respuesta parcial",
   "learning_tutor_stopped": "Se detuvo antes de terminar la respuesta.",
-  "learning_tutor_latest": "Ir a lo último"
+  "learning_tutor_latest": "Ir a lo último",
+  "learning_passage_actions": "Acciones del fragmento",
+  "learning_passage_explain": "Explicar",
+  "learning_passage_example": "Ejemplo",
+  "learning_passage_ask": "Preguntar",
+  "learning_passage_note": "Nota",
+  "learning_passage_section": "Usar esta sección: {heading}",
+  "learning_passage_intro": "Introducción",
+  "learning_passage_too_long": "Selecciona un fragmento más corto para preguntar por él con exactitud.",
+  "learning_passage_section_actions": "Preguntar al tutor sobre “{heading}”",
+  "learning_passage_source": "Fragmento usado",
+  "learning_passage_stale": "Este fragmento cambió. Vuelve a seleccionarlo.",
+  "learning_passage_return": "Volver a la respuesta",
+  "learning_passage_note_quote": "De la lección"
 }
