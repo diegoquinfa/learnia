@@ -7,6 +7,7 @@ import { courseContentRoutes } from './modules/courses/presentation/course-conte
 import { courseMembersRoutes } from './modules/courses/presentation/course-members.routes'
 import { courseRoutes } from './modules/courses/presentation/course.routes'
 import { inviteRoutes } from './modules/invites/presentation/invite.routes'
+import { adaptRoutes } from './modules/learning/presentation/adapt.routes'
 import { learningRoutes } from './modules/learning/presentation/learning.routes'
 import { memoryRoutes } from './modules/memory/presentation/memory.routes'
 import { tutorThreadRoutes } from './modules/memory/presentation/tutor-thread.routes'
@@ -31,6 +32,7 @@ export const api = createOpenApiApp()
   .route('/', programRoutes)
   .route('/', learningRoutes)
   .route('/', practiceRoutes)
+  .route('/', adaptRoutes)
   .route('/', aiConfigRoutes)
   .route('/', aiChatRoutes)
   .route('/', memoryRoutes)

@@ -113,4 +113,79 @@ describe('ai-prompt.policy', () => {
     expect(review).toContain('recall of lesson concepts')
     expect(review).toContain('practice-exercise')
   })
+
+  it('diagnostic recommendation offers a diagnostic without claiming mastery', () => {
+    const text = buildAiSystemPrompts({
+      mode: 'tutor',
+      activityMode: 'review',
+      adaptiveRecommendation: {
+        concept: 'be verb',
+        kind: 'diagnostic',
+        difficulty: 'standard',
+        reasonCode: 'insufficient_evidence',
+        dueAt: 0,
+        unaidedStreak: 0,
+      },
+    }).join('\n')
+    expect(text).toContain('diagnostic')
+    expect(text).toContain('be verb')
+    expect(text).toContain('insufficient_evidence')
+    expect(text).toContain('do not claim mastery')
+    expect(text).not.toContain('targeted_review')
+  })
+
+  it('targeted and stretch recommendations target the concept at their difficulty tier', () => {
+    const targeted = buildAiSystemPrompts({
+      mode: 'tutor',
+      activityMode: 'review',
+      adaptiveRecommendation: {
+        concept: 'third-person agreement',
+        kind: 'targeted_review',
+        difficulty: 'foundational',
+        reasonCode: 'recent_mistake',
+        dueAt: 0,
+        unaidedStreak: 0,
+      },
+    }).join('\n')
+    expect(targeted).toContain('targeted_review')
+    expect(targeted).toContain('foundational')
+    expect(targeted).toContain('third-person agreement')
+    expect(targeted).toContain('recent_mistake')
+
+    const stretch = buildAiSystemPrompts({
+      mode: 'tutor',
+      activityMode: 'review',
+      adaptiveRecommendation: {
+        concept: 'be verb',
+        kind: 'progressive_challenge',
+        difficulty: 'stretch',
+        reasonCode: 'ready_for_stretch',
+        dueAt: 0,
+        unaidedStreak: 2,
+      },
+    }).join('\n')
+    expect(stretch).toContain('progressive_challenge')
+    expect(stretch).toContain('stretch')
+    expect(stretch).toContain('be verb')
+  })
+
+  it('ignores adaptive recommendations outside tutor review mode', () => {
+    const recommendation = {
+      concept: 'be verb',
+      kind: 'diagnostic' as const,
+      difficulty: 'standard' as const,
+      reasonCode: 'insufficient_evidence' as const,
+      dueAt: 0,
+      unaidedStreak: 0,
+    }
+    expect(
+      buildAiSystemPrompts({ mode: 'tutor', activityMode: 'practice', adaptiveRecommendation: recommendation }).join('\n'),
+    ).not.toContain('Adaptive recommendation')
+    expect(
+      buildAiSystemPrompts({ mode: 'author', activityMode: 'review', adaptiveRecommendation: recommendation }).join('\n'),
+    ).not.toContain('Adaptive recommendation')
+    expect(buildAiSystemPrompts({ mode: 'tutor', activityMode: 'review' }).join('\n')).not.toContain(
+      'Adaptive recommendation',
+    )
+  })
 })

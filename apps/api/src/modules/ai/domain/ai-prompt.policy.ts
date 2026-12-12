@@ -1,4 +1,6 @@
-import type { TutorActivityMode } from '@learnia/domain'
+import type { AdaptiveRecommendation, TutorActivityMode } from '@learnia/domain'
+
+export type { AdaptiveRecommendation }
 
 export type AiChatMode = 'tutor' | 'author'
 export type TutorStyle = 'socratic' | 'qa'
@@ -50,6 +52,26 @@ function activityModePrompt(mode: Exclude<TutorActivityMode, 'chat'>): string {
   )
 }
 
+const escapeAdaptiveText = (text: string) =>
+  text.replace(/<(\s*\/?\s*(?:adaptive_recommendation))/gi, '&lt;$1').slice(0, 200)
+
+/**
+ * Bounded adaptive-review block for tutor review turns; null when there is no
+ * recommendation. A diagnostic offers evidence gathering without claiming
+ * mastery; other kinds target the concept at the recommendation's tier.
+ */
+export function formatAdaptiveRecommendation(
+  recommendation?: AdaptiveRecommendation | null,
+): string | null {
+  if (!recommendation) return null
+  const concept = escapeAdaptiveText(recommendation.concept)
+  const head = `Adaptive recommendation: ${recommendation.kind} for "${concept}" at ${recommendation.difficulty} difficulty (reason: ${recommendation.reasonCode}).`
+  if (recommendation.kind === 'diagnostic') {
+    return `${head} Offer a diagnostic exercise on this concept to gather evidence; do not claim mastery and do not skip the diagnostic.`
+  }
+  return `${head} Target this concept unaided first, then explain; keep the exercise at the ${recommendation.difficulty} tier.`
+}
+
 export type LearnerMemoryContext = {
   preferences: readonly { topicKey: string; content: string; source: string }[]
   snippets: readonly string[]
@@ -89,6 +111,8 @@ export function buildAiSystemPrompts(params: {
   lessonReference?: boolean
   /** Bounded recalled learner memory (tutor mode only); injected as untrusted data. */
   learnerMemory?: LearnerMemoryContext | null
+  /** Next adaptive recommendation (tutor review only); injected as bounded guidance. */
+  adaptiveRecommendation?: AdaptiveRecommendation | null
 }): string[] {
   const prompts: string[] = [
     'You are Learnia AI, an assistant for a self-hosted structured learning platform.',
@@ -110,6 +134,11 @@ export function buildAiSystemPrompts(params: {
 
   if (params.mode === 'tutor' && params.activityMode && params.activityMode !== 'chat') {
     prompts.push(activityModePrompt(params.activityMode))
+  }
+
+  if (params.mode === 'tutor' && params.activityMode === 'review') {
+    const adaptiveBlock = formatAdaptiveRecommendation(params.adaptiveRecommendation)
+    if (adaptiveBlock) prompts.push(adaptiveBlock)
   }
 
   if (params.courseId) {

@@ -24,6 +24,7 @@ import {
   assertCanReadCourse,
 } from '../../courses/domain/course.policy'
 import { createCourseRepository } from '../../courses/infrastructure/course.repository'
+import { loadAdaptivePlan } from '../../learning/infrastructure/adapt.repository'
 import { createLearningRepository } from '../../learning/infrastructure/learning.repository'
 import { createLearniaTools } from '../../mcp/presentation/learnia-tools'
 import { createMemoryService } from '../../memory/application/memory.service'
@@ -165,6 +166,21 @@ export const aiChatRoutes = createOpenApiApp().openapi(
       }
     }
 
+    // Best-effort adaptive plan in tutor review mode; a failure never blocks tutoring.
+    let adaptiveRecommendation: Awaited<ReturnType<typeof loadAdaptivePlan>>['nextRecommendation'] = null
+    if (body.mode === 'tutor' && body.activityMode === 'review' && body.courseId && c.env.DB) {
+      try {
+        const plan = await loadAdaptivePlan(c.env.DB, {
+          userId: authUser.id,
+          courseId: body.courseId,
+          lessonId: body.lessonId,
+        })
+        adaptiveRecommendation = plan.nextRecommendation
+      } catch {
+        adaptiveRecommendation = null
+      }
+    }
+
     const threadId = body.threadId ?? crypto.randomUUID()
     const goSessionId = isOpenCodeGo(resolved.provider, resolved.baseUrl)
       ? await openCodeGoSessionId(authUser.id, threadId, [body.mode, body.courseId, body.lessonId])
@@ -193,6 +209,7 @@ export const aiChatRoutes = createOpenApiApp().openapi(
         lessonId: body.lessonId,
         lessonReference: lessonTurns !== null,
         learnerMemory,
+        adaptiveRecommendation,
       }),
       tools: [...tools],
       agentLoopStrategy: maxIterations(8),
