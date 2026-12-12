@@ -104,6 +104,7 @@ What each route holds; routes follow `docs/architecture.md`.
 - Breadcrumb ("Course / Module / Lesson N / M", see Shell: Reading mode), title in `type-title`, prose. "Mark as completed" and previous/next close the text.
 - The margin (from `xl`), top to bottom: the full course outline (current lesson in `signal`, done items `✓`), the tutor (Guide / Direct) and "Edit in Studio", then personal notes. The outline appears once per screen: the margin from `xl`, the breadcrumb lists below it.
 - The tutor opens locally with the lesson title and three starters. The composer keeps the learner's chosen style and draft when a starter sends its own prompt.
+- Recovery keeps the question in place: Stop or a failure leaves the draft alone, labels any cut-off text "Partial answer" and offers "Try again", which resends that same turn in the style it was first sent in. Scrolling up to an earlier answer is never undone by streaming text; "Jump to latest" appears instead. Draft, style and turns survive closing the panel on the same lesson; another lesson starts fresh.
 
 ### Quiz
 
