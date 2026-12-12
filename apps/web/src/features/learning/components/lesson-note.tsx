@@ -60,7 +60,7 @@ export function LessonNote({
   })
 
   return (
-    <section className="flex flex-col gap-6 pt-4">
+    <section className="flex flex-col gap-6">
       <h2 className={headingClassName}>{m.learning_notes()}</h2>
       {quote ? (
         <figure className="flex flex-col gap-2">
@@ -77,7 +77,7 @@ export function LessonNote({
           <Textarea
             {...control}
             ref={editor}
-            className="min-h-40"
+            className="min-h-40 xl:min-h-64"
             maxLength={50_000}
             value={draft ?? note.contentMarkdown}
             onChange={(event) => setDraft(event.target.value)}
@@ -85,18 +85,19 @@ export function LessonNote({
         )}
       </Field>
       {save.error ? <InlineError error={save.error} /> : null}
-      <div className="flex items-center gap-4">
+      <div className="flex items-center justify-between gap-4">
+        <span role="status" className="text-sm text-muted-foreground">
+          {dirty ? m.learning_notes_unsaved() : save.isSuccess ? m.learning_notes_saved() : null}
+        </span>
         <Button
           variant="outline"
+          size="sm"
           disabled={!dirty || save.isPending}
           aria-busy={save.isPending}
           onClick={() => save.mutate(draft ?? '')}
         >
           {m.learning_notes_save()}
         </Button>
-        <span role="status" className="text-sm text-muted-foreground">
-          {dirty ? m.learning_notes_unsaved() : save.isSuccess ? m.learning_notes_saved() : null}
-        </span>
       </div>
     </section>
   )

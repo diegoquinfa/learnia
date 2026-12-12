@@ -62,7 +62,7 @@ export function TutorPanel({ available, ...props }: TutorProps & { available: bo
     <>
       <Button variant="outline" size="sm" disabled>
         <SparklesIcon aria-hidden />
-        {m.learning_tutor()}
+        {m.learning_tutor_open()}
       </Button>
       <p className="text-sm text-muted-foreground">
         {m.learning_tutor_unavailable()}{' '}
@@ -262,7 +262,7 @@ function Tutor({
       <SheetTrigger asChild>
         <Button variant="outline" size="sm">
           <SparklesIcon aria-hidden />
-          {m.learning_tutor()}
+          {m.learning_tutor_open()}
         </Button>
       </SheetTrigger>
       <SheetContent
