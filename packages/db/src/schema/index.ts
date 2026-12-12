@@ -9,6 +9,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 
+export * from './adapt.schema'
 export * from './auth.schema'
 export * from './memory.schema'
 export * from './oauth.schema'

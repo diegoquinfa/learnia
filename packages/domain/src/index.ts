@@ -1,5 +1,22 @@
 export { DomainError, ERROR_CODES, type ErrorCode, type ErrorParams } from './errors'
 export {
+  SPACED_INTERVAL_DAYS,
+  adaptivePlanSchema,
+  adaptiveReasonCodeSchema,
+  adaptiveRecommendationKindSchema,
+  adaptiveRecommendationSchema,
+  buildAdaptivePlan,
+  difficultyTierSchema,
+  reviewSkipSchema,
+  type AdaptivePlan,
+  type AdaptiveReasonCode,
+  type AdaptiveRecommendation,
+  type AdaptiveRecommendationKind,
+  type BuildAdaptivePlanInput,
+  type DifficultyTier,
+  type ReviewSkip,
+} from './adapt'
+export {
   evaluateMemoryCandidate,
   memoryCaptureModeSchema,
   memoryKindSchema,
