@@ -20,11 +20,13 @@ import {
 import { createCourseRepository } from '../../courses/infrastructure/course.repository'
 import { createLearningRepository } from '../../learning/infrastructure/learning.repository'
 import { createLearniaTools } from '../../mcp/presentation/learnia-tools'
+import { buildTutorContext } from '../application/build-tutor-context'
 import { resolveAiProviderConfig } from '../application/resolve-ai-provider'
 import {
   buildAiSystemPrompts,
   selectInAppChatTools,
 } from '../domain/ai-prompt.policy'
+import { attachLessonReference } from '../domain/tutor-context.policy'
 import { createAiTextAdapter } from '../infrastructure/ai-adapter.factory'
 import { isOpenCodeGo, openCodeGoSessionId } from '../infrastructure/opencode-go'
 
@@ -116,6 +118,20 @@ export const aiChatRoutes = createOpenApiApp().openapi(
       throw new DomainError(ERROR_CODES.AI_NOT_CONFIGURED, 400)
     }
 
+    // Access and membership are checked above; author mode keeps its tool-only context.
+    const tutorContext =
+      body.mode === 'tutor' && body.courseId && body.lessonId
+        ? await buildTutorContext(
+            createCourseRepository(c.env.DB),
+            body.courseId,
+            body.lessonId,
+          )
+        : null
+    // Evidence rides in the latest learner turn as reference data, never in system prompts.
+    const lessonTurns = tutorContext
+      ? attachLessonReference(body.messages, tutorContext.evidence.text)
+      : null
+
     const threadId = body.threadId ?? crypto.randomUUID()
     const goSessionId = isOpenCodeGo(resolved.provider, resolved.baseUrl)
       ? await openCodeGoSessionId(authUser.id, threadId, [body.mode, body.courseId, body.lessonId])
@@ -134,13 +150,14 @@ export const aiChatRoutes = createOpenApiApp().openapi(
 
     const stream = chat({
       adapter,
-      messages: body.messages as ModelMessage[],
+      messages: (lessonTurns ?? body.messages) as ModelMessage[],
       threadId,
       systemPrompts: buildAiSystemPrompts({
         mode: body.mode,
         tutorStyle: body.mode === 'tutor' ? body.tutorStyle : undefined,
         courseId: body.courseId,
         lessonId: body.lessonId,
+        lessonReference: lessonTurns !== null,
       }),
       tools: [...tools],
       agentLoopStrategy: maxIterations(8),
