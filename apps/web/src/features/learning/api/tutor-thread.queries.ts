@@ -22,7 +22,10 @@ export type TutorThread = {
   status: 'active' | 'archived'
   createdAt: string
   updatedAt: string
+  /** The latest page of messages, oldest first. */
   messages: TutorThreadMessage[]
+  /** Older messages exist before the first one returned. */
+  hasMore: boolean
 }
 
 export type AppendThreadMessage = {
@@ -31,9 +34,13 @@ export type AppendThreadMessage = {
   style?: string
   activityMode?: TutorActivityMode
   metadata?: Record<string, unknown>
+  /** The turn's question id; a retried append stores the turn once. */
+  turnId?: string
 }
 
 export type AppendTutorThreadInput = {
+  /** The conversation this turn belongs to; the server rejects it once reset or deleted. */
+  threadId?: string
   title?: string
   messages: AppendThreadMessage[]
 }
@@ -41,8 +48,14 @@ export type AppendTutorThreadInput = {
 export const tutorThreadPath = (courseId: string, lessonId: string) =>
   `${lessonPath(courseId, lessonId)}/tutor/thread` as const
 
-export const fetchTutorThread = (courseId: string, lessonId: string) =>
-  api.get<{ thread: TutorThread | null }>(tutorThreadPath(courseId, lessonId))
+const withThreadId = (threadId?: string) =>
+  threadId ? `?threadId=${encodeURIComponent(threadId)}` : ''
+
+/** The active thread with its latest messages, or the page before a position. */
+export const fetchTutorThread = (courseId: string, lessonId: string, before?: number) =>
+  api.get<{ thread: TutorThread | null }>(
+    `${tutorThreadPath(courseId, lessonId)}${before === undefined ? '' : `?before=${before}`}`,
+  )
 
 export const tutorThreadQuery = (courseId: string, lessonId: string) =>
   queryOptions({
@@ -75,13 +88,29 @@ export async function appendTutorThreadMessages(
   return result
 }
 
+/** Archives the active thread and retires `threadId`, so its late turns are rejected. */
 export async function resetTutorThread(
   queryClient: QueryClient,
   courseId: string,
   lessonId: string,
+  threadId?: string,
 ) {
   const result = await api.post<{ archived: true; thread: TutorThread | null }>(
-    `${tutorThreadPath(courseId, lessonId)}/reset`,
+    `${tutorThreadPath(courseId, lessonId)}/reset${withThreadId(threadId)}`,
+  )
+  await invalidateTutorThread(queryClient, courseId, lessonId)
+  return result
+}
+
+/** Deletes every conversation in this lesson; personal memories are a separate store. */
+export async function deleteTutorHistory(
+  queryClient: QueryClient,
+  courseId: string,
+  lessonId: string,
+  threadId?: string,
+) {
+  const result = await api.delete<{ deleted: number }>(
+    `${tutorThreadPath(courseId, lessonId)}/history${withThreadId(threadId)}`,
   )
   await invalidateTutorThread(queryClient, courseId, lessonId)
   return result

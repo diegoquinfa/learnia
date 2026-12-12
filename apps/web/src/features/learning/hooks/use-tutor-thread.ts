@@ -1,8 +1,9 @@
 import type { TutorActivityMode } from '@learnia/domain'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   appendTutorThreadMessages,
+  deleteTutorHistory,
   fetchTutorThread,
   resetTutorThread,
   type TutorThread,
@@ -39,92 +40,225 @@ export function threadToMessages(thread: TutorThread | null): ThreadChatMessage[
     }))
 }
 
-export function useTutorThread({
+export function useTutorThread<Message extends ChatLike>({
   courseId,
   lessonId,
+  conversationId,
+  onRotate,
   messages,
   setMessages,
   persistEnabled,
+  partials,
   turnStyles,
   turnModes,
+  perTurn = [],
 }: {
   courseId: string
   lessonId: string
-  messages: readonly ChatLike[]
-  setMessages: (messages: ThreadChatMessage[]) => void
+  /** The local conversation; it names the thread its first turn creates. */
+  conversationId: string
+  /** Starts a fresh local conversation under a new id. */
+  onRotate: (conversationId: string) => void
+  messages: readonly Message[]
+  setMessages: (messages: (Message | ThreadChatMessage)[]) => void
   persistEnabled: boolean
-  turnStyles: ReadonlyMap<string, string>
-  turnModes: ReadonlyMap<string, TutorActivityMode>
+  /** Answers cut by Stop or a failure: never stored as completed turns. */
+  partials: Set<string>
+  turnStyles: Map<string, string>
+  turnModes: Map<string, TutorActivityMode>
+  /** Other per-turn state, cleared with these when the conversation is replaced. */
+  perTurn?: { clear: () => void }[]
 }) {
   const queryClient = useQueryClient()
   const restoredFor = useRef('')
+  // Questions already stored (or restored), so each turn is appended once.
   const persisted = useRef<Set<string>>(new Set())
+  // The server thread this conversation writes to.
+  const threadId = useRef(conversationId)
+  // Whether that thread is known to hold this conversation (restored or written to). Only a
+  // provisional id may join the thread that won the race to be the lesson's active one.
+  const confirmed = useRef(false)
+  // Bumped when the conversation is replaced; late results of the old one are ignored.
+  const epoch = useRef(0)
+  const latest = useRef(messages)
+  latest.current = messages
+  const oldest = useRef<number | undefined>(undefined)
+  // Nothing is stored before the restore says which thread this conversation continues.
+  const [ready, setReady] = useState(false)
+  const [hasEarlier, setHasEarlier] = useState(false)
+  const [resetFailed, setResetFailed] = useState(false)
+  // A save the server refused for good: writing pauses and the turns stay until the learner picks.
+  const [syncFailed, setSyncFailed] = useState(false)
+  const [reloads, setReloads] = useState(0)
+
+  const remember = (thread: TutorThread | null, restored: ThreadChatMessage[]) => {
+    for (const message of restored) persisted.current.add(message.id)
+    oldest.current = thread?.messages[0]?.position
+    setHasEarlier(thread?.hasMore ?? false)
+  }
 
   // Restore is a plain read: reopening costs no inference call.
   useEffect(() => {
-    const key = `${courseId}\0${lessonId}`
+    const key = `${courseId}\0${lessonId}\0${reloads}`
     if (restoredFor.current === key) return
     restoredFor.current = key
+    const started = epoch.current
     void (async () => {
       try {
         const { thread } = await fetchTutorThread(courseId, lessonId)
+        if (started !== epoch.current) return
+        if (thread) {
+          threadId.current = thread.id
+          confirmed.current = true
+        }
         const restored = threadToMessages(thread)
-        for (const message of restored) persisted.current.add(message.id)
-        if (restored.length > 0) setMessages(restored)
+        remember(thread, restored)
+        // A turn the learner started meanwhile stays, after the restored history.
+        const ids = new Set(restored.map(({ id }) => id))
+        if (restored.length > 0) {
+          setMessages([...restored, ...latest.current.filter(({ id }) => !ids.has(id))])
+        }
       } catch {
         // Best-effort: tutoring works even when the thread cannot be restored.
+      } finally {
+        setReady(true)
       }
     })()
-  }, [courseId, lessonId])
+  }, [courseId, lessonId, reloads])
 
   // Persist each completed user+assistant pair once, without blocking tutoring.
   useEffect(() => {
-    if (!persistEnabled) return
+    if (!persistEnabled || !ready || syncFailed) return
     const fresh: { user: ChatLike; assistant: ChatLike }[] = []
     for (let i = 1; i < messages.length; i++) {
       const assistant = messages[i]!
       const user = messages[i - 1]!
       if (user.role !== 'user' || assistant.role !== 'assistant') continue
-      if (persisted.current.has(assistant.id)) continue
+      if (persisted.current.has(user.id) || partials.has(assistant.id)) continue
       if (!textOf(user).trim() || !textOf(assistant).trim()) continue
       fresh.push({ user, assistant })
     }
     if (fresh.length === 0) return
-    for (const { assistant } of fresh) persisted.current.add(assistant.id)
-    void (async () => {
+    for (const { user } of fresh) persisted.current.add(user.id)
+    const started = epoch.current
+    const turn = (id: string) => ({
+      turnId: id,
+      ...(turnStyles.get(id) ? { style: turnStyles.get(id) } : {}),
+      ...(turnModes.get(id) ? { activityMode: turnModes.get(id) } : {}),
+    })
+    const turns = fresh.flatMap(({ user, assistant }) => [
+      { role: 'user' as const, content: textOf(user), ...turn(user.id) },
+      { role: 'assistant' as const, content: textOf(assistant), ...turn(user.id) },
+    ])
+    const save = async (canJoin: boolean): Promise<void> => {
+      const sent = threadId.current
       try {
         await appendTutorThreadMessages(queryClient, courseId, lessonId, {
-          messages: fresh.flatMap(({ user, assistant }) => [
-            {
-              role: 'user' as const,
-              content: textOf(user),
-              ...(turnStyles.get(user.id) ? { style: turnStyles.get(user.id) } : {}),
-              ...(turnModes.get(user.id) ? { activityMode: turnModes.get(user.id) } : {}),
-            },
-            {
-              role: 'assistant' as const,
-              content: textOf(assistant),
-              ...(turnStyles.get(user.id) ? { style: turnStyles.get(user.id) } : {}),
-              ...(turnModes.get(user.id) ? { activityMode: turnModes.get(user.id) } : {}),
-            },
-          ]),
+          threadId: sent,
+          messages: turns,
         })
-      } catch {
-        for (const { assistant } of fresh) persisted.current.delete(assistant.id)
+        if (threadId.current === sent) confirmed.current = true
+      } catch (failure) {
+        // A replaced conversation's late result is dropped; the server never stored it anywhere new.
+        if (started !== epoch.current) return
+        const { status, params } = failure as { status?: number; params?: Record<string, unknown> }
+        const unsaved = () => fresh.forEach(({ user }) => persisted.current.delete(user.id))
+        // Offline or a server error: retried with the next completed turn.
+        if (status !== 409) return unsaved()
+        // Two first opens: a provisional id joins the winner once. An archived or retired thread
+        // is never "active", so the server refuses it even if the winner is reset meanwhile.
+        const winner = params?.activeThreadId
+        if (canJoin && threadId.current === sent && !confirmed.current) {
+          if (params?.reason === 'thread_conflict' && typeof winner === 'string') {
+            threadId.current = winner
+          }
+        }
+        // A sibling save may already have joined the winner.
+        if (canJoin && threadId.current !== sent) return save(false)
+        unsaved()
+        setSyncFailed(true)
       }
-    })()
-  }, [messages, persistEnabled, courseId, lessonId])
+    }
+    void save(true)
+  }, [messages, persistEnabled, ready, syncFailed, courseId, lessonId])
+
+  const rotate = () => {
+    const next = crypto.randomUUID()
+    epoch.current += 1
+    threadId.current = next
+    confirmed.current = false
+    setSyncFailed(false)
+    persisted.current.clear()
+    for (const turns of [partials, turnStyles, turnModes, ...perTurn]) turns.clear()
+    oldest.current = undefined
+    setHasEarlier(false)
+    setMessages([])
+    onRotate(next)
+  }
 
   /** Archive the active thread only; personal memories are a separate store. */
   const resetConversation = async () => {
+    setResetFailed(false)
     try {
-      await resetTutorThread(queryClient, courseId, lessonId)
+      await resetTutorThread(queryClient, courseId, lessonId, threadId.current)
     } catch {
+      setResetFailed(true)
       return
     }
-    persisted.current.clear()
-    setMessages([])
+    rotate()
   }
 
-  return { resetConversation }
+  /** Deletes every conversation in this lesson; failures reach the confirming dialog. */
+  const deleteHistory = async () => {
+    await deleteTutorHistory(queryClient, courseId, lessonId, threadId.current)
+    setResetFailed(false)
+    rotate()
+  }
+
+  /** Prepends the page before the oldest loaded message of this thread. */
+  const loadEarlier = async () => {
+    const started = epoch.current
+    const before = oldest.current
+    if (before === undefined) return
+    // Claim the cursor synchronously so repeated clicks cannot prepend the same page.
+    oldest.current = undefined
+    try {
+      const { thread } = await fetchTutorThread(courseId, lessonId, before)
+      if (started !== epoch.current) return
+      if (thread?.id !== threadId.current) {
+        setHasEarlier(false)
+        return
+      }
+      const earlier = threadToMessages(thread)
+      remember(thread, earlier)
+      setMessages([...earlier, ...latest.current])
+    } catch {
+      if (started === epoch.current) oldest.current = before
+    }
+  }
+
+  /** Keeps the chat and writes its unsaved turns to a brand-new thread, never the refused one. */
+  const saveAsNew = () => {
+    threadId.current = crypto.randomUUID()
+    confirmed.current = false
+    setSyncFailed(false)
+  }
+
+  /** Drops the unsaved turns and shows what the server holds for this lesson. */
+  const reloadSaved = () => {
+    rotate()
+    setReady(false)
+    setReloads((count) => count + 1)
+  }
+
+  return {
+    resetConversation,
+    resetFailed,
+    deleteHistory,
+    hasEarlier,
+    loadEarlier,
+    syncFailed,
+    saveAsNew,
+    reloadSaved,
+  }
 }

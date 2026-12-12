@@ -109,6 +109,9 @@ const OWN = new Set([
   'SaveToNotesButton',
   'FocusChip',
   'PassageUsed',
+  'TutorEarlierMessages',
+  'TutorThreadControls',
+  'TutorTurnStatus',
 ])
 
 type PanelProps = Parameters<typeof TutorPanel>[0]

@@ -1,5 +1,4 @@
 import {
-  ERROR_CODES,
   tutorActivityModeSchema,
   tutorFocusSchema,
   type LessonProjection,
@@ -12,10 +11,8 @@ import { useChat } from '@tanstack/ai-react'
 import { Link } from '@tanstack/react-router'
 import { SparklesIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { errorMessage } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
 import { Sheet, SheetContent, SheetTrigger } from '#/shared/ui/dialog'
-import { InlineError } from '#/shared/ui/feedback'
 import { Field } from '#/shared/ui/field'
 import { Textarea } from '#/shared/ui/input'
 import { Markdown } from '#/shared/ui/markdown'
@@ -28,16 +25,12 @@ import {
   type TutorStyle,
 } from '../lib/tutor-request'
 import { focusLabel, sameFocus } from '../lib/tutor-focus'
-import {
-  buildPracticeEventId,
-  parsePracticeExercises,
-  segmentsText,
-} from '../lib/tutor-practice'
+import { buildPracticeEventId, parsePracticeExercises, segmentsText } from '../lib/tutor-practice'
 import type { TutorStarter } from '../lib/tutor-starters'
 import { useTutorThread } from '../hooks/use-tutor-thread'
 import { StyleToggle, TutorActivityBar } from './tutor-activity-bar'
 import { TutorAdaptiveCard } from './tutor-adaptive-card'
-import { TutorMemorySheet } from './tutor-memory-sheet'
+import { TutorEarlierMessages, TutorThreadControls, TutorTurnStatus } from './tutor-panel-thread'
 import { SaveToNotesButton, TutorPracticeExercise } from './tutor-practice-exercise'
 import { FocusChip, focusText, isFocusError, PassageUsed } from './tutor-source'
 import { TutorWelcome } from './tutor-welcome'
@@ -117,7 +110,8 @@ function Tutor({
   const composer = useRef<HTMLTextAreaElement>(null)
   const [tutorStyle, setTutorStyle] = useState<TutorStyle>('socratic')
   const [activityMode, setActivityMode] = useState<TutorActivityMode>('chat')
-  const [conversationId] = useState(() => crypto.randomUUID())
+  // Replaced on New conversation or history deletion: a fresh chat client and server thread.
+  const [conversationId, setConversationId] = useState<string>(() => crypto.randomUUID())
   // The style each question was first sent in: reload() resends only the chat-level props.
   const [turnStyles] = useState(() => new Map<string, TutorStyle>())
   // Likewise the activity mode: a retry resends the mode the turn started in.
@@ -175,14 +169,21 @@ function Tutor({
     },
     onFinish: () => void queryClient.invalidateQueries({ queryKey: learningKeys.all }),
   })
-  const { resetConversation } = useTutorThread({
+  const thread = useTutorThread({
     courseId,
     lessonId,
+    conversationId,
+    onRotate: (id) => {
+      setStopped(false)
+      setConversationId(id)
+    },
     messages,
     setMessages,
     persistEnabled: !isLoading && !error && !stopped,
+    partials,
     turnStyles,
     turnModes,
+    perTurn: [turnFocus, sources, rejected],
   })
   // A rejected question comes back in the composer; drop its turn before any new send.
   const dropRejected = () => {
@@ -284,6 +285,7 @@ function Tutor({
             {messages.length === 0 && !isLoading ? (
               <TutorWelcome lessonTitle={lessonTitle} onStart={start} />
             ) : null}
+            <TutorEarlierMessages thread={thread} />
             <div aria-live="polite" aria-busy={isLoading} className="flex flex-col gap-8">
               {messages.map((message, index) => {
                 const text = messageText(message)
@@ -344,7 +346,11 @@ function Tutor({
                           activityMode={turnMode}
                           disabled={isLoading}
                           // An answered exercise continues the session in its own turn's mode.
-                          onSubmitted={(answer) => { setStopped(false); dropRejected(); void sendMessage(answer, { body: { activityMode: turnMode } }) }}
+                          onSubmitted={(answer) => {
+                            setStopped(false)
+                            dropRejected()
+                            void sendMessage(answer, { body: { activityMode: turnMode } })
+                          }}
                         />
                       ),
                     )}
@@ -371,25 +377,7 @@ function Tutor({
                 </p>
               ) : null}
             </div>
-            {error ? (
-              // A rejected passage is reselected, never retried as it was.
-              <InlineError onRetry={isFocusError(error) ? undefined : retry}>
-                {Object.hasOwn(ERROR_CODES, error.message)
-                  ? errorMessage(error)
-                  : m.learning_tutor_error()}
-                {isFocusError(error) ? ` ${m.learning_tutor_source_reselect()}` : null}
-              </InlineError>
-            ) : stopped && !isLoading ? (
-              <div
-                role="status"
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground"
-              >
-                <span>{m.learning_tutor_stopped()}</span>
-                <Button variant="outline" size="sm" onClick={retry}>
-                  {m.common_retry()}
-                </Button>
-              </div>
-            ) : null}
+            <TutorTurnStatus error={error} stopped={stopped && !isLoading} onRetry={retry} />
           </div>
         </div>
         <form
@@ -399,7 +387,17 @@ function Tutor({
             send()
           }}
         >
-          <TutorAdaptiveCard courseId={courseId} lessonId={lessonId} disabled={isLoading} onStart={(prompt) => { setActivityMode('review'); setStopped(false); dropRejected(); void sendMessage(prompt, { body: { activityMode: 'review' } }) }} />
+          <TutorAdaptiveCard
+            courseId={courseId}
+            lessonId={lessonId}
+            disabled={isLoading}
+            onStart={(prompt) => {
+              setActivityMode('review')
+              setStopped(false)
+              dropRejected()
+              void sendMessage(prompt, { body: { activityMode: 'review' } })
+            }}
+          />
           {reading?.isConnected ? (
             <Button
               variant="outline"
@@ -452,12 +450,7 @@ function Tutor({
               />
             )}
           </Field>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void resetConversation()}>
-              {m.learning_tutor_new_conversation()}
-            </Button>
-            <TutorMemorySheet courseId={courseId} />
-          </div>
+          <TutorThreadControls courseId={courseId} thread={thread} />
           <TutorActivityBar value={activityMode} onChange={setActivityMode} />
           <div className="flex items-center justify-between gap-3">
             <StyleToggle value={tutorStyle} onChange={setTutorStyle} />
