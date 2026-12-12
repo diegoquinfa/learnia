@@ -282,6 +282,34 @@ describe('deriveReviewState', () => {
       ['lesson2', 'third-person agreement'],
     ])
   })
+
+  it('normalizes concept casing and whitespace when deriving review states', () => {
+    const states = deriveReviewState([
+      evidence({
+        id: 'a',
+        sourceEventId: 'a',
+        concept: '  Be   Verb ',
+        outcome: 'incorrect',
+        createdAt: 1,
+      }),
+      evidence({
+        id: 'b',
+        sourceEventId: 'b',
+        concept: 'be verb',
+        outcome: 'correct',
+        createdAt: 2,
+      }),
+    ])
+    expect(states).toEqual([
+      expect.objectContaining({
+        concept: 'be verb',
+        state: 'mastered',
+        scoredAttempts: 2,
+        correctAttempts: 1,
+        incorrectAttempts: 1,
+      }),
+    ])
+  })
 })
 
 describe('parseExercisePayload', () => {

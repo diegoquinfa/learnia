@@ -1,4 +1,5 @@
 import { parseExercisePayload, type Exercise, type PracticeOutcome } from '@learnia/domain'
+import { m } from '@learnia/i18n/messages'
 
 export type PracticeSegment =
   | { kind: 'text'; text: string }
@@ -24,11 +25,12 @@ export function practiceSourceEventId(messageId: string, index: number): string 
   return `${base}${suffix}`
 }
 
-const EXERCISE_BLOCK = /```practice-exercise\s*\n?([\s\S]*?)```/g
-const EXERCISE_OPENING = /```practice-exercise(?![\w-])/g
 /** Any fenced block, so a `json` or unlabelled fence can also carry an exercise. */
 const FENCED_BLOCK = /```([\w-]*)[^\S\n]*\n?([\s\S]*?)```/g
+const CANDIDATE_OPENING = /```(practice-exercise|json|)(?![\w-])[^\S\n]*\n?/g
 const CANDIDATE_LANGUAGES = new Set(['practice-exercise', 'json', ''])
+const PARTIAL_EXERCISE_SIGNAL =
+  /"(?:type|prompt|question|statement|instruction|front|back|options|acceptedAnswers|correctIndex|correctAnswer|answers|hint)"/
 
 /** Keys only an exercise payload carries, so ordinary JSON blocks stay plain text. */
 const EXERCISE_KEYS = [
@@ -65,11 +67,24 @@ function readExercise(body: string, fallbackId: string, labelled: boolean): Exer
   return parseExercisePayload(raw, fallbackId).data
 }
 
-/** Index of an opening fence with no closing fence (streaming or stopped mid-block), else -1. */
+/** Index of an unclosed exercise fence (streaming or stopped mid-block), else -1. */
 function pendingExerciseStart(text: string): number {
-  const closed = new Set([...text.matchAll(EXERCISE_BLOCK)].map((match) => match.index))
-  for (const match of text.matchAll(EXERCISE_OPENING)) {
-    if (!closed.has(match.index)) return match.index
+  const closed = new Set([...text.matchAll(FENCED_BLOCK)].map((match) => match.index))
+  // Skip closing fences (every matched closing ``` starts after a closed block).
+  const closedRanges = [...text.matchAll(FENCED_BLOCK)].map((match) => [
+    match.index,
+    match.index + match[0].length,
+  ] as const)
+  const insideClosed = (index: number) =>
+    closedRanges.some(([start, end]) => index >= start && index < end)
+
+  for (const match of text.matchAll(CANDIDATE_OPENING)) {
+    const index = match.index
+    if (closed.has(index) || insideClosed(index)) continue
+    const language = match[1]!
+    if (language === 'practice-exercise') return index
+    const tail = text.slice(index + match[0].length)
+    if (PARTIAL_EXERCISE_SIGNAL.test(tail)) return index
   }
   return -1
 }
@@ -147,7 +162,10 @@ export function exerciseToNoteMarkdown(exercise: Exercise): string {
   } else if (exercise.type === 'gap_fill') {
     lines.push('', exercise.acceptedAnswers.join(' / '))
   } else if (exercise.type === 'true_false') {
-    lines.push('', exercise.correctAnswer ? 'True' : 'False')
+    lines.push(
+      '',
+      exercise.correctAnswer ? m.learning_tutor_practice_true() : m.learning_tutor_practice_false(),
+    )
   } else if (exercise.type === 'code_exercise') {
     lines.push('', '```' + exercise.language, exercise.starterCode, '```')
   }
@@ -175,39 +193,50 @@ const MAX_QUOTE_LENGTH = 500
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text)
 
 const outcomeText = (outcome: PracticeOutcome) =>
-  outcome === 'correct' ? 'correct' : outcome === 'incorrect' ? 'incorrect' : 'not graded'
+  outcome === 'correct'
+    ? m.learning_tutor_practice_outcome_correct()
+    : outcome === 'incorrect'
+      ? m.learning_tutor_practice_outcome_incorrect()
+      : m.learning_tutor_practice_outcome_unverified()
 
 /**
  * The learner turn an answered exercise sends back, so the tutor reacts to the
  * attempt instead of waiting for a typed message. The card is already in the
  * transcript, so only the answer and its outcome travel, clipped to stay
- * bounded. shortcut: English text, not a message catalogue entry; move it to
- * `@learnia/i18n` once the tutor turns are localized.
+ * bounded.
  */
 export function formatExerciseSubmission(
   exercise: Exercise,
   submission: ExerciseSubmission,
 ): string {
   const outcome = outcomeText(submission.outcome)
-  const hint = submission.hintUsed ? ' I used the hint.' : ''
+  const hintText = submission.hintUsed ? m.learning_tutor_practice_submit_used_hint() : ''
+  const hint = hintText ? ` ${hintText}` : ''
   const answer = clip(submission.text ?? '', MAX_ANSWER_LENGTH)
   if (exercise.type === 'multiple_choice') {
     const option = exercise.options[submission.selectedIndex ?? -1] ?? ''
-    return `I answered “${clip(option, MAX_QUOTE_LENGTH)}” — ${outcome}.${hint}`
+    return `${m.learning_tutor_practice_submit_answered_quoted({ answer: clip(option, MAX_QUOTE_LENGTH), outcome })}${hint}`
   }
   if (exercise.type === 'gap_fill') {
-    return `I answered “${clip(submission.text ?? '', MAX_QUOTE_LENGTH)}” — ${outcome}.${hint}`
+    return `${m.learning_tutor_practice_submit_answered_quoted({ answer: clip(submission.text ?? '', MAX_QUOTE_LENGTH), outcome })}${hint}`
   }
   if (exercise.type === 'true_false') {
-    return `I answered ${submission.value ? 'True' : 'False'} — ${outcome}.${hint}`
+    const value = submission.value
+      ? m.learning_tutor_practice_true()
+      : m.learning_tutor_practice_false()
+    return `${m.learning_tutor_practice_submit_answered_plain({ answer: value, outcome })}${hint}`
   }
   if (exercise.type === 'flashcard') {
-    const result = submission.known ? 'knew it' : 'need to review it'
-    return `Flashcard “${clip(exercise.front, MAX_QUOTE_LENGTH)}”: I ${result}.`
+    const front = clip(exercise.front, MAX_QUOTE_LENGTH)
+    return submission.known
+      ? m.learning_tutor_practice_submit_flashcard_known({ front })
+      : m.learning_tutor_practice_submit_flashcard_unknown({ front })
   }
   // Long free text ends the message, so the hint note takes its own line.
-  const note = hint && `\n\n${hint.trim()}`
-  if (exercise.type === 'open_response') return `My response:\n\n${answer}${note}`
+  const note = hintText ? `\n\n${hintText}` : ''
+  if (exercise.type === 'open_response') {
+    return `${m.learning_tutor_practice_submit_open_header()}\n\n${answer}${note}`
+  }
   const code = `\`\`\`${exercise.language}\n${answer}\n\`\`\``
-  return `My ${exercise.language} solution:\n\n${code}${note}`
+  return `${m.learning_tutor_practice_submit_code_header({ language: exercise.language })}\n\n${code}${note}`
 }

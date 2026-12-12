@@ -236,5 +236,17 @@
   "learning_tutor_adapt_prompt_review": "Repasa conmigo {concept}, empezando sin ayuda.",
   "learning_tutor_adapt_prompt_diagnostic": "Comienza un diagnóstico de {concept} para reunir evidencia.",
   "learning_tutor_adapt_caught_up": "Todo al día",
-  "learning_tutor_adapt_caught_up_note": "Nada vence ahora mismo."
+  "learning_tutor_adapt_caught_up_note": "Nada vence ahora mismo.",
+  "learning_tutor_practice_outcome_correct": "correcto",
+  "learning_tutor_practice_outcome_incorrect": "incorrecto",
+  "learning_tutor_practice_outcome_unverified": "sin calificación",
+  "learning_tutor_practice_submit_answered_quoted": "Respondí «{answer}» — {outcome}.",
+  "learning_tutor_practice_submit_answered_plain": "Respondí {answer} — {outcome}.",
+  "learning_tutor_practice_submit_used_hint": "Usé la pista.",
+  "learning_tutor_practice_submit_flashcard_known": "Tarjeta «{front}»: la sabía.",
+  "learning_tutor_practice_submit_flashcard_unknown": "Tarjeta «{front}»: necesito repasarla.",
+  "learning_tutor_practice_submit_open_header": "Mi respuesta:",
+  "learning_tutor_practice_submit_code_header": "Mi solución en {language}:",
+  "learning_tutor_practice_cards_title": "Tarjetas guardadas ({count})",
+  "learning_tutor_practice_card_delete": "Eliminar tarjeta"
 }

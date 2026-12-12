@@ -1,5 +1,7 @@
 import { z } from 'zod'
-import { isScoredEvidence, type PracticeEvidence } from './practice'
+import { isScoredEvidence, normalizeConceptKey, type PracticeEvidence } from './practice'
+
+export { normalizeConceptKey }
 
 const id = z.string().min(1).max(128)
 const text = (max: number) => z.string().min(1).max(max)
@@ -59,11 +61,6 @@ export type AdaptivePlan = z.infer<typeof adaptivePlanSchema>
 export const SPACED_INTERVAL_DAYS = [1, 3, 7, 14, 30] as const
 
 const DAY_MS = 86_400_000
-
-/** Canonical concept key so case/whitespace differences never split streaks or bypass skips. */
-export function normalizeConceptKey(concept: string): string {
-  return concept.trim().replace(/\s+/g, ' ').toLowerCase()
-}
 
 function cleanConceptLabel(concept: string): string {
   return concept.trim().replace(/\s+/g, ' ')

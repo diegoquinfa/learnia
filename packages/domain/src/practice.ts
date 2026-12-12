@@ -348,6 +348,11 @@ export type ConceptReviewState = {
   updatedAt: number
 }
 
+/** Canonical concept key so case/whitespace differences never split streaks or states. */
+export function normalizeConceptKey(concept: string): string {
+  return concept.trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
 /**
  * Derives per-concept review state from valid scored evidence only.
  * Unscored/unverified feedback never creates or changes a state.
@@ -356,7 +361,9 @@ export function deriveReviewState(evidence: PracticeEvidence[]): ConceptReviewSt
   const groups = new Map<string, ScoredPracticeEvidence[]>()
   for (const item of evidence) {
     if (!isScoredEvidence(item)) continue
-    const key = `${item.courseId}\0${item.lessonId}\0${item.concept}`
+    const conceptKey = normalizeConceptKey(item.concept)
+    if (!conceptKey) continue
+    const key = `${item.courseId}\0${item.lessonId}\0${conceptKey}`
     groups.set(key, [...(groups.get(key) ?? []), item])
   }
 
@@ -368,7 +375,7 @@ export function deriveReviewState(evidence: PracticeEvidence[]): ConceptReviewSt
     states.push({
       courseId: last.courseId,
       lessonId: last.lessonId,
-      concept: last.concept,
+      concept: last.concept.trim().replace(/\s+/g, ' '),
       state:
         last.outcome === 'incorrect' ? 'needs_review' : last.hintUsed ? 'in_progress' : 'mastered',
       scoredAttempts: sorted.length,

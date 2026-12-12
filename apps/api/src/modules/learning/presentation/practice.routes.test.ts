@@ -299,4 +299,59 @@ describe('practice routes', () => {
     )
     expect(wrongLesson.status).toBe(404)
   })
+
+  it('does not falsely deduplicate note substrings and rejects cross-lesson sourceEventId reuse', async () => {
+    const s = await setup()
+    const notePath = `/api/courses/${s.courseId}/lessons/${s.lessonId}/note`
+    const appendPath = `/api/courses/${s.courseId}/lessons/${s.lessonId}/notes/append`
+
+    await s.call(notePath, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: s.studentCookie },
+      body: JSON.stringify({ contentMarkdown: 'This is True indeed.' }),
+    })
+
+    const appended = (await (
+      await s.post(appendPath, s.studentCookie, {
+        contentMarkdown: 'True',
+        sourceEventId: 'note-true-1',
+      })
+    ).json()) as Body
+    expect(appended).toMatchObject({
+      contentMarkdown: 'This is True indeed.\n\nTrue',
+      deduplicated: false,
+    })
+
+    const retry = (await (
+      await s.post(appendPath, s.studentCookie, {
+        contentMarkdown: 'True',
+        sourceEventId: 'note-true-1',
+      })
+    ).json()) as Body
+    expect(retry).toMatchObject({
+      contentMarkdown: 'This is True indeed.\n\nTrue',
+      deduplicated: true,
+    })
+
+    // Recording evidence with the same sourceEventId in lesson 2 must not silently return lesson 1's row.
+    const first = await s.post(evidencePath(s), s.studentCookie, {
+      concept: 'be verb',
+      sourceEventId: 'shared-evt',
+      exerciseType: 'multiple_choice',
+      outcome: 'correct',
+    })
+    expect(first.status).toBe(200)
+
+    const crossLesson = await s.post(
+      `/api/courses/${s.courseId}/lessons/${s.lesson2Id}/practice/evidence`,
+      s.studentCookie,
+      {
+        concept: 'past tense',
+        sourceEventId: 'shared-evt',
+        exerciseType: 'multiple_choice',
+        outcome: 'incorrect',
+      },
+    )
+    expect(crossLesson.status).toBe(409)
+  })
 })

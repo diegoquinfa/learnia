@@ -6,9 +6,18 @@ import {
   type TutorActivityMode,
 } from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { appendLessonNote, createFlashcard, recordPracticeEvidence } from '../api/practice.queries'
+import {
+  appendLessonNote,
+  createFlashcard,
+  deleteFlashcard,
+  practiceSummaryQuery,
+  recordPracticeEvidence,
+  type FlashcardRecord,
+  type PracticeEvidenceRecord,
+  type RecordEvidenceInput,
+} from '../api/practice.queries'
 import {
   exerciseToNoteMarkdown,
   formatExerciseSubmission,
@@ -28,6 +37,10 @@ type PracticeProps = {
   onSubmitted?: (message: string) => void
   /** True while the tutor is answering: the card takes no new attempt. */
   disabled?: boolean
+  /** Persisted attempt for this sourceEventId (hydrates submitted state on reload). */
+  recordedEvidence?: PracticeEvidenceRecord
+  /** True when a flashcard was already saved for this sourceEventId. */
+  savedAsCard?: boolean
 }
 
 type Answered = Omit<ExerciseSubmission, 'outcome' | 'hintUsed'>
@@ -90,6 +103,8 @@ export function TutorPracticeExercise({
   activityMode,
   onSubmitted,
   disabled,
+  recordedEvidence,
+  savedAsCard,
 }: PracticeProps) {
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<number | undefined>(undefined)
@@ -100,19 +115,44 @@ export function TutorPracticeExercise({
     exercise.type === 'code_exercise' ? exercise.starterCode : '',
   )
   const [flipped, setFlipped] = useState(false)
-  const [hintShown, setHintShown] = useState(false)
-  const [submitted, setSubmitted] = useState(false)
-  const [grade, setGrade] = useState<GradeResult | null>(null)
+  const [hintShown, setHintShown] = useState(Boolean(recordedEvidence?.hintUsed))
+  const [submitted, setSubmitted] = useState(Boolean(recordedEvidence))
+  const [grade, setGrade] = useState<GradeResult | null>(
+    recordedEvidence
+      ? { outcome: recordedEvidence.outcome, scored: recordedEvidence.scored }
+      : null,
+  )
   const [selfKnown, setSelfKnown] = useState<boolean | null>(null)
   const [cardPending, setCardPending] = useState(false)
-  const [cardSaved, setCardSaved] = useState(false)
+  const [cardSaved, setCardSaved] = useState(Boolean(savedAsCard))
   const [error, setError] = useState<unknown>(null)
+  const [failedEvidence, setFailedEvidence] = useState<RecordEvidenceInput | null>(null)
 
-  const hintAllowed = canShowHint(activityMode, submitted)
+  const isSubmitted = submitted || Boolean(recordedEvidence)
+  const currentGrade =
+    grade ??
+    (recordedEvidence
+      ? { outcome: recordedEvidence.outcome, scored: recordedEvidence.scored }
+      : null)
+  const isCardSaved = cardSaved || Boolean(savedAsCard)
+
+  const hintAllowed = canShowHint(activityMode, isSubmitted)
+  const canSaveToNotes = activityMode !== 'assess' || isSubmitted
+
+  const persistEvidence = (payload: RecordEvidenceInput) =>
+    recordPracticeEvidence(queryClient, courseId, lessonId, payload)
+      .then(() => {
+        setError(null)
+        setFailedEvidence(null)
+      })
+      .catch((failure: unknown) => {
+        setError(failure)
+        setFailedEvidence(payload)
+      })
 
   /** One attempt only: records its evidence, then hands the turn to the tutor. */
   const submit = (result: GradeResult, answered: Answered) => {
-    if (submitted || disabled) return
+    if (isSubmitted || disabled) return
     setGrade(result)
     setSubmitted(true)
     const message = formatExerciseSubmission(exercise, {
@@ -120,7 +160,7 @@ export function TutorPracticeExercise({
       outcome: result.outcome,
       hintUsed: hintShown,
     })
-    void recordPracticeEvidence(queryClient, courseId, lessonId, {
+    const payload: RecordEvidenceInput = {
       concept: exercise.concept,
       sourceEventId,
       activityMode,
@@ -128,8 +168,8 @@ export function TutorPracticeExercise({
       outcome: result.outcome,
       hintUsed: hintShown,
       scored: result.scored,
-    })
-      .catch((failure: unknown) => setError(failure))
+    }
+    void persistEvidence(payload)
       // The next tutor turn reads this evidence from the database; a failed save still continues.
       .finally(() => onSubmitted?.(message))
   }
@@ -191,12 +231,12 @@ export function TutorPracticeExercise({
   ) : null
 
   const feedback =
-    submitted && grade ? (
+    isSubmitted && currentGrade ? (
       <div className="flex flex-col gap-2">
         <p role="status" className="text-sm">
-          {grade.outcome === 'correct' ? (
+          {currentGrade.outcome === 'correct' ? (
             <span className="text-correct">✓ {m.learning_tutor_practice_correct()}</span>
-          ) : grade.outcome === 'incorrect' ? (
+          ) : currentGrade.outcome === 'incorrect' ? (
             <span>✕ {m.learning_tutor_practice_incorrect()}</span>
           ) : selfKnown !== null ? (
             selfKnown ? (
@@ -219,7 +259,7 @@ export function TutorPracticeExercise({
     body = (
       <>
         <p className="text-base whitespace-pre-wrap text-soft">{exercise.prompt}</p>
-        <fieldset disabled={submitted} className="flex flex-col gap-2">
+        <fieldset disabled={isSubmitted} className="flex flex-col gap-2">
           <legend className="sr-only">{exercise.prompt}</legend>
           {exercise.options.map((option, index) => (
             <label
@@ -242,7 +282,7 @@ export function TutorPracticeExercise({
             </label>
           ))}
         </fieldset>
-        {!submitted ? (
+        {!isSubmitted ? (
           <Button disabled={!canSubmit || disabled} onClick={submitScored}>
             {m.learning_tutor_practice_submit()}
           </Button>
@@ -260,11 +300,11 @@ export function TutorPracticeExercise({
           <Textarea
             className="min-h-16"
             value={gapText}
-            disabled={submitted}
+            disabled={isSubmitted}
             onChange={(event) => setGapText(event.target.value)}
           />
         </label>
-        {!submitted ? (
+        {!isSubmitted ? (
           <Button disabled={!canSubmit || disabled} onClick={submitScored}>
             {m.learning_tutor_practice_submit()}
           </Button>
@@ -286,14 +326,14 @@ export function TutorPracticeExercise({
                 name={sourceEventId}
                 className="sr-only"
                 checked={tfValue === value}
-                disabled={submitted}
+                disabled={isSubmitted}
                 onChange={() => setTfValue(value)}
               />
               {value ? m.learning_tutor_practice_true() : m.learning_tutor_practice_false()}
             </label>
           ))}
         </div>
-        {!submitted ? (
+        {!isSubmitted ? (
           <Button disabled={!canSubmit || disabled} onClick={submitScored}>
             {m.learning_tutor_practice_submit()}
           </Button>
@@ -318,19 +358,19 @@ export function TutorPracticeExercise({
           <Button
             variant="outline"
             size="sm"
-            disabled={cardPending || cardSaved}
+            disabled={cardPending || isCardSaved}
             aria-busy={cardPending}
             onClick={createCard}
           >
             {m.learning_tutor_practice_create_card()}
           </Button>
-          {cardSaved ? (
+          {isCardSaved ? (
             <span role="status" className="text-sm text-muted-foreground">
               {m.learning_tutor_practice_card_created()}
             </span>
           ) : null}
         </div>
-        {flipped && !submitted ? (
+        {flipped && !isSubmitted ? (
           <div className="flex flex-wrap gap-3">
             <Button variant="outline" size="sm" disabled={disabled} onClick={() => selfCheck(true)}>
               {m.learning_tutor_practice_known()}
@@ -358,11 +398,11 @@ export function TutorPracticeExercise({
           <Textarea
             className="min-h-24"
             value={answerText}
-            disabled={submitted}
+            disabled={isSubmitted}
             onChange={(event) => setAnswerText(event.target.value)}
           />
         </label>
-        {!submitted ? (
+        {!isSubmitted ? (
           <Button
             disabled={!canSubmit || disabled}
             onClick={() => submit(UNVERIFIED, { text: answerText })}
@@ -383,11 +423,11 @@ export function TutorPracticeExercise({
           <Textarea
             className="min-h-32 font-mono text-sm"
             value={codeText}
-            disabled={submitted}
+            disabled={isSubmitted}
             onChange={(event) => setCodeText(event.target.value)}
           />
         </label>
-        {!submitted ? (
+        {!isSubmitted ? (
           <Button disabled={disabled} onClick={() => submit(UNVERIFIED, { text: codeText })}>
             {m.learning_tutor_practice_submit()}
           </Button>
@@ -411,13 +451,92 @@ export function TutorPracticeExercise({
       {body}
       {hint}
       {feedback}
+      {error ? (
+        <InlineError
+          error={error}
+          onRetry={failedEvidence ? () => void persistEvidence(failedEvidence) : undefined}
+        />
+      ) : null}
+      {canSaveToNotes ? (
+        <SaveToNotesButton
+          courseId={courseId}
+          lessonId={lessonId}
+          content={exerciseToNoteMarkdown(exercise)}
+          sourceEventId={`${sourceEventId}:note`}
+        />
+      ) : null}
+    </section>
+  )
+}
+
+function SavedFlashcardItem({
+  card,
+  deleting,
+  onDelete,
+}: {
+  card: FlashcardRecord
+  deleting: boolean
+  onDelete: () => void
+}) {
+  const [flipped, setFlipped] = useState(false)
+  return (
+    <div className="flex flex-col gap-2 border border-line px-3 py-2">
+      <p className="label-mono text-muted-foreground">{card.concept}</p>
+      <p className="text-sm whitespace-pre-wrap text-soft">{flipped ? card.back : card.front}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={() => setFlipped(!flipped)}>
+          {flipped ? m.learning_tutor_practice_flip_hide() : m.learning_tutor_practice_flip_show()}
+        </Button>
+        <Button variant="outline" size="sm" disabled={deleting} onClick={onDelete}>
+          {m.learning_tutor_practice_card_delete()}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** Shows flashcards explicitly saved for this lesson, with flip and delete actions. */
+export function TutorSavedFlashcards({
+  courseId,
+  lessonId,
+}: {
+  courseId: string
+  lessonId: string
+}) {
+  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
+  const summary = useQuery(practiceSummaryQuery(courseId, lessonId))
+  const flashcards = summary.data?.flashcards ?? []
+  if (flashcards.length === 0) return null
+
+  const remove = (cardId: string) => {
+    setDeletingId(cardId)
+    setError(null)
+    void deleteFlashcard(queryClient, courseId, lessonId, cardId)
+      .catch((failure: unknown) => setError(failure))
+      .finally(() => setDeletingId(null))
+  }
+
+  return (
+    <section className="flex flex-col gap-2">
+      <Button variant="outline" size="sm" onClick={() => setOpen(!open)}>
+        {m.learning_tutor_practice_cards_title({ count: flashcards.length })}
+      </Button>
       {error ? <InlineError error={error} /> : null}
-      <SaveToNotesButton
-        courseId={courseId}
-        lessonId={lessonId}
-        content={exerciseToNoteMarkdown(exercise)}
-        sourceEventId={`${sourceEventId}:note`}
-      />
+      {open ? (
+        <div className="flex flex-col gap-2">
+          {flashcards.map((card) => (
+            <SavedFlashcardItem
+              key={card.id}
+              card={card}
+              deleting={deletingId === card.id}
+              onDelete={() => remove(card.id)}
+            />
+          ))}
+        </div>
+      ) : null}
     </section>
   )
 }

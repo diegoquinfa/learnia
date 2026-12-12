@@ -27,11 +27,16 @@ import {
 import { focusLabel, sameFocus } from '../lib/tutor-focus'
 import { buildPracticeEventId, parsePracticeExercises, segmentsText } from '../lib/tutor-practice'
 import type { TutorStarter } from '../lib/tutor-starters'
+import { useLessonPracticeSummary } from '../hooks/use-lesson-practice-summary'
 import { useTutorThread } from '../hooks/use-tutor-thread'
 import { StyleToggle, TutorActivityBar } from './tutor-activity-bar'
 import { TutorAdaptiveCard } from './tutor-adaptive-card'
 import { TutorEarlierMessages, TutorThreadControls, TutorTurnStatus } from './tutor-panel-thread'
-import { SaveToNotesButton, TutorPracticeExercise } from './tutor-practice-exercise'
+import {
+  SaveToNotesButton,
+  TutorPracticeExercise,
+  TutorSavedFlashcards,
+} from './tutor-practice-exercise'
 import { FocusChip, focusText, isFocusError, PassageUsed } from './tutor-source'
 import { TutorWelcome } from './tutor-welcome'
 
@@ -121,6 +126,7 @@ function Tutor({
   const [partials] = useState(() => new Set<string>())
   // The transcript while the learner reads an earlier answer.
   const [reading, setReading] = useState<HTMLElement | null>(null)
+  const { evidenceByEvent, savedCardEvents } = useLessonPracticeSummary(courseId, lessonId, open)
   const { messages, sendMessage, setMessages, isLoading, error, stop, reload } = useChat({
     threadId: conversationId,
     // useChat keeps the first fetcher, so the style in use arrives through `data`.
@@ -345,6 +351,8 @@ function Tutor({
                           sourceEventId={segment.sourceEventId}
                           activityMode={turnMode}
                           disabled={isLoading}
+                          recordedEvidence={evidenceByEvent.get(segment.sourceEventId)}
+                          savedAsCard={savedCardEvents.has(segment.sourceEventId)}
                           // An answered exercise continues the session in its own turn's mode.
                           onSubmitted={(answer) => {
                             setStopped(false)
@@ -389,6 +397,7 @@ function Tutor({
                 void sendMessage(prompt, { body: { activityMode: 'review' } })
               }}
             />
+            <TutorSavedFlashcards courseId={courseId} lessonId={lessonId} />
           </div>
         </div>
         <form

@@ -303,3 +303,23 @@ it('bounds a long answer so one attempt cannot fill the turn', () => {
   })
   expect(quoted.length).toBeLessThan(600)
 })
+
+it('hides unclosed json or unlabelled exercise fences while streaming so answers never leak', () => {
+  const streamingJson =
+    'Try this:\n\n```json\n{"type":"multiple_choice","prompt":"She ___ a doctor.","options":["are","is"],"correctIndex":1'
+  expect(hasPendingExercise(streamingJson)).toBe(true)
+  expect(parsePracticeExercises(streamingJson, 'msg-stream')).toEqual([
+    { kind: 'text', text: 'Try this:\n\n' },
+  ])
+
+  const streamingUnlabelled =
+    'Try this:\n\n```\n{"type":"gap_fill","prompt":"She ___","acceptedAnswers":["is"]'
+  expect(hasPendingExercise(streamingUnlabelled)).toBe(true)
+  expect(parsePracticeExercises(streamingUnlabelled, 'msg-stream')).toEqual([
+    { kind: 'text', text: 'Try this:\n\n' },
+  ])
+
+  // Ordinary unclosed json block with unrelated keys is not hidden.
+  const regularJson = 'Config:\n\n```json\n{"name":"learnia","port":3000'
+  expect(hasPendingExercise(regularJson)).toBe(false)
+})

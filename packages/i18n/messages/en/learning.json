@@ -236,5 +236,17 @@
   "learning_tutor_adapt_prompt_review": "Review {concept} with me, starting unaided.",
   "learning_tutor_adapt_prompt_diagnostic": "Start a diagnostic on {concept} to gather evidence.",
   "learning_tutor_adapt_caught_up": "All caught up",
-  "learning_tutor_adapt_caught_up_note": "Nothing is due right now."
+  "learning_tutor_adapt_caught_up_note": "Nothing is due right now.",
+  "learning_tutor_practice_outcome_correct": "correct",
+  "learning_tutor_practice_outcome_incorrect": "incorrect",
+  "learning_tutor_practice_outcome_unverified": "not graded",
+  "learning_tutor_practice_submit_answered_quoted": "I answered “{answer}” — {outcome}.",
+  "learning_tutor_practice_submit_answered_plain": "I answered {answer} — {outcome}.",
+  "learning_tutor_practice_submit_used_hint": "I used the hint.",
+  "learning_tutor_practice_submit_flashcard_known": "Flashcard “{front}”: I knew it.",
+  "learning_tutor_practice_submit_flashcard_unknown": "Flashcard “{front}”: I need to review it.",
+  "learning_tutor_practice_submit_open_header": "My response:",
+  "learning_tutor_practice_submit_code_header": "My {language} solution:",
+  "learning_tutor_practice_cards_title": "Saved cards ({count})",
+  "learning_tutor_practice_card_delete": "Delete card"
 }

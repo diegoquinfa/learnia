@@ -212,6 +212,9 @@ export const practiceRoutes = createOpenApiApp()
       ...candidate,
       createdAt: new Date(candidate.createdAt),
     })
+    if (deduplicated && (row.courseId !== courseId || row.lessonId !== lessonId)) {
+      throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 409)
+    }
     const all = await repo.listEvidenceForLesson(authUser.id, courseId, lessonId)
     return c.json(
       { evidence: evidenceResponse(row), deduplicated, reviewStates: reviewStatesResponse(all) },
@@ -259,6 +262,9 @@ export const practiceRoutes = createOpenApiApp()
       createdAt: now,
       updatedAt: now,
     })
+    if (deduplicated && (row.courseId !== courseId || row.lessonId !== lessonId)) {
+      throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 409)
+    }
     return c.json({ flashcard: flashcardResponse(row), deduplicated }, 200)
   })
   .openapi(deleteFlashcardRoute, async (c) => {
@@ -286,8 +292,13 @@ export const practiceRoutes = createOpenApiApp()
     const learningRepo = createLearningRepository(c.env.DB)
     const existing = await learningRepo.getLessonNote(lessonId, authUser.id)
     const existingContent = existing?.contentMarkdown ?? ''
-    // Exact retry guard: only when the caller supplies a source event.
-    if (body.sourceEventId && existingContent && existingContent.includes(body.contentMarkdown)) {
+    // Block-boundary retry guard: only match a standalone appended block, never an inner substring.
+    const hasExactBlock =
+      existingContent === body.contentMarkdown ||
+      existingContent.startsWith(`${body.contentMarkdown}\n\n`) ||
+      existingContent.endsWith(`\n\n${body.contentMarkdown}`) ||
+      existingContent.includes(`\n\n${body.contentMarkdown}\n\n`)
+    if (body.sourceEventId && existingContent && hasExactBlock) {
       return c.json(
         {
           lessonId,

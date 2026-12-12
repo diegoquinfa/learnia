@@ -4,7 +4,12 @@ import { Children, isValidElement, useState, type ReactElement, type ReactNode }
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Button } from '#/shared/ui/button'
 import { Textarea } from '#/shared/ui/input'
-import { appendLessonNote, createFlashcard, recordPracticeEvidence } from '../api/practice.queries'
+import {
+  appendLessonNote,
+  createFlashcard,
+  recordPracticeEvidence,
+  type PracticeEvidenceRecord,
+} from '../api/practice.queries'
 import { TutorPracticeExercise } from './tutor-practice-exercise'
 
 vi.mock('react', async (load) => ({
@@ -68,7 +73,12 @@ const textOf = (tree: ReactNode): string =>
 
 const sourceEventId = 'a1:0'
 
-type Extra = { onSubmitted?: (message: string) => void; disabled?: boolean }
+type Extra = {
+  onSubmitted?: (message: string) => void
+  disabled?: boolean
+  recordedEvidence?: PracticeEvidenceRecord
+  savedAsCard?: boolean
+}
 
 function render(
   exercise: Exercise,
@@ -387,4 +397,63 @@ it('hands over a flashcard self-check and an answered exercise only once', async
   )
   // The card is answered: its self-check is gone, so no second turn can start.
   expect(render(flashcard, 'practice', { onSubmitted }).button('Still learning')).toBeUndefined()
+})
+
+it('hides Save to notes before submission in assess mode so the answer key never leaks', async () => {
+  const before = render(multipleChoice, 'assess')
+  expect(before.button('Save to notes')).toBeUndefined()
+  ;(before.radios[1]!.props.onChange as () => void)()
+  render(multipleChoice, 'assess').click('Submit answer')
+  await settle()
+  expect(render(multipleChoice, 'assess').button('Save to notes')).toBeDefined()
+})
+
+it('hydrates submitted and savedAsCard states from persisted summary after reload', () => {
+  const recordedEvidence: PracticeEvidenceRecord = {
+    id: 'ev-1',
+    userId: 'u1',
+    courseId: 'course',
+    lessonId: 'lesson',
+    concept: 'agreement',
+    sourceEventId,
+    activityMode: 'practice',
+    exerciseType: 'multiple_choice',
+    outcome: 'correct',
+    hintUsed: false,
+    scored: true,
+    createdAt: '2026-12-12T00:00:00.000Z',
+  }
+  const hydrated = render(multipleChoice, 'practice', { recordedEvidence })
+  expect(hydrated.button('Submit answer')).toBeUndefined()
+  expect(hydrated.copy).toContain('Correct')
+
+  states = []
+  const flashcard: Exercise = {
+    id: 'ex-fc',
+    type: 'flashcard',
+    concept: 'agreement',
+    front: 'She ___ a doctor.',
+    back: 'is',
+  }
+  const savedCard = render(flashcard, 'practice', { savedAsCard: true })
+  expect(savedCard.button('Create card')!.props.disabled).toBe(true)
+  expect(savedCard.copy).toContain('Card created')
+})
+
+it('exposes onRetry on the save error so a failed evidence write can be retried', async () => {
+  vi.mocked(recordPracticeEvidence).mockRejectedValueOnce(new Error('offline'))
+  const view = render(openResponse, 'practice')
+  ;(view.textarea!.props.onChange as (event: object) => void)({
+    target: { value: 'My aunt is a doctor.' },
+  })
+  render(openResponse, 'practice').click('Submit answer')
+  await settle()
+  const errorNode = render(openResponse, 'practice').all.find(
+    (node) => node.props.error instanceof Error,
+  )
+  expect(errorNode?.props.onRetry).toBeTypeOf('function')
+  vi.mocked(recordPracticeEvidence).mockResolvedValueOnce({} as never)
+  ;(errorNode!.props.onRetry as () => void)()
+  await settle()
+  expect(recordPracticeEvidence).toHaveBeenCalledTimes(2)
 })
