@@ -55,6 +55,7 @@ const deleteHistoryResponseSchema = z
 const threadIdSchema = z.uuid()
 
 const threadPageQuerySchema = z.object({
+  threadId: threadIdSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   before: z.coerce.number().int().min(0).optional(),
 })
@@ -197,10 +198,12 @@ async function lessonScope(
 export const tutorThreadRoutes = createOpenApiApp()
   .openapi(getThreadRoute, async (c) => {
     const { courseId, lessonId } = c.req.valid('param')
-    const { limit, before } = c.req.valid('query')
+    const { threadId, limit, before } = c.req.valid('query')
     const scope = await lessonScope(c, courseId, lessonId)
     const repo = createTutorThreadRepository(c.env.DB!)
-    const thread = await repo.getActiveThread(scope)
+    const thread = threadId
+      ? await repo.getOwnedThread(scope, threadId)
+      : await repo.getActiveThread(scope)
     if (!thread) return c.json({ thread: null }, 200)
     const page = await repo.listPage(thread.id, limit, before)
     return c.json({ thread: serializeThread(thread, page) }, 200)
@@ -224,7 +227,7 @@ export const tutorThreadRoutes = createOpenApiApp()
       throw refuse(activeThreadId ? { reason, activeThreadId } : { reason })
     }
     const { thread } = opened
-    const stored = await repo.appendMessages(
+    const outcome = await repo.appendMessages(
       thread,
       incoming.map((m) => ({
         role: m.role,
@@ -236,7 +239,7 @@ export const tutorThreadRoutes = createOpenApiApp()
       })),
       now,
     )
-    if (!stored) throw refuse({ reason: 'thread_stale' })
+    if (outcome !== 'stored') throw refuse({ reason: outcome })
     const page = await repo.listPage(thread.id, PAGE_SIZE)
     return c.json({ thread: serializeThread(thread, page) }, 201)
   })

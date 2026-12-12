@@ -138,6 +138,12 @@ For OpenCode Go, choose OpenAI as the compatible API and enter `https://opencode
 > [!IMPORTANT]
 > All stored API keys MUST be encrypted at rest using **AES-GCM** with a Worker secret (`ENCRYPTION_SECRET`). Never store raw keys in D1 or return them in API responses.
 
+### Tutor continuity
+
+`/api/courses/{courseId}/lessons/{lessonId}/tutor/thread` is private to the learner. GET restores the active thread (or an owned thread via `?threadId=`) with `limit` 1–100 (default 50), exclusive `before`, and `hasMore`. POST `/messages` with `threadId` and `turnId` makes retries idempotent and returns 409 on `turn_conflict`, `thread_conflict`, or `thread_stale` (legacy no-`threadId` appends lack cross-reset replay protection). POST `/reset` archives; DELETE `/history` deletes messages, retains retired IDs, and ignores retries for already-retired IDs. Neither touches personal memory.
+
+`/api/memory` keeps independent observations and topic preferences (20 undo revisions; event receipts survive pruning until forget; pausing blocks saves/recall only). Apply migrations `0009`–`0011` before deploying the API Worker. See [retrieval limits](tutor-memory-retrieval.md).
+
 ### Unified Tool Surface (`@tanstack/ai` + `@tanstack/ai-mcp` + `@better-auth/mcp`)
 
 Tools are authored once using TanStack AI `toolDefinition()` in `apps/api/src/modules/mcp/presentation/learnia-tools.ts` and exposed through:

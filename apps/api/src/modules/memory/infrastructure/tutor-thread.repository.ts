@@ -22,8 +22,44 @@ export type OpenedThread =
   | { thread?: never; refused: 'thread_stale' }
   | { thread?: never; refused: 'thread_conflict'; activeThreadId?: string }
 
+export type AppendResult = 'stored' | 'thread_stale' | 'turn_conflict'
+
 const T = schema.tutorThreads
 const M = schema.tutorThreadMessages
+
+type TurnRow = {
+  turn_id: string | null
+  role: string
+  content: string
+  style: string | null
+  activity_mode: string | null
+  metadata_json: string | null
+}
+
+const sameTurnPayload = (stored: TurnRow, incoming: NewTutorThreadMessage) =>
+  stored.content === incoming.content &&
+  (stored.style ?? null) === (incoming.style ?? null) &&
+  (stored.activity_mode ?? null) === (incoming.activityMode ?? null) &&
+  (stored.metadata_json ?? null) === (incoming.metadataJson ?? null)
+
+const chunk = <Item>(items: Item[], size: number) => {
+  const groups: Item[][] = []
+  for (let i = 0; i < items.length; i += size) groups.push(items.slice(i, i + size))
+  return groups
+}
+
+const hasTurnConflict = (rows: TurnRow[], messages: NewTutorThreadMessage[]) => {
+  const byKey = new Map<string, TurnRow>()
+  for (const row of rows) {
+    if (row.turn_id) byKey.set(`${row.turn_id}\0${row.role}`, row)
+  }
+  for (const m of messages) {
+    if (!m.turnId) continue
+    const existing = byKey.get(`${m.turnId}\0${m.role}`)
+    if (existing && !sameTurnPayload(existing, m)) return true
+  }
+  return false
+}
 
 // Next position computed in the same statement, and only while the thread is still active, so
 // racing appends never share a position and a reset or deletion is never written past.
@@ -74,6 +110,10 @@ export function createTutorThreadRepository(binding: D1Binding) {
   return {
     getActiveThread,
 
+    async getOwnedThread(s: ThreadScope, id: string): Promise<TutorThreadRow | null> {
+      return owned(await getThread(id), s)
+    },
+
     /** Latest `limit` messages before `before` (a position), in ascending order. */
     async listPage(threadId: string, limit: number, before?: number): Promise<MessagePage> {
       const rows = await db
@@ -118,15 +158,65 @@ export function createTutorThreadRepository(binding: D1Binding) {
 
     /**
      * Appends atomically after the current last position, only while the thread is active.
-     * A turn already stored is skipped. Returns false when nothing could be stored because the
-     * thread was archived or deleted meanwhile.
+     * An identical retry of a stored `(turnId, role)` is idempotent; a different payload for the
+     * same `(turnId, role)` returns `turn_conflict` without committing siblings. Stored-vs-stale
+     * is decided inside the batch transaction itself via `UPDATE ... RETURNING id`.
      */
-    async appendMessages(thread: TutorThreadRow, messages: NewTutorThreadMessage[], now: Date) {
-      if (messages.length === 0) return true
+    async appendMessages(
+      thread: TutorThreadRow,
+      messages: NewTutorThreadMessage[],
+      now: Date,
+    ): Promise<AppendResult> {
+      if (messages.length === 0) return 'stored'
+      // Reject conflicting duplicate (turnId, role) within the same request.
+      const seen = new Map<string, NewTutorThreadMessage>()
+      for (const m of messages) {
+        if (!m.turnId) continue
+        const key = `${m.turnId}\0${m.role}`
+        const prev = seen.get(key)
+        if (
+          prev &&
+          !sameTurnPayload(
+            {
+              turn_id: prev.turnId ?? null,
+              role: prev.role,
+              content: prev.content,
+              style: prev.style ?? null,
+              activity_mode: prev.activityMode ?? null,
+              metadata_json: prev.metadataJson ?? null,
+            },
+            m,
+          )
+        ) {
+          return 'turn_conflict'
+        }
+        seen.set(key, m)
+      }
+
+      const turnIds = [...new Set(messages.flatMap((m) => (m.turnId ? [m.turnId] : [])))]
+      const turnChunks = chunk(turnIds, 50)
+      const selectTurnStmt = (ids: string[]) =>
+        binding
+          .prepare(
+            `SELECT turn_id, role, content, style, activity_mode, metadata_json
+             FROM tutor_thread_messages
+             WHERE thread_id = ? AND turn_id IN (${ids.map(() => '?').join(', ')})`,
+          )
+          .bind(thread.id, ...ids)
+
+      if (turnChunks.length > 0) {
+        const preRows: TurnRow[] = []
+        for (const ids of turnChunks) {
+          const res = await selectTurnStmt(ids).all<TurnRow>()
+          preRows.push(...res.results)
+        }
+        if (hasTurnConflict(preRows, messages)) return 'turn_conflict'
+      }
+
       const at = now.getTime()
       // Native D1 batch (one transaction): drizzle 0.45 cannot batch raw SQL on D1.
       const insert = binding.prepare(APPEND_SQL)
-      await binding.batch([
+      const results = await binding.batch([
         ...messages.map((m) =>
           insert.bind(
             crypto.randomUUID(),
@@ -144,10 +234,22 @@ export function createTutorThreadRepository(binding: D1Binding) {
           ),
         ),
         binding
-          .prepare("UPDATE tutor_threads SET updated_at = ? WHERE id = ? AND status = 'active'")
+          .prepare(
+            "UPDATE tutor_threads SET updated_at = ? WHERE id = ? AND status = 'active' RETURNING id",
+          )
           .bind(at, thread.id),
+        ...turnChunks.map(selectTurnStmt),
       ])
-      return (await getThread(thread.id))?.status === 'active'
+      const updateResult = results[messages.length]
+      if (!updateResult?.results || updateResult.results.length === 0) return 'thread_stale'
+
+      if (turnChunks.length > 0) {
+        const postRows = results
+          .slice(messages.length + 1)
+          .flatMap((r: { results?: unknown[] }) => (r.results ?? []) as TurnRow[])
+        if (hasTurnConflict(postRows, messages)) return 'turn_conflict'
+      }
+      return 'stored'
     },
 
     /** Archives the active thread and retires `retiredId`; returns what was active. */
@@ -170,8 +272,14 @@ export function createTutorThreadRepository(binding: D1Binding) {
     /**
      * Deletes every message of this learner in this lesson and returns how many conversations
      * had any. Thread rows stay as empty archived markers, so no retired id can be reopened.
+     * A delayed retry for an already-retired `retiredId` (or one owned elsewhere) is a no-op so
+     * it cannot wipe a newer active conversation.
      */
     async deleteHistory(s: ThreadScope, now: Date, retiredId?: string): Promise<number> {
+      if (retiredId) {
+        const existing = await getThread(retiredId)
+        if (existing && (!owned(existing, s) || existing.status === 'archived')) return 0
+      }
       const ids = db.select({ id: T.id }).from(T).where(inScope(s))
       const remove = db
         .delete(M)
