@@ -1,4 +1,4 @@
-import { parseExercisePayload, type Exercise } from '@learnia/domain'
+import { parseExercisePayload, type Exercise, type PracticeOutcome } from '@learnia/domain'
 
 export type PracticeSegment =
   | { kind: 'text'; text: string }
@@ -122,6 +122,13 @@ export function parsePracticeExercises(text: string, messageId: string): Practic
   return segments
 }
 
+/** The prose of a parsed answer, with its exercise cards left out. */
+export const segmentsText = (segments: PracticeSegment[]) =>
+  segments
+    .flatMap((segment) => (segment.kind === 'text' ? [segment.text] : []))
+    .join('\n\n')
+    .trim()
+
 /** The markdown an explicit "Save to notes" writes for one exercise. */
 export function exerciseToNoteMarkdown(exercise: Exercise): string {
   const lines: string[] = []
@@ -146,4 +153,61 @@ export function exerciseToNoteMarkdown(exercise: Exercise): string {
   }
   if ('explanation' in exercise && exercise.explanation) lines.push('', exercise.explanation)
   return lines.join('\n')
+}
+
+/** What the learner did with one exercise, as its card knows it. */
+export type ExerciseSubmission = {
+  outcome: PracticeOutcome
+  hintUsed: boolean
+  /** multiple_choice */
+  selectedIndex?: number
+  /** gap_fill, open_response and code_exercise */
+  text?: string
+  /** true_false */
+  value?: boolean
+  /** flashcard self-check */
+  known?: boolean
+}
+
+const MAX_ANSWER_LENGTH = 2000
+const MAX_QUOTE_LENGTH = 500
+
+const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text)
+
+const outcomeText = (outcome: PracticeOutcome) =>
+  outcome === 'correct' ? 'correct' : outcome === 'incorrect' ? 'incorrect' : 'not graded'
+
+/**
+ * The learner turn an answered exercise sends back, so the tutor reacts to the
+ * attempt instead of waiting for a typed message. The card is already in the
+ * transcript, so only the answer and its outcome travel, clipped to stay
+ * bounded. shortcut: English text, not a message catalogue entry; move it to
+ * `@learnia/i18n` once the tutor turns are localized.
+ */
+export function formatExerciseSubmission(
+  exercise: Exercise,
+  submission: ExerciseSubmission,
+): string {
+  const outcome = outcomeText(submission.outcome)
+  const hint = submission.hintUsed ? ' I used the hint.' : ''
+  const answer = clip(submission.text ?? '', MAX_ANSWER_LENGTH)
+  if (exercise.type === 'multiple_choice') {
+    const option = exercise.options[submission.selectedIndex ?? -1] ?? ''
+    return `I answered “${clip(option, MAX_QUOTE_LENGTH)}” — ${outcome}.${hint}`
+  }
+  if (exercise.type === 'gap_fill') {
+    return `I answered “${clip(submission.text ?? '', MAX_QUOTE_LENGTH)}” — ${outcome}.${hint}`
+  }
+  if (exercise.type === 'true_false') {
+    return `I answered ${submission.value ? 'True' : 'False'} — ${outcome}.${hint}`
+  }
+  if (exercise.type === 'flashcard') {
+    const result = submission.known ? 'knew it' : 'need to review it'
+    return `Flashcard “${clip(exercise.front, MAX_QUOTE_LENGTH)}”: I ${result}.`
+  }
+  // Long free text ends the message, so the hint note takes its own line.
+  const note = hint && `\n\n${hint.trim()}`
+  if (exercise.type === 'open_response') return `My response:\n\n${answer}${note}`
+  const code = `\`\`\`${exercise.language}\n${answer}\n\`\`\``
+  return `My ${exercise.language} solution:\n\n${code}${note}`
 }

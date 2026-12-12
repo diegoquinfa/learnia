@@ -28,14 +28,18 @@ import {
   type TutorStyle,
 } from '../lib/tutor-request'
 import { focusLabel, sameFocus } from '../lib/tutor-focus'
-import { buildPracticeEventId, parsePracticeExercises } from '../lib/tutor-practice'
+import {
+  buildPracticeEventId,
+  parsePracticeExercises,
+  segmentsText,
+} from '../lib/tutor-practice'
 import type { TutorStarter } from '../lib/tutor-starters'
 import { useTutorThread } from '../hooks/use-tutor-thread'
 import { StyleToggle, TutorActivityBar } from './tutor-activity-bar'
 import { TutorAdaptiveCard } from './tutor-adaptive-card'
 import { TutorMemorySheet } from './tutor-memory-sheet'
 import { SaveToNotesButton, TutorPracticeExercise } from './tutor-practice-exercise'
-import { FocusChip, focusText, PassageUsed } from './tutor-source'
+import { FocusChip, focusText, isFocusError, PassageUsed } from './tutor-source'
 import { TutorWelcome } from './tutor-welcome'
 
 export type TutorAction = { kind: 'explain' | 'example' | 'ask'; focus: TutorFocus }
@@ -54,12 +58,6 @@ type TutorProps = {
 }
 
 const consumed = new WeakSet<TutorAction>()
-
-const FOCUS_ERRORS = new Set<string>([
-  ERROR_CODES.TUTOR_FOCUS_STALE,
-  ERROR_CODES.TUTOR_FOCUS_TOO_LONG,
-])
-const isFocusError = (error: unknown) => error instanceof Error && FOCUS_ERRORS.has(error.message)
 
 const wide = () => window.matchMedia('(min-width: 1024px)').matches
 
@@ -319,10 +317,7 @@ function Tutor({
                 const turn = messages.findLast((other, i) => i < index && other.role === 'user')?.id
                 const source = turn ? sources.get(turn) : undefined
                 const segments = parsePracticeExercises(text, message.id)
-                const plain = segments
-                  .flatMap((segment) => (segment.kind === 'text' ? [segment.text] : []))
-                  .join('\n\n')
-                  .trim()
+                const plain = segmentsText(segments)
                 const turnMode = turn ? (turnModes.get(turn) ?? activityMode) : activityMode
                 return (
                   <div key={message.id} className="flex flex-col gap-2">
@@ -347,6 +342,9 @@ function Tutor({
                           exercise={segment.exercise}
                           sourceEventId={segment.sourceEventId}
                           activityMode={turnMode}
+                          disabled={isLoading}
+                          // An answered exercise continues the session in its own turn's mode.
+                          onSubmitted={(answer) => { setStopped(false); dropRejected(); void sendMessage(answer, { body: { activityMode: turnMode } }) }}
                         />
                       ),
                     )}

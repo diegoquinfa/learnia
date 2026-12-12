@@ -68,7 +68,13 @@ const textOf = (tree: ReactNode): string =>
 
 const sourceEventId = 'a1:0'
 
-function render(exercise: Exercise, activityMode: TutorActivityMode = 'practice') {
+type Extra = { onSubmitted?: (message: string) => void; disabled?: boolean }
+
+function render(
+  exercise: Exercise,
+  activityMode: TutorActivityMode = 'practice',
+  extra: Extra = {},
+) {
   counter = 0
   const tree = expand(
     TutorPracticeExercise({
@@ -77,6 +83,7 @@ function render(exercise: Exercise, activityMode: TutorActivityMode = 'practice'
       exercise,
       sourceEventId,
       activityMode,
+      ...extra,
     }),
   )
   const all = nodes(tree)
@@ -86,7 +93,7 @@ function render(exercise: Exercise, activityMode: TutorActivityMode = 'practice'
   const click = (label: string) => (button(label)!.props.onClick as () => void)()
   const radios = all.filter((node) => node.props.type === 'radio')
   const textarea = all.find((node) => node.type === Textarea)
-  return { copy: textOf(tree), button, click, radios, textarea }
+  return { all, copy: textOf(tree), button, click, radios, textarea }
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve))
@@ -307,4 +314,77 @@ it('saves an exercise to notes only on the explicit click, with its answer key',
     sourceEventId: `${sourceEventId}:note`,
   })
   expect(render(multipleChoice).copy).toContain('Saved to notes')
+})
+
+const openResponse: Exercise = {
+  id: 'ex-open',
+  type: 'open_response',
+  concept: 'agreement',
+  prompt: 'Write about a doctor you know.',
+}
+
+it('hands the answer to the tutor once, only after its evidence settles', async () => {
+  const onSubmitted = vi.fn()
+  let save: ((result: unknown) => void) | undefined
+  vi.mocked(recordPracticeEvidence).mockReturnValue(
+    new Promise((resolve) => {
+      save = resolve
+    }) as never,
+  )
+  const view = render(multipleChoice, 'practice', { onSubmitted })
+  ;(view.radios[1]!.props.onChange as () => void)()
+  render(multipleChoice, 'practice', { onSubmitted }).click('Submit answer')
+  await settle()
+  // The next tutor turn must read this attempt from the database, so it waits.
+  expect(onSubmitted).not.toHaveBeenCalled()
+  save!({})
+  await settle()
+  expect(onSubmitted).toHaveBeenCalledExactlyOnceWith('I answered “is” — correct.')
+  expect(recordPracticeEvidence).toHaveBeenCalledOnce()
+})
+
+it('still hands the answer over when persisting the evidence fails', async () => {
+  const onSubmitted = vi.fn()
+  vi.mocked(recordPracticeEvidence).mockRejectedValue(new Error('offline'))
+  const view = render(openResponse, 'practice', { onSubmitted })
+  ;(view.textarea!.props.onChange as (event: object) => void)({
+    target: { value: 'My aunt is a doctor.' },
+  })
+  render(openResponse, 'practice', { onSubmitted }).click('Submit answer')
+  await settle()
+  expect(onSubmitted).toHaveBeenCalledExactlyOnceWith('My response:\n\nMy aunt is a doctor.')
+  // The learner still sees the failed save.
+  const failed = render(openResponse, 'practice', { onSubmitted }).all
+  expect(failed.some((node) => node.props.error instanceof Error)).toBe(true)
+})
+
+it('takes no attempt while the tutor is answering', async () => {
+  const onSubmitted = vi.fn()
+  const view = render(multipleChoice, 'practice', { onSubmitted, disabled: true })
+  ;(view.radios[1]!.props.onChange as () => void)()
+  const busy = render(multipleChoice, 'practice', { onSubmitted, disabled: true })
+  expect(busy.button('Submit answer')!.props.disabled).toBe(true)
+  busy.click('Submit answer')
+  await settle()
+  expect(recordPracticeEvidence).not.toHaveBeenCalled()
+  expect(onSubmitted).not.toHaveBeenCalled()
+})
+
+it('hands over a flashcard self-check and an answered exercise only once', async () => {
+  const onSubmitted = vi.fn()
+  const flashcard: Exercise = {
+    id: 'ex-fc',
+    type: 'flashcard',
+    concept: 'agreement',
+    front: 'She ___ a doctor.',
+    back: 'is',
+  }
+  render(flashcard, 'practice', { onSubmitted }).click('Show answer')
+  render(flashcard, 'practice', { onSubmitted }).click('Still learning')
+  await settle()
+  expect(onSubmitted).toHaveBeenCalledExactlyOnceWith(
+    'Flashcard “She ___ a doctor.”: I need to review it.',
+  )
+  // The card is answered: its self-check is gone, so no second turn can start.
+  expect(render(flashcard, 'practice', { onSubmitted }).button('Still learning')).toBeUndefined()
 })

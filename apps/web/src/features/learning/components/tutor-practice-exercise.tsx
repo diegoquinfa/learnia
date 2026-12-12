@@ -8,13 +8,12 @@ import {
 import { m } from '@learnia/i18n/messages'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
+import { appendLessonNote, createFlashcard, recordPracticeEvidence } from '../api/practice.queries'
 import {
-  appendLessonNote,
-  createFlashcard,
-  recordPracticeEvidence,
-  type RecordEvidenceInput,
-} from '../api/practice.queries'
-import { exerciseToNoteMarkdown } from '../lib/tutor-practice'
+  exerciseToNoteMarkdown,
+  formatExerciseSubmission,
+  type ExerciseSubmission,
+} from '../lib/tutor-practice'
 import { Button } from '#/shared/ui/button'
 import { InlineError } from '#/shared/ui/feedback'
 import { Textarea } from '#/shared/ui/input'
@@ -25,7 +24,15 @@ type PracticeProps = {
   exercise: Exercise
   sourceEventId: string
   activityMode: TutorActivityMode
+  /** The learner turn this attempt becomes, once its evidence is persisted. */
+  onSubmitted?: (message: string) => void
+  /** True while the tutor is answering: the card takes no new attempt. */
+  disabled?: boolean
 }
+
+type Answered = Omit<ExerciseSubmission, 'outcome' | 'hintUsed'>
+
+const UNVERIFIED: GradeResult = { outcome: 'unverified', scored: false }
 
 /** Explicit "Save to notes": nothing is appended without this click. */
 export function SaveToNotesButton({
@@ -81,6 +88,8 @@ export function TutorPracticeExercise({
   exercise,
   sourceEventId,
   activityMode,
+  onSubmitted,
+  disabled,
 }: PracticeProps) {
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<number | undefined>(undefined)
@@ -101,16 +110,28 @@ export function TutorPracticeExercise({
 
   const hintAllowed = canShowHint(activityMode, submitted)
 
-  const record = (outcome: RecordEvidenceInput['outcome'], scored: boolean) => {
+  /** One attempt only: records its evidence, then hands the turn to the tutor. */
+  const submit = (result: GradeResult, answered: Answered) => {
+    if (submitted || disabled) return
+    setGrade(result)
+    setSubmitted(true)
+    const message = formatExerciseSubmission(exercise, {
+      ...answered,
+      outcome: result.outcome,
+      hintUsed: hintShown,
+    })
     void recordPracticeEvidence(queryClient, courseId, lessonId, {
       concept: exercise.concept,
       sourceEventId,
       activityMode,
       exerciseType: exercise.type,
-      outcome,
+      outcome: result.outcome,
       hintUsed: hintShown,
-      scored,
-    }).catch((failure: unknown) => setError(failure))
+      scored: result.scored,
+    })
+      .catch((failure: unknown) => setError(failure))
+      // The next tutor turn reads this evidence from the database; a failed save still continues.
+      .finally(() => onSubmitted?.(message))
   }
 
   const submitScored = () => {
@@ -123,21 +144,12 @@ export function TutorPracticeExercise({
             ? ({ type: exercise.type, value: tfValue! } as const)
             : null
     if (!answer) return
-    const result = gradeExercise(exercise, answer)
-    setGrade(result)
-    setSubmitted(true)
-    record(result.outcome, result.scored)
-  }
-
-  const submitUnverified = () => {
-    setGrade({ outcome: 'unverified', scored: false })
-    setSubmitted(true)
-    record('unverified', false)
+    submit(gradeExercise(exercise, answer), answer)
   }
 
   const selfCheck = (known: boolean) => {
     setSelfKnown(known)
-    submitUnverified()
+    submit(UNVERIFIED, { known })
   }
 
   const createCard = () => {
@@ -231,7 +243,7 @@ export function TutorPracticeExercise({
           ))}
         </fieldset>
         {!submitted ? (
-          <Button disabled={!canSubmit} onClick={submitScored}>
+          <Button disabled={!canSubmit || disabled} onClick={submitScored}>
             {m.learning_tutor_practice_submit()}
           </Button>
         ) : null}
@@ -253,7 +265,7 @@ export function TutorPracticeExercise({
           />
         </label>
         {!submitted ? (
-          <Button disabled={!canSubmit} onClick={submitScored}>
+          <Button disabled={!canSubmit || disabled} onClick={submitScored}>
             {m.learning_tutor_practice_submit()}
           </Button>
         ) : null}
@@ -282,7 +294,7 @@ export function TutorPracticeExercise({
           ))}
         </div>
         {!submitted ? (
-          <Button disabled={!canSubmit} onClick={submitScored}>
+          <Button disabled={!canSubmit || disabled} onClick={submitScored}>
             {m.learning_tutor_practice_submit()}
           </Button>
         ) : null}
@@ -320,10 +332,15 @@ export function TutorPracticeExercise({
         </div>
         {flipped && !submitted ? (
           <div className="flex flex-wrap gap-3">
-            <Button variant="outline" size="sm" onClick={() => selfCheck(true)}>
+            <Button variant="outline" size="sm" disabled={disabled} onClick={() => selfCheck(true)}>
               {m.learning_tutor_practice_known()}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => selfCheck(false)}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              onClick={() => selfCheck(false)}
+            >
               {m.learning_tutor_practice_unknown()}
             </Button>
           </div>
@@ -346,7 +363,10 @@ export function TutorPracticeExercise({
           />
         </label>
         {!submitted ? (
-          <Button disabled={!canSubmit} onClick={submitUnverified}>
+          <Button
+            disabled={!canSubmit || disabled}
+            onClick={() => submit(UNVERIFIED, { text: answerText })}
+          >
             {m.learning_tutor_practice_submit()}
           </Button>
         ) : null}
@@ -368,7 +388,9 @@ export function TutorPracticeExercise({
           />
         </label>
         {!submitted ? (
-          <Button onClick={submitUnverified}>{m.learning_tutor_practice_submit()}</Button>
+          <Button disabled={disabled} onClick={() => submit(UNVERIFIED, { text: codeText })}>
+            {m.learning_tutor_practice_submit()}
+          </Button>
         ) : (
           <div className="flex flex-col gap-2">
             <p className="label-mono text-muted-foreground">

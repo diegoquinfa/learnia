@@ -1,8 +1,17 @@
-import type { LessonProjection, TutorFocus } from '@learnia/domain'
+import { ERROR_CODES, type LessonProjection, type TutorFocus } from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
 import { XIcon } from 'lucide-react'
 import { Button } from '#/shared/ui/button'
 import { focusLabel } from '../lib/tutor-focus'
+
+const FOCUS_ERRORS = new Set<string>([
+  ERROR_CODES.TUTOR_FOCUS_STALE,
+  ERROR_CODES.TUTOR_FOCUS_TOO_LONG,
+])
+
+/** A passage the server refused: the turn needs a reselected passage, not a retry. */
+export const isFocusError = (error: unknown) =>
+  error instanceof Error && FOCUS_ERRORS.has(error.message)
 
 /** A selection as a quote, a section by its heading; null when the lesson no longer has it. */
 export function focusText(projection: LessonProjection | undefined, focus: TutorFocus) {

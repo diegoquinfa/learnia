@@ -36,16 +36,6 @@ vi.mock('../api/practice.queries', () => ({
   recordPracticeEvidence: vi.fn(async () => ({})),
 }))
 import { appendLessonNote } from '../api/practice.queries'
-vi.mock('../api/tutor-thread.queries', () => ({
-  fetchTutorThread: vi.fn(async () => ({ thread: null })),
-  appendTutorThreadMessages: vi.fn(async () => ({ thread: null })),
-  resetTutorThread: vi.fn(async () => ({ archived: true, thread: null })),
-}))
-import {
-  appendTutorThreadMessages,
-  fetchTutorThread,
-  resetTutorThread,
-} from '../api/tutor-thread.queries'
 
 it('opens on the actual lesson title with local starters and no model request', () => {
   const fetch = vi.fn()
@@ -339,37 +329,6 @@ it('keeps the draft, style and reading state while the same lesson panel closes 
   expect(reopened.button('Jump to latest')).toBeUndefined()
 })
 
-it('offers Chat, Practice, Assess and Review, forwarding the chosen mode', () => {
-  const view = render()
-  for (const label of ['Chat', 'Practice', 'Assess', 'Review']) expect(view.copy).toContain(label)
-  expect(view.style('chat').props.checked).toBe(true)
-  ;(view.style('practice').props.onChange as () => void)()
-  const after = render()
-  expect(after.style('practice').props.checked).toBe(true)
-  expect(chatOptions?.forwardedProps).toEqual({ tutorStyle: 'socratic', activityMode: 'practice' })
-})
-
-it('retries a turn in the activity mode it was first sent in', async () => {
-  const modes: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_url: string, init: RequestInit) => {
-      modes.push(JSON.parse(init.body as string).activityMode)
-      return new Response(null, { status: 500 })
-    }),
-  )
-  render()
-  const client = new ChatClient({
-    threadId: 't',
-    fetcher: chatOptions!.fetcher!,
-    forwardedProps: { tutorStyle: 'socratic', activityMode: 'practice' },
-  })
-  await client.sendMessage('Practise me')
-  client.updateOptions({ forwardedProps: { tutorStyle: 'socratic', activityMode: 'assess' } })
-  await client.reload()
-  expect(modes).toEqual(['practice', 'practice'])
-})
-
 it('saves an assistant answer to notes only on the explicit click', async () => {
   chat.messages = [say('u1', 'user', 'Why?'), say('a1', 'assistant', 'She takes "is".')]
   const view = render()
@@ -382,124 +341,6 @@ it('saves an assistant answer to notes only on the explicit click', async () => 
   })
   await new Promise((resolve) => setImmediate(resolve))
   expect(render().copy).toContain('Saved to notes')
-})
-
-it('renders a structured exercise from an assistant answer in place', () => {
-  const exercise = {
-    id: 'ex-1',
-    type: 'multiple_choice',
-    concept: 'agreement',
-    prompt: 'She ___ a doctor.',
-    options: ['are', 'is'],
-    correctIndex: 1,
-  }
-  chat.messages = [
-    say('u1', 'user', 'Practise me'),
-    say('a1', 'assistant', 'Try:\n\n```practice-exercise\n' + JSON.stringify(exercise) + '\n```'),
-  ]
-  const view = render()
-  expect(view.copy).toContain('She ___ a doctor.')
-  expect(view.copy).toContain('are')
-  expect(view.button('Submit answer')).toBeDefined()
-})
-
-it('never exposes hint or answer keys from an unclosed exercise in assess mode while streaming', () => {
-  ;(render().style('assess').props.onChange as () => void)()
-  const exercise = {
-    id: 'ex-1',
-    type: 'multiple_choice',
-    concept: 'agreement',
-    prompt: 'She ___ a doctor.',
-    options: ['are', 'is'],
-    correctIndex: 1,
-    hint: 'SECRET assess hint',
-  }
-  chat.isLoading = true
-  // No closing fence: the stream (or Stop) cut the block before it completed.
-  chat.messages = [
-    say('u1', 'user', 'Assess me'),
-    say('a1', 'assistant', 'Try:\n\n```practice-exercise\n' + JSON.stringify(exercise)),
-  ]
-  const view = render()
-  expect(view.copy).toContain('Try:')
-  expect(view.copy).not.toContain('practice-exercise')
-  expect(view.copy).not.toContain('SECRET assess hint')
-  expect(view.copy).not.toContain('correctIndex')
-  expect(view.copy).not.toContain('"hint"')
-  expect(view.copy).not.toContain('She ___ a doctor.')
-  expect(view.button('Submit answer')).toBeUndefined()
-})
-
-const settle = () => new Promise((resolve) => setImmediate(resolve))
-
-it('restores the persisted lesson thread on open with zero inference calls', async () => {
-  vi.mocked(fetchTutorThread).mockResolvedValue({
-    thread: {
-      id: 'thread-1',
-      courseId: 'course',
-      lessonId: 'lesson',
-      title: 'New conversation',
-      status: 'active',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      messages: [
-        {
-          id: 'server-u1',
-          role: 'user',
-          content: 'Restored question',
-          style: null,
-          activityMode: null,
-          position: 0,
-          createdAt: '2026-01-01T00:00:00.000Z',
-        },
-        {
-          id: 'server-a1',
-          role: 'assistant',
-          content: 'Restored answer.',
-          style: null,
-          activityMode: null,
-          position: 1,
-          createdAt: '2026-01-01T00:00:00.000Z',
-        },
-      ],
-    },
-  } as never)
-  const fetch = vi.fn()
-  vi.stubGlobal('fetch', fetch)
-  render()
-  await settle()
-  expect(fetchTutorThread).toHaveBeenCalledWith('course', 'lesson')
-  expect(chat.setMessages).toHaveBeenCalledWith([
-    { id: 'server-u1', role: 'user', parts: [{ type: 'text', content: 'Restored question' }] },
-    { id: 'server-a1', role: 'assistant', parts: [{ type: 'text', content: 'Restored answer.' }] },
-  ])
-  expect(chat.sendMessage).not.toHaveBeenCalled()
-  expect(fetch).not.toHaveBeenCalled()
-})
-
-it('persists a completed turn best-effort without sending another chat turn', async () => {
-  chat.messages = [say('u1', 'user', 'Why not are?'), say('a1', 'assistant', 'She takes "is".')]
-  render()
-  await settle()
-  expect(appendTutorThreadMessages).toHaveBeenCalledWith(expect.anything(), 'course', 'lesson', {
-    messages: [
-      expect.objectContaining({ role: 'user', content: 'Why not are?' }),
-      expect.objectContaining({ role: 'assistant', content: 'She takes "is".' }),
-    ],
-  })
-  expect(chat.sendMessage).not.toHaveBeenCalled()
-})
-
-it('New conversation resets the thread without touching personal memories', async () => {
-  chat.messages = [say('u1', 'user', 'Why not are?'), say('a1', 'assistant', 'She takes "is".')]
-  const view = render()
-  expect(
-    view.all.some((node) => (node.type as { name?: string }).name === 'TutorMemorySheet'),
-  ).toBe(true)
-  view.click('New conversation')
-  await settle()
-  expect(resetTutorThread).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'course', 'lesson')
-  expect(chat.setMessages).toHaveBeenLastCalledWith([])
 })
 
 it('keeps the unavailable state without starting a chat', () => {

@@ -1,10 +1,13 @@
+import type { Exercise } from '@learnia/domain'
 import { expect, it } from 'vitest'
 import {
   buildPracticeEventId,
   exerciseToNoteMarkdown,
+  formatExerciseSubmission,
   hasPendingExercise,
   parsePracticeExercises,
   practiceSourceEventId,
+  segmentsText,
 } from './tutor-practice'
 
 const multipleChoice = {
@@ -88,7 +91,11 @@ const normalizedEmitted = {
 
 it('normalizes a tutor payload that uses "question" instead of "prompt"', () => {
   expect(parsePracticeExercises(block(emitted), 'a1')).toEqual([
-    { kind: 'exercise', exercise: normalizedEmitted, sourceEventId: practiceSourceEventId('a1', 0) },
+    {
+      kind: 'exercise',
+      exercise: normalizedEmitted,
+      sourceEventId: practiceSourceEventId('a1', 0),
+    },
   ])
 })
 
@@ -161,4 +168,138 @@ it('turns an exercise into note markdown with its answer key', () => {
   expect(note).toContain('She ___ a doctor.')
   expect(note).toContain('is')
   expect(note).toContain('She takes "is".')
+})
+
+it('keeps only the prose of a parsed answer', () => {
+  const segments = parsePracticeExercises(
+    `Try this.\n\n${block(multipleChoice)}\n\nGood luck.`,
+    'a1',
+  )
+  expect(segmentsText(segments)).toBe('Try this.\n\nGood luck.')
+  expect(segmentsText(parsePracticeExercises(block(multipleChoice), 'a1'))).toBe('')
+})
+
+const gapFill: Exercise = {
+  id: 'ex-gap',
+  type: 'gap_fill',
+  concept: 'agreement',
+  prompt: 'She ___ a doctor.',
+  acceptedAnswers: ['is'],
+}
+
+const trueFalse: Exercise = {
+  id: 'ex-tf',
+  type: 'true_false',
+  concept: 'agreement',
+  prompt: '“She are a doctor” is correct.',
+  correctAnswer: false,
+}
+
+const flashcard: Exercise = {
+  id: 'ex-fc',
+  type: 'flashcard',
+  concept: 'agreement',
+  front: 'She ___ a doctor.',
+  back: 'is',
+}
+
+const openResponse: Exercise = {
+  id: 'ex-open',
+  type: 'open_response',
+  concept: 'agreement',
+  prompt: 'Write about a doctor you know.',
+}
+
+const codeExercise: Exercise = {
+  id: 'ex-code',
+  type: 'code_exercise',
+  concept: 'functions',
+  prompt: 'Write a greeting function.',
+  language: 'ts',
+  starterCode: 'const greet = () => {}',
+}
+
+it('reports a multiple-choice attempt as the option chosen and its outcome', () => {
+  expect(
+    formatExerciseSubmission(multipleChoice as never, {
+      outcome: 'correct',
+      hintUsed: false,
+      selectedIndex: 1,
+    }),
+  ).toBe('I answered “is” — correct.')
+  expect(
+    formatExerciseSubmission(multipleChoice as never, {
+      outcome: 'incorrect',
+      hintUsed: true,
+      selectedIndex: 0,
+    }),
+  ).toBe('I answered “are” — incorrect. I used the hint.')
+})
+
+it('reports a gap fill and a true/false attempt with its outcome', () => {
+  expect(
+    formatExerciseSubmission(gapFill, { outcome: 'correct', hintUsed: false, text: 'is' }),
+  ).toBe('I answered “is” — correct.')
+  expect(
+    formatExerciseSubmission(gapFill, { outcome: 'incorrect', hintUsed: true, text: 'are' }),
+  ).toBe('I answered “are” — incorrect. I used the hint.')
+  expect(
+    formatExerciseSubmission(trueFalse, { outcome: 'correct', hintUsed: false, value: false }),
+  ).toBe('I answered False — correct.')
+  expect(
+    formatExerciseSubmission(trueFalse, { outcome: 'incorrect', hintUsed: false, value: true }),
+  ).toBe('I answered True — incorrect.')
+  // Only grading says correct or incorrect; an ungraded attempt never claims either.
+  expect(
+    formatExerciseSubmission(trueFalse, { outcome: 'unverified', hintUsed: false, value: true }),
+  ).toBe('I answered True — not graded.')
+})
+
+it('reports a flashcard self-check against its front', () => {
+  expect(
+    formatExerciseSubmission(flashcard, { outcome: 'unverified', hintUsed: false, known: true }),
+  ).toBe('Flashcard “She ___ a doctor.”: I knew it.')
+  expect(
+    formatExerciseSubmission(flashcard, { outcome: 'unverified', hintUsed: false, known: false }),
+  ).toBe('Flashcard “She ___ a doctor.”: I need to review it.')
+})
+
+it('hands a written response and code back for feedback, never a verdict', () => {
+  expect(
+    formatExerciseSubmission(openResponse, {
+      outcome: 'unverified',
+      hintUsed: false,
+      text: 'My aunt is a doctor.',
+    }),
+  ).toBe('My response:\n\nMy aunt is a doctor.')
+  expect(
+    formatExerciseSubmission(openResponse, {
+      outcome: 'unverified',
+      hintUsed: true,
+      text: 'My aunt is a doctor.',
+    }),
+  ).toBe('My response:\n\nMy aunt is a doctor.\n\nI used the hint.')
+  expect(
+    formatExerciseSubmission(codeExercise, {
+      outcome: 'unverified',
+      hintUsed: false,
+      text: 'const greet = () => "hi"',
+    }),
+  ).toBe('My ts solution:\n\n```ts\nconst greet = () => "hi"\n```')
+})
+
+it('bounds a long answer so one attempt cannot fill the turn', () => {
+  const message = formatExerciseSubmission(openResponse, {
+    outcome: 'unverified',
+    hintUsed: false,
+    text: 'a'.repeat(9000),
+  })
+  expect(message.length).toBeLessThan(2100)
+  expect(message.endsWith('…')).toBe(true)
+  const quoted = formatExerciseSubmission(gapFill, {
+    outcome: 'incorrect',
+    hintUsed: false,
+    text: 'a'.repeat(9000),
+  })
+  expect(quoted.length).toBeLessThan(600)
 })
