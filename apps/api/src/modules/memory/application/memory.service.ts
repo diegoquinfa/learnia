@@ -14,20 +14,23 @@ import {
 } from '@learnia/domain'
 import { assertCanReadCourse } from '../../courses/domain/course.policy'
 import { createCourseRepository } from '../../courses/infrastructure/course.repository'
+import { createLearningRepository } from '../../learning/infrastructure/learning.repository'
 import { createMemoryRepository } from '../infrastructure/memory.repository'
 
 export type MemoryActor = { id: string; instanceRole: InstanceRole }
 
-const notFound = () => new DomainError(ERROR_CODES.VALIDATION_ERROR, 404, { reason: 'memory_not_found' })
+const notFound = () =>
+  new DomainError(ERROR_CODES.VALIDATION_ERROR, 404, { reason: 'memory_not_found' })
 const conflict = (currentRevision: number) =>
   new DomainError(ERROR_CODES.VALIDATION_ERROR, 409, {
     reason: 'revision_conflict',
     currentRevision,
   })
-const rejected = (reason: string) =>
-  new DomainError(ERROR_CODES.VALIDATION_ERROR, 400, { reason })
+const rejected = (reason: string) => new DomainError(ERROR_CODES.VALIDATION_ERROR, 400, { reason })
 const disabled = () =>
   new DomainError(ERROR_CODES.AUTH_FORBIDDEN, 403, { reason: 'memory_disabled' })
+const automaticOff = () =>
+  new DomainError(ERROR_CODES.AUTH_FORBIDDEN, 403, { reason: 'automatic_capture_disabled' })
 
 function checkRevision(record: MemoryRecord, expectedRevision: number) {
   const check = verifyExpectedRevision(record, expectedRevision)
@@ -37,6 +40,7 @@ function checkRevision(record: MemoryRecord, expectedRevision: number) {
 export function createMemoryService(binding: D1Binding) {
   const repo = createMemoryRepository(binding)
   const courseRepo = createCourseRepository(binding)
+  const learningRepo = createLearningRepository(binding)
 
   async function assertCourseAccess(actor: MemoryActor, courseId: string) {
     const courseRole = await courseRepo.getCourseRole(courseId, actor.id)
@@ -49,24 +53,10 @@ export function createMemoryService(binding: D1Binding) {
     return record
   }
 
-  async function writeRevision(params: {
-    record: MemoryRecord
-    revision: number
-    previousContent: string | null
-    previousStatus: MemoryRecord['status'] | null
-    action: 'created' | 'updated' | 'undone'
-    now: Date
-  }) {
-    await repo.insertRevision({
-      id: crypto.randomUUID(),
-      memoryId: params.record.id,
-      userId: params.record.userId,
-      revision: params.revision,
-      previousContent: params.previousContent,
-      previousStatus: params.previousStatus,
-      action: params.action,
-      createdAt: params.now,
-    })
+  /** Error for a write that lost its compare-and-set: the record moved on or is gone. */
+  async function staleError(actor: MemoryActor, id: string) {
+    const current = await repo.findById(actor.id, id)
+    return current ? conflict(current.revision) : notFound()
   }
 
   return {
@@ -108,6 +98,12 @@ export function createMemoryService(binding: D1Binding) {
       if (candidate.scope === 'course') {
         if (!candidate.courseId) throw rejected('course_id_required')
         await assertCourseAccess(actor, candidate.courseId)
+        if (
+          candidate.lessonId &&
+          !(await learningRepo.lessonBelongsToCourse(candidate.courseId, candidate.lessonId))
+        ) {
+          throw new DomainError(ERROR_CODES.LESSON_NOT_FOUND, 404)
+        }
       }
 
       const decision = evaluateMemoryCandidate(candidate, settings)
@@ -116,11 +112,14 @@ export function createMemoryService(binding: D1Binding) {
         throw rejected(decision.reason)
       }
       if (decision.action === 'confirmation_required') throw rejected('confirmation_required')
-
-      if (candidate.sourceEventId) {
-        const existing = await repo.findBySourceEvent(actor.id, candidate.sourceEventId)
-        if (existing) return { record: existing, created: false }
+      if (candidate.captureMode === 'automatic' && !settings.automaticCaptureEnabled) {
+        throw automaticOff()
       }
+
+      const replay = async () =>
+        candidate.sourceEventId ? repo.findBySourceEvent(actor.id, candidate.sourceEventId) : null
+      const replayed = await replay()
+      if (replayed) return { record: replayed, created: false }
 
       const courseId = candidate.scope === 'course' ? (candidate.courseId ?? null) : null
       const lessonId = candidate.scope === 'course' ? (candidate.lessonId ?? null) : null
@@ -139,27 +138,25 @@ export function createMemoryService(binding: D1Binding) {
           if (existing.content === candidate.content) {
             return { record: existing, created: false }
           }
-          const revision = existing.revision + 1
-          const updated = await repo.update(actor.id, existing.id, {
-            content: candidate.content,
-            lessonId,
-            captureMode: candidate.captureMode,
-            sourceEventId: candidate.sourceEventId ?? existing.sourceEventId,
-            expiresAt: candidate.expiresAt ?? existing.expiresAt,
-            status: 'active',
-            revision,
-            updatedAt: now,
-          })
-          if (!updated) throw notFound()
-          await writeRevision({
-            record: existing,
-            revision,
-            previousContent: existing.content,
-            previousStatus: existing.status,
+          const updated = await repo.writeRevision({
+            userId: actor.id,
+            id: existing.id,
+            expectedRevision: existing.revision,
+            patch: {
+              content: candidate.content,
+              lessonId,
+              captureMode: candidate.captureMode,
+              expiresAt: candidate.expiresAt ?? existing.expiresAt,
+              status: 'active',
+            },
             action: 'updated',
+            sourceEventId: candidate.sourceEventId ?? null,
             now,
           })
-          return { record: updated, created: false }
+          if (updated) return { record: updated, created: false }
+          const raced = await replay()
+          if (raced) return { record: raced, created: false }
+          throw await staleError(actor, existing.id)
         }
       }
 
@@ -180,16 +177,17 @@ export function createMemoryService(binding: D1Binding) {
         createdAt: now,
         updatedAt: now,
       }
-      await repo.insert(record)
-      await writeRevision({
-        record,
-        revision: 1,
-        previousContent: null,
-        previousStatus: null,
-        action: 'created',
-        now,
-      })
-      return { record, created: true }
+      if (await repo.create(record)) return { record, created: true }
+      // A unique rule kept the row out: the same event or an active preference landed first.
+      const raced = await replay()
+      if (raced) return { record: raced, created: false }
+      const rival = await repo.findActivePreference(
+        actor.id,
+        record.scope,
+        courseId,
+        record.topicKey,
+      )
+      throw conflict(rival?.revision ?? record.revision)
     },
 
     async edit(
@@ -216,21 +214,16 @@ export function createMemoryService(binding: D1Binding) {
         { ...DEFAULT_ENABLED_FOR_EDIT, userId: actor.id },
       )
       if (decision.action === 'reject') throw rejected(decision.reason)
-      const revision = existing.revision + 1
-      const updated = await repo.update(actor.id, id, {
-        content: input.content,
-        revision,
-        updatedAt: now,
-      })
-      if (!updated) throw notFound()
-      await writeRevision({
-        record: existing,
-        revision,
-        previousContent: existing.content,
-        previousStatus: existing.status,
+      const updated = await repo.writeRevision({
+        userId: actor.id,
+        id,
+        expectedRevision: existing.revision,
+        patch: { content: input.content },
         action: 'updated',
+        sourceEventId: null,
         now,
       })
+      if (!updated) throw await staleError(actor, id)
       return updated
     },
 
@@ -242,30 +235,30 @@ export function createMemoryService(binding: D1Binding) {
       const now = new Date()
       const existing = await ownedRecord(actor, id)
       checkRevision(existing, expectedRevision)
+      if (existing.status === 'superseded') throw conflict(existing.revision)
       const revisionRow = await repo.findRevision(id, expectedRevision)
       if (!revisionRow) throw conflict(existing.revision)
 
       if (revisionRow.action === 'created') {
-        await repo.deleteById(actor.id, id)
+        if (!(await repo.deleteAtRevision(actor.id, id, expectedRevision))) {
+          throw await staleError(actor, id)
+        }
         return { undone: true, record: null }
       }
       if (revisionRow.previousContent === null) throw conflict(existing.revision)
-      const revision = existing.revision + 1
-      const restored = await repo.update(actor.id, id, {
-        content: revisionRow.previousContent,
-        status: revisionRow.previousStatus ?? 'active',
-        revision,
-        updatedAt: now,
-      })
-      if (!restored) throw notFound()
-      await writeRevision({
-        record: existing,
-        revision,
-        previousContent: existing.content,
-        previousStatus: existing.status,
+      const restored = await repo.writeRevision({
+        userId: actor.id,
+        id,
+        expectedRevision,
+        patch: {
+          content: revisionRow.previousContent,
+          status: revisionRow.previousStatus ?? 'active',
+        },
         action: 'undone',
+        sourceEventId: null,
         now,
       })
+      if (!restored) throw await staleError(actor, id)
       return { undone: true, record: restored }
     },
 
@@ -275,6 +268,7 @@ export function createMemoryService(binding: D1Binding) {
     },
 
     async clearCourse(actor: MemoryActor, courseId: string): Promise<number> {
+      await assertCourseAccess(actor, courseId)
       return repo.clearCourse(actor.id, courseId)
     },
 
@@ -288,7 +282,12 @@ export function createMemoryService(binding: D1Binding) {
       const settings = await repo.getSettings(params.userId)
       const empty: RecallResult = { preferences: [], observations: [], snippets: [] }
       if (!settings.memoryEnabled || !settings.recallEnabled) return empty
-      const records = await repo.findForRecall(params.userId, params.courseId)
+      const records = await repo.findForRecall({
+        userId: params.userId,
+        courseId: params.courseId,
+        lessonId: params.lessonId,
+        now: new Date(),
+      })
       const query = [params.question, params.heading].filter(Boolean).join(' ')
       return selectRecallMemories(records, {
         userId: params.userId,

@@ -1,8 +1,35 @@
-import { and, asc, createDb, desc, eq, isNull, or, schema, type D1Binding } from '@learnia/db'
+import {
+  and,
+  asc,
+  createDb,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  or,
+  schema,
+  sql,
+  type D1Binding,
+} from '@learnia/db'
 import type { MemoryRecord, MemorySettings } from '@learnia/domain'
 
 type MemoryRow = typeof schema.memories.$inferSelect
 type RevisionRow = typeof schema.memoryRevisions.$inferSelect
+type SqlCondition = NonNullable<ReturnType<typeof and>>
+
+const m = schema.memories
+const r = schema.memoryRevisions
+
+/** Revisions kept per memory; undo only ever needs the latest one. */
+export const MEMORY_HISTORY_LIMIT = 20
+// shortcut: recall ranks lexically in JS over these rows; move ranking into SQL/FTS if budgets must grow.
+const PREFERENCE_RECALL_LIMIT = 20
+const OBSERVATION_RECALL_LIMIT = 50
+
+export type RevisionedPatch = Partial<
+  Pick<MemoryRecord, 'content' | 'status' | 'lessonId' | 'captureMode' | 'expiresAt'>
+>
 
 export const toRecord = (row: MemoryRow): MemoryRecord => ({
   id: row.id,
@@ -82,10 +109,7 @@ export function createMemoryRepository(binding: D1Binding) {
       userId: string,
       filter: { scope?: 'learner' | 'course'; courseId?: string },
     ): Promise<MemoryRecord[]> {
-      const conditions = [
-        eq(schema.memories.userId, userId),
-        eq(schema.memories.status, 'active'),
-      ]
+      const conditions = [eq(schema.memories.userId, userId), eq(schema.memories.status, 'active')]
       if (filter.scope) conditions.push(eq(schema.memories.scope, filter.scope))
       if (filter.scope === 'course' && filter.courseId) {
         conditions.push(eq(schema.memories.courseId, filter.courseId))
@@ -107,17 +131,19 @@ export function createMemoryRepository(binding: D1Binding) {
       return row ? toRecord(row) : null
     },
 
-    async findBySourceEvent(
-      userId: string,
-      sourceEventId: string,
-    ): Promise<MemoryRecord | null> {
+    /** The memory a source event created or last changed, so replays never reapply it. */
+    async findBySourceEvent(userId: string, sourceEventId: string): Promise<MemoryRecord | null> {
+      const revisedBy = db
+        .select({ id: r.memoryId })
+        .from(r)
+        .where(and(eq(r.userId, userId), eq(r.sourceEventId, sourceEventId)))
       const [row] = await db
         .select()
-        .from(schema.memories)
+        .from(m)
         .where(
           and(
-            eq(schema.memories.userId, userId),
-            eq(schema.memories.sourceEventId, sourceEventId),
+            eq(m.userId, userId),
+            or(eq(m.sourceEventId, sourceEventId), inArray(m.id, revisedBy)),
           ),
         )
         .limit(1)
@@ -150,106 +176,133 @@ export function createMemoryRepository(binding: D1Binding) {
       return row ? toRecord(row) : null
     },
 
-    async findForRecall(userId: string, courseId?: string): Promise<MemoryRecord[]> {
+    /** Bounded recall rows: winning preferences and the most relevant live observations. */
+    async findForRecall(params: {
+      userId: string
+      courseId?: string
+      lessonId?: string
+      now: Date
+    }): Promise<MemoryRecord[]> {
+      const { userId, courseId, lessonId, now } = params
       const scopeCondition = courseId
-        ? or(
-            eq(schema.memories.scope, 'learner'),
-            and(
-              eq(schema.memories.scope, 'course'),
-              eq(schema.memories.courseId, courseId),
-            ),
+        ? or(eq(m.scope, 'learner'), and(eq(m.scope, 'course'), eq(m.courseId, courseId)))
+        : eq(m.scope, 'learner')
+      const live = and(
+        eq(m.userId, userId),
+        eq(m.status, 'active'),
+        scopeCondition,
+        or(isNull(m.expiresAt), gt(m.expiresAt, now)),
+      )
+      // A learner-wide preference is dropped when a live course preference covers its topic,
+      // so the limit can never cut the course row and let the learner one win.
+      const overridden = courseId
+        ? sql`${m.scope} = 'learner' AND EXISTS (SELECT 1 FROM memories c WHERE c.user_id = ${m.userId}
+            AND c.scope = 'course' AND c.course_id = ${courseId} AND c.kind = 'preference'
+            AND c.status = 'active' AND c.topic_key = ${m.topicKey}
+            AND (c.expires_at IS NULL OR c.expires_at > ${now.getTime()}))`
+        : sql`0`
+      const courseFirst = desc(sql`${m.scope} = 'course'`)
+      const [preferences, observations] = await Promise.all([
+        db
+          .select()
+          .from(m)
+          .where(and(live, eq(m.kind, 'preference'), sql`NOT (${overridden})`))
+          .orderBy(courseFirst, desc(m.updatedAt))
+          .limit(PREFERENCE_RECALL_LIMIT),
+        db
+          .select()
+          .from(m)
+          .where(and(live, sql`${m.kind} <> 'preference'`))
+          .orderBy(
+            desc(sql`${m.lessonId} IS NOT NULL AND ${m.lessonId} = ${lessonId ?? null}`),
+            courseFirst,
+            desc(m.updatedAt),
           )
-        : eq(schema.memories.scope, 'learner')
-      const rows = await db
-        .select()
-        .from(schema.memories)
-        .where(
-          and(
-            eq(schema.memories.userId, userId),
-            eq(schema.memories.status, 'active'),
-            scopeCondition,
+          .limit(OBSERVATION_RECALL_LIMIT),
+      ])
+      return [...preferences, ...observations].map(toRecord)
+    },
+
+    /** Inserts a memory with its creation history; false when a unique rule kept it out. */
+    async create(record: MemoryRecord): Promise<boolean> {
+      const [inserted] = await db.batch([
+        db.insert(m).values(record).onConflictDoNothing().returning({ id: m.id }),
+        // Selected columns follow memory_revisions table order.
+        db.insert(r)
+          .select(sql`SELECT ${crypto.randomUUID()}, id, user_id, 1, NULL, NULL, 'created',
+          source_event_id, ${record.createdAt.getTime()} FROM memories WHERE id = ${record.id}`),
+      ])
+      return inserted.length > 0
+    },
+
+    /**
+     * Compare-and-set write: history, update and pruning commit together, and only
+     * when the stored revision still equals `expectedRevision`; null otherwise.
+     */
+    async writeRevision(params: {
+      userId: string
+      id: string
+      expectedRevision: number
+      patch: RevisionedPatch
+      action: 'updated' | 'undone'
+      sourceEventId: string | null
+      now: Date
+    }): Promise<MemoryRecord | null> {
+      const { userId, id, expectedRevision, now } = params
+      const [, updated] = await db.batch([
+        db.insert(r)
+          .select(sql`SELECT ${crypto.randomUUID()}, id, user_id, revision + 1, content, status,
+          ${params.action}, ${params.sourceEventId}, ${now.getTime()}
+          FROM memories WHERE id = ${id} AND user_id = ${userId} AND revision = ${expectedRevision}`),
+        db
+          .update(m)
+          .set({ ...params.patch, revision: expectedRevision + 1, updatedAt: now })
+          .where(and(eq(m.userId, userId), eq(m.id, id), eq(m.revision, expectedRevision)))
+          .returning(),
+        db
+          .delete(r)
+          .where(
+            and(
+              eq(r.memoryId, id),
+              sql`${r.revision} <= (SELECT revision FROM memories WHERE id = ${id}) - ${MEMORY_HISTORY_LIMIT}`,
+            ),
           ),
-        )
-        .orderBy(asc(schema.memories.topicKey), asc(schema.memories.createdAt))
-      return rows.map(toRecord)
-    },
-
-    async insert(record: MemoryRecord) {
-      await db.insert(schema.memories).values({ ...record })
-      return record
-    },
-
-    async update(
-      userId: string,
-      id: string,
-      patch: Partial<MemoryRecord>,
-    ): Promise<MemoryRecord | null> {
-      const [row] = await db
-        .update(schema.memories)
-        .set(patch)
-        .where(and(eq(schema.memories.userId, userId), eq(schema.memories.id, id)))
-        .returning()
-      return row ? toRecord(row) : null
-    },
-
-    async insertRevision(row: RevisionRow) {
-      await db.insert(schema.memoryRevisions).values(row)
+      ])
+      return updated[0] ? toRecord(updated[0]) : null
     },
 
     async findRevision(memoryId: string, revision: number): Promise<RevisionRow | null> {
       const [row] = await db
         .select()
-        .from(schema.memoryRevisions)
-        .where(
-          and(
-            eq(schema.memoryRevisions.memoryId, memoryId),
-            eq(schema.memoryRevisions.revision, revision),
-          ),
-        )
-        .orderBy(desc(schema.memoryRevisions.createdAt))
+        .from(r)
+        .where(and(eq(r.memoryId, memoryId), eq(r.revision, revision)))
+        .orderBy(desc(r.createdAt))
         .limit(1)
       return row ?? null
     },
 
     async deleteById(userId: string, id: string): Promise<boolean> {
-      await db
-        .delete(schema.memoryRevisions)
-        .where(
-          and(
-            eq(schema.memoryRevisions.userId, userId),
-            eq(schema.memoryRevisions.memoryId, id),
-          ),
-        )
-      const deleted = await db
-        .delete(schema.memories)
-        .where(and(eq(schema.memories.userId, userId), eq(schema.memories.id, id)))
-        .returning({ id: schema.memories.id })
-      return deleted.length > 0
+      return (await deleteWhere(userId, eq(m.id, id))) > 0
+    },
+
+    /** Deletes the memory only if nobody changed it since `expectedRevision`. */
+    async deleteAtRevision(userId: string, id: string, expectedRevision: number) {
+      return (await deleteWhere(userId, and(eq(m.id, id), eq(m.revision, expectedRevision))!)) > 0
     },
 
     async clearCourse(userId: string, courseId: string): Promise<number> {
-      const rows = await db
-        .select({ id: schema.memories.id })
-        .from(schema.memories)
-        .where(
-          and(
-            eq(schema.memories.userId, userId),
-            eq(schema.memories.scope, 'course'),
-            eq(schema.memories.courseId, courseId),
-          ),
-        )
-      for (const row of rows) {
-        await db
-          .delete(schema.memoryRevisions)
-          .where(eq(schema.memoryRevisions.memoryId, row.id))
-        await db
-          .delete(schema.memories)
-          .where(
-            and(eq(schema.memories.userId, userId), eq(schema.memories.id, row.id)),
-          )
-      }
-      return rows.length
+      return deleteWhere(userId, and(eq(m.scope, 'course'), eq(m.courseId, courseId))!)
     },
+  }
+
+  /** Deletes owned memories and their history in one transaction; returns the count. */
+  async function deleteWhere(userId: string, condition: SqlCondition): Promise<number> {
+    const owned = and(eq(m.userId, userId), condition)
+    const [, deleted] = await db.batch([
+      db.delete(r).where(inArray(r.memoryId, db.select({ id: m.id }).from(m).where(owned))),
+      db.delete(m).where(owned).returning({ id: m.id }),
+    ])
+    return deleted.length
   }
 }
 

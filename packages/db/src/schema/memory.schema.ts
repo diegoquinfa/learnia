@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { courses, lessons } from './index'
 
@@ -33,6 +34,9 @@ export const memories = sqliteTable(
       table.topicKey,
     ),
     index('memories_user_status_expiry_idx').on(table.userId, table.status, table.expiresAt),
+    uniqueIndex('memories_active_preference_idx')
+      .on(table.userId, table.scope, sql`ifnull(${table.courseId}, '')`, table.topicKey)
+      .where(sql`${table.kind} = 'preference' AND ${table.status} = 'active'`),
   ],
 )
 
@@ -52,9 +56,14 @@ export const memoryRevisions = sqliteTable(
     action: text('action', {
       enum: ['created', 'updated', 'undone', 'superseded', 'resolved', 'expired'],
     }).notNull(),
+    /** Event that produced this revision, so a late replay never reapplies an older change. */
+    sourceEventId: text('source_event_id'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   },
-  (table) => [index('memory_revisions_memory_revision_idx').on(table.memoryId, table.revision)],
+  (table) => [
+    index('memory_revisions_memory_revision_idx').on(table.memoryId, table.revision),
+    index('memory_revisions_user_source_event_idx').on(table.userId, table.sourceEventId),
+  ],
 )
 
 export const memorySettings = sqliteTable('memory_settings', {
@@ -80,7 +89,9 @@ export const tutorThreads = sqliteTable(
       .references(() => lessons.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
     summary: text('summary'),
-    status: text('status', { enum: ['active', 'archived'] }).notNull().default('active'),
+    status: text('status', { enum: ['active', 'archived'] })
+      .notNull()
+      .default('active'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
   },
@@ -112,5 +123,7 @@ export const tutorThreadMessages = sqliteTable(
     position: integer('position').notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   },
-  (table) => [index('tutor_thread_messages_thread_position_idx').on(table.threadId, table.position)],
+  (table) => [
+    index('tutor_thread_messages_thread_position_idx').on(table.threadId, table.position),
+  ],
 )

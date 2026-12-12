@@ -89,8 +89,12 @@ const createRouteDef = createRoute({
     201: jsonContent(memoryRecordResponseSchema, 'Saved memory'),
     400: jsonContent(apiErrorSchema, 'Rejected or invalid memory'),
     401: jsonContent(apiErrorSchema, 'Authentication required'),
-    403: jsonContent(apiErrorSchema, 'Memory disabled or course access denied'),
-    409: jsonContent(apiErrorSchema, 'Revision conflict'),
+    403: jsonContent(
+      apiErrorSchema,
+      'Memory or automatic capture disabled, or course access denied',
+    ),
+    404: jsonContent(apiErrorSchema, 'Lesson not found in the course'),
+    409: jsonContent(apiErrorSchema, 'Revision conflict or competing active preference'),
   },
 })
 const editRoute = createRoute({
@@ -147,6 +151,7 @@ const clearCourseRoute = createRoute({
   responses: {
     200: jsonContent(clearedCourseMemoriesResponseSchema, 'Cleared course memories'),
     401: jsonContent(apiErrorSchema, 'Authentication required'),
+    403: jsonContent(apiErrorSchema, 'Course access required'),
   },
 })
 

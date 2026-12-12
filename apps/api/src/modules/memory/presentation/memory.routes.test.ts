@@ -1,85 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { api } from '../../../index'
-import { createTestEnv } from '../../../test-utils/memory-d1'
+import { call, setup, type Env } from './memory.fixture'
 import { createMemoryService } from '../application/memory.service'
 
-type Env = ReturnType<typeof createTestEnv>
 type Json = Record<string, unknown>
-
-async function call(env: Env, method: string, path: string, cookie: string, body?: unknown) {
-  return api.request(
-    path,
-    {
-      method,
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-    },
-    env,
-  )
-}
-
-async function setup() {
-  const env = createTestEnv()
-  const adminRes = await api.request(
-    '/api/auth/sign-up/email',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: 'Admin',
-        email: 'admin@learnia.dev',
-        password: 'password-123456',
-      }),
-    },
-    env,
-  )
-  const adminCookie = adminRes.headers.get('set-cookie')!.split(';')[0]!
-  const makeCourse = async (title: string) => {
-    const course = (await (
-      await call(env, 'POST', '/api/courses', adminCookie, { title })
-    ).json()) as { id: string }
-    const mod = (await (
-      await call(env, 'POST', `/api/courses/${course.id}/modules`, adminCookie, {
-        title: 'M1',
-        position: 0,
-      })
-    ).json()) as { id: string }
-    const lesson = (await (
-      await call(env, 'POST', `/api/courses/${course.id}/modules/${mod.id}/lessons`, adminCookie, {
-        title: 'L1',
-        position: 0,
-      })
-    ).json()) as { id: string }
-    return { courseId: course.id, lessonId: lesson.id }
-  }
-  const c1 = await makeCourse('Course 1')
-  const c2 = await makeCourse('Course 2')
-
-  const inviteLearner = async (email: string) => {
-    const inv = (await (
-      await call(env, 'POST', '/api/invites', adminCookie, {
-        courseId: c1.courseId,
-        courseRole: 'student',
-      })
-    ).json()) as { token: string }
-    const acc = await api.request(
-      `/api/invites/${inv.token}/accept`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: email, email, password: 'password-123456' }),
-      },
-      env,
-    )
-    return {
-      cookie: acc.headers.get('set-cookie')!.split(';')[0]!,
-      userId: ((await acc.clone().json()) as { userId: string }).userId,
-    }
-  }
-  const learner = await inviteLearner('learner@learnia.dev')
-  const other = await inviteLearner('other@learnia.dev')
-  return { env, adminCookie, learner, other, ...c1, course2Id: c2.courseId, lesson2Id: c2.lessonId }
-}
 
 const enable = (env: Env, cookie: string) =>
   call(env, 'PATCH', '/api/memory/settings', cookie, {
@@ -218,6 +141,13 @@ describe('memory routes', () => {
       s.learner.cookie,
     )
     expect(forbiddenList.status).toBe(403)
+    const forbiddenClear = await call(
+      s.env,
+      'DELETE',
+      `/api/memory/courses/${s.course2Id}`,
+      s.learner.cookie,
+    )
+    expect(forbiddenClear.status).toBe(403)
 
     // Clear course preserves learner-wide memory.
     const cleared = (await (
@@ -349,5 +279,210 @@ describe('memory routes', () => {
     expect(row?.c).toBe(0)
     const again = await call(s.env, 'DELETE', `/api/memory/${String(second.id)}`, s.learner.cookie)
     expect(again.status).toBe(404)
+  })
+})
+
+const listLearner = async (env: Env, cookie: string) =>
+  ((await (await call(env, 'GET', '/api/memory?scope=learner', cookie)).json()) as {
+    memories: Json[]
+  }).memories
+
+const revisionCount = async (env: Env, memoryId: unknown) =>
+  (await env
+    .DB!.prepare('SELECT COUNT(*) AS c FROM memory_revisions WHERE memory_id = ?')
+    .bind(String(memoryId))
+    .first<{ c: number }>())?.c
+
+/** Commits a rival write just before the request's first statement matching `pattern`. */
+function raceBefore(env: Env, pattern: RegExp, rivalSql: string): Env {
+  const db = env.DB!
+  let fired = false
+  const prepare = (query: string) => {
+    if (!fired && pattern.test(query.trim())) {
+      fired = true
+      void db.exec(rivalSql.replace(/\s+/g, ' '))
+    }
+    return db.prepare(query)
+  }
+  return { ...env, DB: { ...db, prepare, batch: db.batch, exec: db.exec } as typeof db }
+}
+
+describe('memory integrity', () => {
+  it('keeps one active preference per topic when a competing save lands first', async () => {
+    const s = await setup()
+    await enable(s.env, s.learner.cookie)
+    const raced = raceBefore(
+      s.env,
+      /^insert into "memories"/i,
+      `INSERT INTO memories (id, user_id, scope, kind, topic_key, content, capture_mode, status, revision, created_at, updated_at)
+       VALUES ('rival', '${s.learner.userId}', 'learner', 'preference', 'learning/method', 'Answer in English', 'manual', 'active', 1, 0, 0)`,
+    )
+    const res = await call(raced, 'POST', '/api/memory', s.learner.cookie, prefBody({ content: 'Answer in Spanish' }))
+    expect(res.status).toBe(409)
+    expect(await listLearner(s.env, s.learner.cookie)).toMatchObject([{ id: 'rival', content: 'Answer in English' }])
+  })
+
+  it('replays a source event once, even when racing or after a newer update', async () => {
+    const s = await setup()
+    await enable(s.env, s.learner.cookie)
+    const raced = raceBefore(
+      s.env,
+      /^insert into "memories"/i,
+      `INSERT INTO memories (id, user_id, scope, kind, topic_key, content, capture_mode, status, source_event_id, revision, created_at, updated_at)
+       VALUES ('first', '${s.learner.userId}', 'learner', 'preference', 'learning/method', 'Prefers A', 'manual', 'active', 'evt-1', 1, 0, 0)`,
+    )
+    const replay1 = await call(raced, 'POST', '/api/memory', s.learner.cookie, prefBody({ sourceEventId: 'evt-1' }))
+    expect(replay1.status).toBe(200)
+    expect(await replay1.json()).toMatchObject({ id: 'first', content: 'Prefers A' })
+
+    await call(s.env, 'POST', '/api/memory', s.learner.cookie, prefBody({ content: 'Prefers B', sourceEventId: 'evt-2' }))
+    await call(s.env, 'POST', '/api/memory', s.learner.cookie, prefBody({ content: 'Prefers C', sourceEventId: 'evt-3' }))
+    const replay2 = await call(s.env, 'POST', '/api/memory', s.learner.cookie, prefBody({ content: 'Prefers B', sourceEventId: 'evt-2' }))
+    expect(replay2.status).toBe(200)
+    expect(await replay2.json()).toMatchObject({ id: 'first', content: 'Prefers C', revision: 3 })
+  })
+
+  it('rejects an edit or undo whose revision changed after it was read', async () => {
+    const s = await setup()
+    await enable(s.env, s.learner.cookie)
+    const created = (await (
+      await call(s.env, 'POST', '/api/memory', s.learner.cookie, prefBody())
+    ).json()) as Json
+    const path = `/api/memory/${String(created.id)}`
+    const rival = `UPDATE memories SET content = 'Rival edit', revision = revision + 1 WHERE id = '${String(created.id)}'`
+    const edit = await call(raceBefore(s.env, /^update "memories"/i, rival), 'PATCH', path, s.learner.cookie, {
+      content: 'Prefers videos',
+      expectedRevision: 1,
+    })
+    expect(edit.status).toBe(409)
+    expect((await call(s.env, 'PATCH', path, s.learner.cookie, { content: 'Prefers books', expectedRevision: 2 })).status).toBe(200)
+    const undo = await call(raceBefore(s.env, /^update "memories"/i, rival), 'POST', `${path}/undo`, s.learner.cookie, {
+      expectedRevision: 3,
+    })
+    expect(undo.status).toBe(409)
+    expect(await listLearner(s.env, s.learner.cookie)).toMatchObject([{ content: 'Rival edit', revision: 4 }])
+    expect(await revisionCount(s.env, created.id)).toBe(2)
+  })
+
+  it('leaves the memory unchanged when its history write fails', async () => {
+    const s = await setup()
+    await enable(s.env, s.learner.cookie)
+    const created = (await (
+      await call(s.env, 'POST', '/api/memory', s.learner.cookie, prefBody())
+    ).json()) as Json
+    await s.env.DB!.exec(
+      "CREATE TRIGGER fail_history BEFORE INSERT ON memory_revisions BEGIN SELECT RAISE(ABORT, 'history down'); END",
+    )
+    const res = await call(s.env, 'PATCH', `/api/memory/${String(created.id)}`, s.learner.cookie, {
+      content: 'Prefers videos',
+      expectedRevision: 1,
+    })
+    expect(res.status).toBe(500)
+    await s.env.DB!.exec('DROP TRIGGER fail_history')
+    expect(await listLearner(s.env, s.learner.cookie)).toMatchObject([
+      { content: 'Prefers exercises first in all my courses', revision: 1 },
+    ])
+  })
+
+  it('bounds history while undo keeps working', async () => {
+    const s = await setup()
+    await enable(s.env, s.learner.cookie)
+    const created = (await (
+      await call(s.env, 'POST', '/api/memory', s.learner.cookie, prefBody())
+    ).json()) as Json
+    const path = `/api/memory/${String(created.id)}`
+    for (let revision = 1; revision <= 25; revision++) {
+      const res = await call(s.env, 'PATCH', path, s.learner.cookie, {
+        content: `Prefers variant ${revision}`,
+        expectedRevision: revision,
+      })
+      expect(res.status).toBe(200)
+    }
+    expect(await revisionCount(s.env, created.id)).toBe(20)
+    const undone = (await (
+      await call(s.env, 'POST', `${path}/undo`, s.learner.cookie, { expectedRevision: 26 })
+    ).json()) as { record: Json }
+    expect(undone.record).toMatchObject({ content: 'Prefers variant 24', revision: 27 })
+  })
+
+  it('clears course memories atomically', async () => {
+    const s = await setup()
+    await enable(s.env, s.learner.cookie)
+    for (const topicKey of ['learning/pace', 'learning/style']) {
+      await call(s.env, 'POST', '/api/memory', s.learner.cookie, prefBody({ scope: 'course', courseId: s.courseId, topicKey }))
+    }
+    await s.env.DB!.exec(
+      "CREATE TRIGGER fail_clear BEFORE DELETE ON memories WHEN OLD.topic_key = 'learning/style' BEGIN SELECT RAISE(ABORT, 'clear down'); END",
+    )
+    const failed = await call(s.env, 'DELETE', `/api/memory/courses/${s.courseId}`, s.learner.cookie)
+    expect(failed.status).toBe(500)
+    await s.env.DB!.exec('DROP TRIGGER fail_clear')
+    const remaining = (await (
+      await call(s.env, 'GET', `/api/memory?scope=course&courseId=${s.courseId}`, s.learner.cookie)
+    ).json()) as { memories: Json[] }
+    expect(remaining.memories).toHaveLength(2)
+  })
+
+  it('rejects a lesson outside the memory course and automatic capture while it is off', async () => {
+    const s = await setup()
+    await call(s.env, 'PATCH', '/api/memory/settings', s.learner.cookie, { memoryEnabled: true })
+    const foreignLesson = await call(
+      s.env,
+      'POST',
+      '/api/memory',
+      s.learner.cookie,
+      prefBody({ scope: 'course', courseId: s.courseId, lessonId: s.lesson2Id }),
+    )
+    expect(foreignLesson.status).toBe(404)
+    const automatic = await call(s.env, 'POST', '/api/memory', s.learner.cookie, prefBody({ captureMode: 'automatic' }))
+    expect(automatic.status).toBe(403)
+    expect(await automatic.json()).toMatchObject({ error: { params: { reason: 'automatic_capture_disabled' } } })
+    expect(await listLearner(s.env, s.learner.cookie)).toEqual([])
+    const manual = await call(
+      s.env,
+      'POST',
+      '/api/memory',
+      s.learner.cookie,
+      prefBody({ scope: 'course', courseId: s.courseId, lessonId: s.lessonId }),
+    )
+    expect(manual.status).toBe(201)
+  })
+
+  it('keeps deliberate edit, undo and forget available while memory is paused', async () => {
+    const s = await setup()
+    await enable(s.env, s.learner.cookie)
+    const created = (await (
+      await call(s.env, 'POST', '/api/memory', s.learner.cookie, prefBody())
+    ).json()) as Json
+    await call(s.env, 'PATCH', '/api/memory/settings', s.learner.cookie, { memoryEnabled: false })
+    const path = `/api/memory/${String(created.id)}`
+    expect((await call(s.env, 'PATCH', path, s.learner.cookie, { content: 'Prefers videos', expectedRevision: 1 })).status).toBe(200)
+    expect((await call(s.env, 'POST', `${path}/undo`, s.learner.cookie, { expectedRevision: 2 })).status).toBe(200)
+    expect((await call(s.env, 'DELETE', path, s.learner.cookie)).status).toBe(200)
+  })
+
+  it('bounds recalled preferences without letting learner-wide ones override the course', async () => {
+    const s = await setup()
+    await enable(s.env, s.learner.cookie)
+    const service = createMemoryService(s.env.DB!)
+    const actor = { id: s.learner.userId, instanceRole: 'learner' as const }
+    const pref = (topicKey: string, content: string, courseId?: string) =>
+      service.remember(actor, {
+        scope: courseId ? 'course' : 'learner',
+        courseId: courseId ?? null,
+        kind: 'preference',
+        topicKey,
+        content,
+        captureMode: 'manual',
+      })
+    await pref('learning/language', 'Answer in Spanish here', s.courseId)
+    for (let i = 0; i < 30; i++) await pref(`topic/t${i}`, `Learner preference ${i}`)
+    await pref('learning/language', 'Answer in English')
+    const recall = await service.recall({ userId: s.learner.userId, courseId: s.courseId })
+    expect(recall.preferences.length).toBeLessThanOrEqual(20)
+    expect(recall.preferences.find((p) => p.topicKey === 'learning/language')).toMatchObject({
+      content: 'Answer in Spanish here',
+      source: 'course',
+    })
   })
 })

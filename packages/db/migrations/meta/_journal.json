@@ -64,6 +64,13 @@
       "when": 1797063956943,
       "tag": "0008_silly_cammi",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797095975180,
+      "tag": "0009_memory_integrity",
+      "breakpoints": true
     }
   ]
 }
