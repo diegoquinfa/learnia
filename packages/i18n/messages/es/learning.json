@@ -130,5 +130,17 @@
   "learning_passage_source": "Fragmento usado",
   "learning_passage_stale": "Este fragmento cambió. Vuelve a seleccionarlo.",
   "learning_passage_return": "Volver a la respuesta",
-  "learning_passage_note_quote": "De la lección"
+  "learning_passage_note_quote": "De la lección",
+  "learning_tutor_source_intro": "Introducción",
+  "learning_tutor_source_section": "Sección: {label}",
+  "learning_tutor_source_attached": "Fragmento adjunto",
+  "learning_tutor_source_remove": "Quitar fragmento",
+  "learning_tutor_source_offer": "El nuevo fragmento no se envió. ¿Adjuntarlo a tu pregunta?",
+  "learning_tutor_source_attach": "Adjuntar fragmento",
+  "learning_tutor_source_used": "Fragmento usado",
+  "learning_tutor_source_jump": "Ir a este fragmento en la lección",
+  "learning_tutor_source_stale": "La lección cambió. Vuelve a seleccionar el fragmento.",
+  "learning_tutor_source_reselect": "Vuelve a seleccionar el fragmento en la lección, o envía sin él.",
+  "learning_tutor_source_prompt_explain": "Explica brevemente este fragmento.",
+  "learning_tutor_source_prompt_example": "Dame un ejemplo que contraste con este fragmento, no un resumen de la lección."
 }

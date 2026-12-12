@@ -130,5 +130,17 @@
   "learning_passage_source": "Passage used",
   "learning_passage_stale": "This passage changed. Select it again.",
   "learning_passage_return": "Return to answer",
-  "learning_passage_note_quote": "From the lesson"
+  "learning_passage_note_quote": "From the lesson",
+  "learning_tutor_source_intro": "Introduction",
+  "learning_tutor_source_section": "Section: {label}",
+  "learning_tutor_source_attached": "Attached passage",
+  "learning_tutor_source_remove": "Remove passage",
+  "learning_tutor_source_offer": "The new passage was not sent. Attach it to your question?",
+  "learning_tutor_source_attach": "Attach passage",
+  "learning_tutor_source_used": "Passage used",
+  "learning_tutor_source_jump": "Go to this passage in the lesson",
+  "learning_tutor_source_stale": "The lesson changed. Select the passage again.",
+  "learning_tutor_source_reselect": "Select the passage again in the lesson, or send without it.",
+  "learning_tutor_source_prompt_explain": "Explain this passage briefly.",
+  "learning_tutor_source_prompt_example": "Give me a contrasting example for this passage, not a lesson recap."
 }

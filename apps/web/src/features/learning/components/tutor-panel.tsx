@@ -1,10 +1,15 @@
-import { ERROR_CODES } from '@learnia/domain'
+import {
+  ERROR_CODES,
+  tutorFocusSchema,
+  type LessonProjection,
+  type TutorFocus,
+} from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
 import { useQueryClient } from '@tanstack/react-query'
 import { useChat } from '@tanstack/ai-react'
 import { Link } from '@tanstack/react-router'
 import { SparklesIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
 import { Sheet, SheetContent, SheetTrigger } from '#/shared/ui/dialog'
@@ -17,10 +22,15 @@ import {
   MAX_MESSAGE_LENGTH,
   messageText,
   requestTutor,
+  tutorSource,
   type TutorStyle,
 } from '../lib/tutor-request'
+import { focusLabel, sameFocus } from '../lib/tutor-focus'
 import type { TutorStarter } from '../lib/tutor-starters'
+import { FocusChip, focusText, PassageUsed } from './tutor-source'
 import { TutorWelcome } from './tutor-welcome'
+
+export type TutorAction = { kind: 'explain' | 'example' | 'ask'; focus: TutorFocus }
 
 type TutorProps = {
   courseId: string
@@ -28,7 +38,28 @@ type TutorProps = {
   lessonTitle: string
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** The lesson on screen, to name passages and tell when a source went stale. */
+  projection?: LessonProjection
+  /** A deliberate reader action: a new object per click, consumed once. */
+  action?: TutorAction
+  /** The section at the reading position: a weak default when no passage is attached. */
+  viewport?: TutorFocus
+  /** Follow a turn's verified passage; the parent closes the panel and shows the passage. */
+  onSource?: (focus: TutorFocus, turnId: string) => void
+  /** Reopen on this turn instead of the latest answer. */
+  returnTurnId?: string
 }
+
+// Survives remounts, so an action already handled never sends again.
+const consumed = new WeakSet<TutorAction>()
+
+const FOCUS_ERRORS = new Set<string>([
+  ERROR_CODES.TUTOR_FOCUS_STALE,
+  ERROR_CODES.TUTOR_FOCUS_TOO_LONG,
+])
+const isFocusError = (error: unknown) => error instanceof Error && FOCUS_ERRORS.has(error.message)
+
+const wide = () => window.matchMedia('(min-width: 1024px)').matches
 
 export function TutorPanel({ available, ...props }: TutorProps & { available: boolean }) {
   if (available) return <Tutor key={props.lessonId} {...props} />
@@ -51,11 +82,39 @@ export function TutorPanel({ available, ...props }: TutorProps & { available: bo
   )
 }
 
-function Tutor({ courseId, lessonId, lessonTitle, open, onOpenChange }: TutorProps) {
+function Tutor({
+  courseId,
+  lessonId,
+  lessonTitle,
+  open,
+  onOpenChange,
+  projection,
+  action,
+  viewport,
+  onSource,
+  returnTurnId,
+}: TutorProps) {
   const queryClient = useQueryClient()
   // Beside the text on large screens (the lesson stays usable), a modal sheet below.
-  const [modal, setModal] = useState(false)
+  const [modal, setModal] = useState(() => open && !wide())
+  // The parent may open the panel itself, so the layout is chosen on each opening.
+  const [shown, setShown] = useState(open)
+  if (open !== shown) {
+    setShown(open)
+    if (open) setModal(!wide())
+  }
   const [input, setInput] = useState('')
+  // The passage the next question is about: kept for follow-ups until removed.
+  const [attached, setAttached] = useState<TutorFocus | null>(null)
+  // A passage that arrived over a draft or a streaming answer, waiting for consent.
+  const [offer, setOffer] = useState<TutorFocus | null>(null)
+  // The focus each question was first sent with, and the passage the server verified for it.
+  const [turnFocus] = useState(() => new Map<string, TutorFocus | undefined>())
+  const [sources] = useState(() => new Map<string, TutorFocus>())
+  // Questions whose passage the server rejected before inference.
+  const [rejected] = useState(() => new Set<string>())
+  const [turnElements] = useState(() => new Map<string, HTMLElement>())
+  const composer = useRef<HTMLTextAreaElement>(null)
   const [tutorStyle, setTutorStyle] = useState<TutorStyle>('socratic')
   const [conversationId] = useState(() => crypto.randomUUID())
   // The style each question was first sent in: reload() resends only the chat-level props.
@@ -66,32 +125,88 @@ function Tutor({ courseId, lessonId, lessonTitle, open, onOpenChange }: TutorPro
   // The transcript while the learner reads an earlier answer.
   const [reading, setReading] = useState<HTMLElement | null>(null)
   // Lives outside the sheet content so closing it keeps the conversation.
-  const { messages, sendMessage, isLoading, error, stop, reload } = useChat({
+  const { messages, sendMessage, setMessages, isLoading, error, stop, reload } = useChat({
     threadId: conversationId,
     // useChat keeps the first fetcher, so the style in use arrives through `data`.
     forwardedProps: { tutorStyle },
-    fetcher: ({ messages: history, data, threadId }, { signal }) => {
-      const turn = history.findLast(({ role }) => role === 'user')?.id ?? ''
+    fetcher: async ({ messages: history, data, threadId }, { signal }) => {
+      const question = history.findLast(({ role }) => role === 'user')
+      const turn = question?.id ?? ''
       const style = turnStyles.get(turn) ?? (data?.tutorStyle === 'qa' ? 'qa' : 'socratic')
       turnStyles.set(turn, style)
-      return requestTutor(
-        { messages: history, threadId, courseId, lessonId, tutorStyle: style },
-        signal,
-      )
+      // Like the style, a retry resends the passage first sent, not the current one.
+      const focus = turnFocus.has(turn)
+        ? turnFocus.get(turn)
+        : tutorFocusSchema.safeParse(data?.focus).data
+      turnFocus.set(turn, focus)
+      try {
+        const response = await requestTutor(
+          { messages: history, threadId, courseId, lessonId, tutorStyle: style, focus },
+          signal,
+        )
+        const source = tutorSource(response)
+        if (source) sources.set(turn, source)
+        else sources.delete(turn)
+        return response
+      } catch (failure) {
+        // The passage needs reselecting: hand the question back unless a newer draft exists.
+        if (focus && isFocusError(failure) && question) {
+          // Never sent to the model: the next send drops it, so it is not asked twice.
+          rejected.add(turn)
+          setInput((draft) => (draft.trim() ? draft : messageText(question)))
+          // Only the rejected passage: a newer attachment stays.
+          setAttached((current) => (current && sameFocus(current, focus) ? null : current))
+        }
+        throw failure
+      }
     },
     onFinish: () => void queryClient.invalidateQueries({ queryKey: learningKeys.all }),
   })
+  // A rejected question comes back in the composer; drop its turn before any new send.
+  const dropRejected = () => {
+    if (rejected.size === 0) return
+    setMessages(messages.filter(({ id }) => !rejected.has(id)))
+    rejected.clear()
+  }
   const send = () => {
     const question = input.trim()
     if (!question || isLoading) return
+    // An attached passage wins; the reading position is only a default.
+    const focus = attached ?? viewport
     setInput('')
     setStopped(false)
-    void sendMessage(question)
+    setOffer(null)
+    dropRejected()
+    void (focus ? sendMessage(question, { body: { focus } }) : sendMessage(question))
   }
+  // Explain and Example send one Direct turn; Ask only attaches. Neither replaces a draft
+  // or interrupts an answer: the passage is offered for attaching instead.
+  useEffect(() => {
+    if (!action || consumed.has(action)) return
+    consumed.add(action)
+    if (action.kind !== 'ask' && (isLoading || input.trim())) {
+      setOffer(action.focus)
+      return
+    }
+    setAttached(action.focus)
+    setOffer(null)
+    if (action.kind === 'ask') {
+      composer.current?.focus()
+      return
+    }
+    setStopped(false)
+    const prompt =
+      action.kind === 'explain'
+        ? m.learning_tutor_source_prompt_explain()
+        : m.learning_tutor_source_prompt_example()
+    dropRejected()
+    void sendMessage(prompt, { body: { tutorStyle: 'qa', focus: action.focus } })
+  }, [action])
   // A starter picks its style for this one turn and leaves any draft in the composer.
   const start = (starter: TutorStarter) => {
     if (isLoading) return
     setStopped(false)
+    dropRejected()
     void sendMessage(starter.prompt, { body: { tutorStyle: starter.style } })
   }
   // Resends the last question in place: no second copy, same style, draft untouched.
@@ -106,14 +221,7 @@ function Tutor({ courseId, lessonId, lessonTitle, open, onOpenChange }: TutorPro
   if ((stopped || error) && !isLoading && last?.role === 'assistant') partials.add(last.id)
 
   return (
-    <Sheet
-      open={open}
-      modal={modal}
-      onOpenChange={(next) => {
-        if (next) setModal(!window.matchMedia('(min-width: 1024px)').matches)
-        onOpenChange(next)
-      }}
-    >
+    <Sheet open={open} modal={modal} onOpenChange={onOpenChange}>
       <SheetTrigger asChild>
         <Button variant="outline" size="sm">
           <SparklesIcon aria-hidden />
@@ -126,6 +234,15 @@ function Tutor({ courseId, lessonId, lessonTitle, open, onOpenChange }: TutorPro
         className="max-w-none sm:max-w-sm lg:top-16"
         onInteractOutside={(event) => {
           if (!modal) event.preventDefault()
+        }}
+        // Back from a source lands on its turn; Ask lands on the composer.
+        onOpenAutoFocus={(event) => {
+          const target =
+            (returnTurnId ? turnElements.get(returnTurnId) : undefined) ??
+            (action?.kind === 'ask' ? composer.current : null)
+          if (!target) return
+          event.preventDefault()
+          target.focus()
         }}
       >
         {/* Reversed column: the browser keeps the newest text in view unless the user scrolls up. */}
@@ -141,28 +258,54 @@ function Tutor({ courseId, lessonId, lessonTitle, open, onOpenChange }: TutorPro
               <TutorWelcome lessonTitle={lessonTitle} onStart={start} />
             ) : null}
             <div aria-live="polite" aria-busy={isLoading} className="flex flex-col gap-8">
-              {messages.map((message) => {
+              {messages.map((message, index) => {
                 const text = messageText(message)
                 if (!text) return null
+                if (message.role === 'user') {
+                  const focus = turnFocus.get(message.id)
+                  return (
+                    <div
+                      key={message.id}
+                      data-turn={message.id}
+                      tabIndex={-1}
+                      ref={(element) => {
+                        if (element) turnElements.set(message.id, element)
+                        else turnElements.delete(message.id)
+                      }}
+                      className="flex scroll-mt-4 flex-col gap-2 outline-none"
+                    >
+                      <span className="label-mono text-muted-foreground">
+                        {m.learning_tutor_you()}
+                      </span>
+                      {focus ? (
+                        <p className="line-clamp-3 text-sm break-words text-muted-foreground">
+                          {focusText(projection, focus)}
+                        </p>
+                      ) : null}
+                      <p className="text-base break-words whitespace-pre-wrap text-soft">{text}</p>
+                    </div>
+                  )
+                }
+                // The answer's own question: a passage belongs to its turn, not the latest one.
+                const turn = messages.findLast((other, i) => i < index && other.role === 'user')?.id
+                const source = turn ? sources.get(turn) : undefined
                 return (
                   <div key={message.id} className="flex flex-col gap-2">
                     <span className="label-mono text-muted-foreground">
-                      {message.role === 'user'
-                        ? m.learning_tutor_you()
-                        : partials.has(message.id)
-                          ? m.learning_tutor_partial()
-                          : m.learning_tutor()}
+                      {partials.has(message.id) ? m.learning_tutor_partial() : m.learning_tutor()}
                     </span>
-                    {message.role === 'user' ? (
-                      <p className="text-base break-words whitespace-pre-wrap text-soft">{text}</p>
-                    ) : (
-                      <Markdown
-                        streaming={isLoading && message === messages.at(-1)}
-                        className="md:prose-base"
-                      >
-                        {text}
-                      </Markdown>
-                    )}
+                    <Markdown
+                      streaming={isLoading && message === messages.at(-1)}
+                      className="md:prose-base"
+                    >
+                      {text}
+                    </Markdown>
+                    {turn && source ? (
+                      <PassageUsed
+                        label={focusLabel(projection, source)}
+                        onJump={onSource && (() => onSource(source, turn))}
+                      />
+                    ) : null}
                   </div>
                 )
               })}
@@ -173,10 +316,12 @@ function Tutor({ courseId, lessonId, lessonTitle, open, onOpenChange }: TutorPro
               ) : null}
             </div>
             {error ? (
-              <InlineError onRetry={retry}>
+              // A rejected passage is reselected, never retried as it was.
+              <InlineError onRetry={isFocusError(error) ? undefined : retry}>
                 {Object.hasOwn(ERROR_CODES, error.message)
                   ? errorMessage(error)
                   : m.learning_tutor_error()}
+                {isFocusError(error) ? ` ${m.learning_tutor_source_reselect()}` : null}
               </InlineError>
             ) : stopped && !isLoading ? (
               <div
@@ -209,10 +354,34 @@ function Tutor({ courseId, lessonId, lessonTitle, open, onOpenChange }: TutorPro
               {m.learning_tutor_latest()}
             </Button>
           ) : null}
+          {offer ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground"
+            >
+              <span>{m.learning_tutor_source_offer()}</span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setAttached(offer)
+                  setOffer(null)
+                }}
+              >
+                {m.learning_tutor_source_attach()}
+              </Button>
+            </div>
+          ) : null}
+          {attached ? (
+            <FocusChip text={focusText(projection, attached)} onRemove={() => setAttached(null)} />
+          ) : viewport && focusText(projection, viewport) ? (
+            <p className="label-mono text-muted-foreground">{focusText(projection, viewport)}</p>
+          ) : null}
           <Field label={m.learning_tutor_input()}>
             {(control) => (
               <Textarea
                 {...control}
+                ref={composer}
                 className="max-h-48 min-h-20"
                 maxLength={MAX_MESSAGE_LENGTH}
                 value={input}
