@@ -77,7 +77,7 @@ describe('ai-prompt.policy', () => {
     // Empty recall (paused/disabled) injects nothing.
     expect(formatLearnerMemory(null)).toBeNull()
     expect(formatLearnerMemory({ preferences: [], snippets: [] })).toBeNull()
-    expect(buildAiSystemPrompts({ mode: 'tutor' }).join('\n')).not.toContain('learner_memory')
+    expect(buildAiSystemPrompts({ mode: 'tutor' }).join('\n')).not.toContain('<learner_memory>')
 
     // Hostile content cannot close the delimiter early.
     const hostile = formatLearnerMemory({

@@ -6,6 +6,7 @@ import {
   deleteTutorHistory,
   fetchTutorThread,
   resetTutorThread,
+  resumeTutorThread,
   type TutorThread,
 } from '../api/tutor-thread.queries'
 export type ThreadChatMessage = {
@@ -182,8 +183,7 @@ export function useTutorThread<Message extends ChatLike>({
     void save(true)
   }, [messages, persistEnabled, ready, syncFailed, courseId, lessonId])
 
-  const rotate = () => {
-    const next = crypto.randomUUID()
+  const rotate = (next: string = crypto.randomUUID()) => {
     epoch.current += 1
     threadId.current = next
     confirmed.current = false
@@ -206,6 +206,22 @@ export function useTutorThread<Message extends ChatLike>({
       return
     }
     rotate()
+  }
+
+  /** Continues an earlier conversation in a new one; failures reach the caller. */
+  const continueFrom = async (fromThreadId: string) => {
+    const next = crypto.randomUUID()
+    await resumeTutorThread(
+      queryClient,
+      courseId,
+      lessonId,
+      { fromThreadId, threadId: next },
+      threadId.current,
+    )
+    setResetFailed(false)
+    rotate(next)
+    // The server created it as the lesson's active conversation.
+    confirmed.current = true
   }
 
   /** Deletes every conversation in this lesson; failures reach the confirming dialog. */
@@ -254,6 +270,7 @@ export function useTutorThread<Message extends ChatLike>({
   return {
     resetConversation,
     resetFailed,
+    continueFrom,
     deleteHistory,
     hasEarlier,
     loadEarlier,

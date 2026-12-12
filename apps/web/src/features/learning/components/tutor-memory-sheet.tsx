@@ -1,4 +1,5 @@
 import { m } from '@learnia/i18n/messages'
+import { BrainIcon } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '#/shared/ui/button'
@@ -32,6 +33,7 @@ export type MemoryScopeView = 'course' | 'learner'
 
 const TOPIC_LABELS = new Map<string, () => string>([
   [NOTE_TOPIC, m.learning_memory_topic_note],
+  ['profile/name', m.learning_memory_topic_name],
   ['learning/language', m.learning_memory_topic_language],
   ['learning/style', m.learning_memory_topic_style],
   ['learning/pace', m.learning_memory_topic_pace],
@@ -359,8 +361,15 @@ export function TutorMemorySheet({ courseId }: { courseId: string }) {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="outline" size="sm">
-          {m.learning_tutor_memory()}
+        {/* An icon in the tutor header; the name stays for assistive tech and on hover. */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 text-muted-foreground hover:bg-surface hover:text-ink"
+          title={m.learning_tutor_memory()}
+        >
+          <BrainIcon aria-hidden />
+          <span className="sr-only">{m.learning_tutor_memory()}</span>
         </Button>
       </SheetTrigger>
       <SheetContent title={m.learning_tutor_memory()} description={m.learning_memory_description()}>

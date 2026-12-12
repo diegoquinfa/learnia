@@ -11,33 +11,30 @@ import { useChat } from '@tanstack/ai-react'
 import { Link } from '@tanstack/react-router'
 import { SparklesIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { cn } from '#/shared/lib/utils'
 import { Button } from '#/shared/ui/button'
 import { Sheet, SheetContent, SheetTrigger } from '#/shared/ui/dialog'
-import { Field } from '#/shared/ui/field'
-import { Textarea } from '#/shared/ui/input'
 import { Markdown } from '#/shared/ui/markdown'
 import { learningKeys } from '../api/learning.keys'
-import {
-  MAX_MESSAGE_LENGTH,
-  messageText,
-  requestTutor,
-  tutorSource,
-  type TutorStyle,
-} from '../lib/tutor-request'
+import { messageText, requestTutor, tutorSource, type TutorStyle } from '../lib/tutor-request'
 import { focusLabel, sameFocus } from '../lib/tutor-focus'
 import { buildPracticeEventId, parsePracticeExercises, segmentsText } from '../lib/tutor-practice'
 import type { TutorStarter } from '../lib/tutor-starters'
 import { useLessonPracticeSummary } from '../hooks/use-lesson-practice-summary'
 import { useTutorThread } from '../hooks/use-tutor-thread'
-import { StyleToggle, TutorActivityBar } from './tutor-activity-bar'
+import { useTutorWidth } from '../hooks/use-tutor-width'
 import { TutorAdaptiveCard } from './tutor-adaptive-card'
+import { TutorComposer } from './tutor-composer'
 import { TutorEarlierMessages, TutorThreadControls, TutorTurnStatus } from './tutor-panel-thread'
 import {
   SaveToNotesButton,
   TutorPracticeExercise,
   TutorSavedFlashcards,
 } from './tutor-practice-exercise'
-import { FocusChip, focusText, isFocusError, PassageUsed } from './tutor-source'
+import { focusText, isFocusError, PassageUsed } from './tutor-source'
+import type { TutorHistoryItem } from '../api/tutor-thread.queries'
+import { ContinuedConversation } from './tutor-history-sheet'
+import { TutorResizeHandle } from './tutor-resize-handle'
 import { TutorWelcome } from './tutor-welcome'
 
 export type TutorAction = { kind: 'explain' | 'example' | 'ask'; focus: TutorFocus }
@@ -126,6 +123,10 @@ function Tutor({
   const [partials] = useState(() => new Set<string>())
   // The transcript while the learner reads an earlier answer.
   const [reading, setReading] = useState<HTMLElement | null>(null)
+  // Beside the lesson (desktop) the learner sets the width; as a modal sheet it fills the screen.
+  const { width, resize } = useTutorWidth()
+  // The earlier conversation this one continues, until the conversation is replaced.
+  const [continued, setContinued] = useState<TutorHistoryItem | null>(null)
   const { evidenceByEvent, savedCardEvents } = useLessonPracticeSummary(courseId, lessonId, open)
   const { messages, sendMessage, setMessages, isLoading, error, stop, reload } = useChat({
     threadId: conversationId,
@@ -181,6 +182,7 @@ function Tutor({
     conversationId,
     onRotate: (id) => {
       setStopped(false)
+      setContinued(null)
       setConversationId(id)
     },
     messages,
@@ -266,7 +268,20 @@ function Tutor({
       <SheetContent
         title={m.learning_tutor()}
         description={lessonTitle}
-        className="max-w-none sm:max-w-sm lg:top-16"
+        actions={
+          <TutorThreadControls
+            courseId={courseId}
+            lessonId={lessonId}
+            thread={thread}
+            empty={messages.length === 0}
+            onContinue={setContinued}
+          />
+        }
+        className={cn(
+          'max-w-none gap-4 p-4 sm:max-w-sm sm:p-5 lg:top-16',
+          !modal && 'sm:max-w-none',
+        )}
+        style={modal ? undefined : { width }}
         onInteractOutside={(event) => {
           if (!modal) event.preventDefault()
         }}
@@ -280,6 +295,7 @@ function Tutor({
           target.focus()
         }}
       >
+        {modal ? null : <TutorResizeHandle width={width} onResize={resize} />}
         <div
           className="flex min-h-40 flex-1 flex-col-reverse overflow-y-auto overscroll-contain"
           // Reversed, scrollTop is 0 at the newest text and negative above it.
@@ -287,12 +303,15 @@ function Tutor({
             setReading(currentTarget.scrollTop < -48 ? currentTarget : null)
           }
         >
-          <div className="mb-auto flex flex-col gap-6">
+          <div className="mb-auto flex flex-col gap-5">
+            {continued ? (
+              <ContinuedConversation courseId={courseId} lessonId={lessonId} item={continued} />
+            ) : null}
             {messages.length === 0 && !isLoading ? (
               <TutorWelcome lessonTitle={lessonTitle} onStart={start} />
             ) : null}
             <TutorEarlierMessages thread={thread} />
-            <div aria-live="polite" aria-busy={isLoading} className="flex flex-col gap-8">
+            <div aria-live="polite" aria-busy={isLoading} className="flex flex-col gap-6">
               {messages.map((message, index) => {
                 const text = messageText(message)
                 if (!text) return null
@@ -307,17 +326,15 @@ function Tutor({
                         if (element) turnElements.set(message.id, element)
                         else turnElements.delete(message.id)
                       }}
-                      className="flex scroll-mt-4 flex-col gap-2 outline-none"
+                      className="flex max-w-[85%] scroll-mt-4 flex-col gap-1.5 self-end border-r border-line-strong bg-surface px-3 py-2 outline-none focus-visible:border-signal"
                     >
-                      <span className="label-mono text-muted-foreground">
-                        {m.learning_tutor_you()}
-                      </span>
+                      <span className="sr-only">{m.learning_tutor_you()}</span>
                       {focus ? (
-                        <p className="line-clamp-3 text-sm break-words text-muted-foreground">
+                        <p className="line-clamp-2 border-l border-signal pl-2 text-sm break-words text-muted-foreground">
                           {focusText(projection, focus)}
                         </p>
                       ) : null}
-                      <p className="text-base break-words whitespace-pre-wrap text-soft">{text}</p>
+                      <p className="text-base break-words whitespace-pre-wrap text-ink">{text}</p>
                     </div>
                   )
                 }
@@ -329,7 +346,8 @@ function Tutor({
                 const turnMode = turn ? (turnModes.get(turn) ?? activityMode) : activityMode
                 return (
                   <div key={message.id} className="flex flex-col gap-2">
-                    <span className="label-mono text-muted-foreground">
+                    <span className="label-mono flex items-center gap-2 text-muted-foreground">
+                      <SparklesIcon aria-hidden className="size-3 text-signal" />
                       {partials.has(message.id) ? m.learning_tutor_partial() : m.learning_tutor()}
                     </span>
                     {segments.map((segment, segmentIndex) =>
@@ -380,7 +398,8 @@ function Tutor({
                 )
               })}
               {isLoading ? (
-                <p className="label-mono animate-pulse text-muted-foreground">
+                <p className="label-mono flex animate-pulse items-center gap-2 text-muted-foreground">
+                  <SparklesIcon aria-hidden className="size-3 text-signal" />
                   {m.learning_tutor_thinking()}
                 </p>
               ) : null}
@@ -400,86 +419,32 @@ function Tutor({
             <TutorSavedFlashcards courseId={courseId} lessonId={lessonId} />
           </div>
         </div>
-        <form
-          className="relative -mx-6 flex flex-col gap-3 border-t border-line px-6 pt-6"
-          onSubmit={(event) => {
-            event.preventDefault()
-            send()
+        <TutorComposer
+          composer={composer}
+          input={input}
+          onInput={setInput}
+          onSend={send}
+          isLoading={isLoading}
+          onStop={() => {
+            stop()
+            setStopped(true)
           }}
-        >
-          {reading?.isConnected ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="absolute right-6 -top-12 bg-raised"
-              onClick={() => reading.scrollTo({ top: 0 })}
-            >
-              {m.learning_tutor_latest()}
-            </Button>
-          ) : null}
-          {offer ? (
-            <div
-              role="status"
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground"
-            >
-              <span>{m.learning_tutor_source_offer()}</span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setAttached(offer)
-                  setOffer(null)
-                }}
-              >
-                {m.learning_tutor_source_attach()}
-              </Button>
-            </div>
-          ) : null}
-          {attached ? (
-            <FocusChip text={focusText(projection, attached)} onRemove={() => setAttached(null)} />
-          ) : viewport && focusText(projection, viewport) ? (
-            <p className="label-mono text-muted-foreground">{focusText(projection, viewport)}</p>
-          ) : null}
-          <Field label={m.learning_tutor_input()}>
-            {(control) => (
-              <Textarea
-                {...control}
-                ref={composer}
-                className="max-h-48 min-h-20"
-                maxLength={MAX_MESSAGE_LENGTH}
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' || event.shiftKey) return
-                  // Enter also confirms an IME composition.
-                  if (event.nativeEvent.isComposing) return
-                  event.preventDefault()
-                  send()
-                }}
-              />
-            )}
-          </Field>
-          <TutorThreadControls courseId={courseId} thread={thread} />
-          <TutorActivityBar value={activityMode} onChange={setActivityMode} />
-          <div className="flex items-center justify-between gap-3">
-            <StyleToggle value={tutorStyle} onChange={setTutorStyle} />
-            {isLoading ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  stop()
-                  setStopped(true)
-                }}
-              >
-                {m.learning_tutor_stop()}
-              </Button>
-            ) : (
-              <Button type="submit" disabled={!input.trim()}>
-                {m.learning_tutor_send()}
-              </Button>
-            )}
-          </div>
-        </form>
+          tutorStyle={tutorStyle}
+          onStyle={setTutorStyle}
+          activityMode={activityMode}
+          onActivityMode={setActivityMode}
+          attached={attached}
+          onDetach={() => setAttached(null)}
+          offer={offer}
+          onAttachOffer={() => {
+            setAttached(offer)
+            setOffer(null)
+          }}
+          viewport={viewport}
+          projection={projection}
+          reading={reading}
+          thread={thread}
+        />
       </SheetContent>
     </Sheet>
   )

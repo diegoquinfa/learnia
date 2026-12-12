@@ -24,4 +24,7 @@ export const learningKeys = {
     [...memory, 'list', scope ?? 'all', courseId ?? 'all'] as const,
   tutorThread: (courseId: string, lessonId: string) =>
     [...lesson(courseId, lessonId), 'tutor-thread'] as const,
+  /** Earlier conversations of a lesson; an opened one nests under it by id. */
+  tutorHistory: (courseId: string, lessonId: string) =>
+    [...lesson(courseId, lessonId), 'tutor-thread', 'history'] as const,
 }

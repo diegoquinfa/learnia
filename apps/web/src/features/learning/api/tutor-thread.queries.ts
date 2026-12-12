@@ -63,6 +63,33 @@ export const tutorThreadQuery = (courseId: string, lessonId: string) =>
     queryFn: () => fetchTutorThread(courseId, lessonId),
   })
 
+export type TutorHistoryItem = {
+  id: string
+  /** The conversation's opening question, or null when it has none. */
+  preview: string | null
+  messageCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+/** Earlier (archived) conversations of this lesson, latest first; the active one is not listed. */
+export const tutorHistoryQuery = (courseId: string, lessonId: string) =>
+  queryOptions({
+    queryKey: learningKeys.tutorHistory(courseId, lessonId),
+    queryFn: () =>
+      api.get<{ threads: TutorHistoryItem[] }>(`${tutorThreadPath(courseId, lessonId)}/history`),
+  })
+
+/** One earlier conversation, read-only: its latest 100 messages. */
+export const archivedThreadQuery = (courseId: string, lessonId: string, threadId: string) =>
+  queryOptions({
+    queryKey: [...learningKeys.tutorHistory(courseId, lessonId), threadId],
+    queryFn: () =>
+      api.get<{ thread: TutorThread | null }>(
+        `${tutorThreadPath(courseId, lessonId)}?threadId=${encodeURIComponent(threadId)}&limit=100`,
+      ),
+  })
+
 export function invalidateTutorThread(
   queryClient: QueryClient,
   courseId: string,
@@ -73,6 +100,10 @@ export function invalidateTutorThread(
     exact: true,
   })
 }
+
+/** A reset adds to the history; a deletion empties it. */
+const invalidateTutorHistory = (queryClient: QueryClient, courseId: string, lessonId: string) =>
+  queryClient.invalidateQueries({ queryKey: learningKeys.tutorHistory(courseId, lessonId) })
 
 export async function appendTutorThreadMessages(
   queryClient: QueryClient,
@@ -98,7 +129,32 @@ export async function resetTutorThread(
   const result = await api.post<{ archived: true; thread: TutorThread | null }>(
     `${tutorThreadPath(courseId, lessonId)}/reset${withThreadId(threadId)}`,
   )
-  await invalidateTutorThread(queryClient, courseId, lessonId)
+  await Promise.all([
+    invalidateTutorThread(queryClient, courseId, lessonId),
+    invalidateTutorHistory(queryClient, courseId, lessonId),
+  ])
+  return result
+}
+
+/**
+ * Sets aside the active conversation (retiring `retireThreadId`) and starts `threadId`, which
+ * continues `fromThreadId` from its summary: the model gets the summary, not the transcript.
+ */
+export async function resumeTutorThread(
+  queryClient: QueryClient,
+  courseId: string,
+  lessonId: string,
+  input: { fromThreadId: string; threadId: string },
+  retireThreadId?: string,
+) {
+  const result = await api.post<{ thread: TutorThread | null }>(
+    `${tutorThreadPath(courseId, lessonId)}/resume${withThreadId(retireThreadId)}`,
+    input,
+  )
+  await Promise.all([
+    invalidateTutorThread(queryClient, courseId, lessonId),
+    invalidateTutorHistory(queryClient, courseId, lessonId),
+  ])
   return result
 }
 
@@ -112,6 +168,9 @@ export async function deleteTutorHistory(
   const result = await api.delete<{ deleted: number }>(
     `${tutorThreadPath(courseId, lessonId)}/history${withThreadId(threadId)}`,
   )
-  await invalidateTutorThread(queryClient, courseId, lessonId)
+  await Promise.all([
+    invalidateTutorThread(queryClient, courseId, lessonId),
+    invalidateTutorHistory(queryClient, courseId, lessonId),
+  ])
   return result
 }

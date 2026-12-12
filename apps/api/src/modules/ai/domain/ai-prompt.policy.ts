@@ -1,4 +1,5 @@
 import type { AdaptiveRecommendation, TutorActivityMode } from '@learnia/domain'
+import { formatConversationSummary } from './tutor-window.policy'
 
 export type { AdaptiveRecommendation }
 
@@ -125,6 +126,8 @@ export function buildAiSystemPrompts(params: {
   learnerMemory?: LearnerMemoryContext | null
   /** Next adaptive recommendation (tutor review only); injected as bounded guidance. */
   adaptiveRecommendation?: AdaptiveRecommendation | null
+  /** Summary of the conversation before the sent window (tutor only); injected as data. */
+  conversationSummary?: string | null
 }): string[] {
   const prompts: string[] = [
     'You are Learnia AI, an assistant for a self-hosted structured learning platform.',
@@ -160,8 +163,14 @@ export function buildAiSystemPrompts(params: {
     prompts.push(`Active lessonId: ${params.lessonId}`)
   }
   if (params.mode === 'tutor') {
+    prompts.push(
+      "Memory across conversations: when the learner asks you to remember something about them (for example their name or how they like to learn), save it with save_learner_memory and explicit set to true. When they clearly state a lasting learning preference without asking, you may save it with explicit set to false. Save one short fact per call, in the learner's words, and never lesson content, answers, secrets, health data or facts about other people. Say briefly that it is saved only when the tool reports saved; otherwise say it was not saved and that they can manage memory in the tutor's memory panel. Do not claim to remember anything that is not in this conversation or in the saved learner memory given to you.",
+    )
     const memoryBlock = formatLearnerMemory(params.learnerMemory)
     if (memoryBlock) prompts.push(memoryBlock)
+    if (params.conversationSummary) {
+      prompts.push(formatConversationSummary(params.conversationSummary))
+    }
   }
 
   if (params.lessonReference) {

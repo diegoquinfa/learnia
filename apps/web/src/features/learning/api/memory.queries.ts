@@ -52,6 +52,7 @@ export type CreateMemoryInput = {
 
 /** Stable keys: one active preference per topic and scope, so a new value replaces the old one. */
 export const MEMORY_TOPICS = [
+  'profile/name',
   'learning/language',
   'learning/style',
   'learning/pace',

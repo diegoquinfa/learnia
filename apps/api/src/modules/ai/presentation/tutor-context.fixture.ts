@@ -145,7 +145,18 @@ export async function setup(contentMarkdown = LESSON) {
     const response = await respond(body, cookie)
     return { status: response.status, text: await response.text(), headers: response.headers }
   }
-  return { course, lesson, privateCourse, privateLesson, adminCookie, studentCookie, chat, respond }
+  return {
+    course,
+    lesson,
+    privateCourse,
+    privateLesson,
+    adminCookie,
+    studentCookie,
+    chat,
+    respond,
+    send,
+    env,
+  }
 }
 
 export const systemText = (call: ModelRequest | undefined) =>

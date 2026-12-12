@@ -1,0 +1,205 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createLearniaTools } from '../../mcp/presentation/learnia-tools'
+import { setup, systemText, type ModelRequest } from './tutor-context.fixture'
+
+const calls: ModelRequest[] = []
+/** The arguments the fake model passes to save_learner_memory when asked to remember. */
+let toolArgs: Record<string, unknown> = {}
+
+const sse = (chunks: unknown[]) =>
+  new Response(
+    chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('') + 'data: [DONE]\n\n',
+    {
+      headers: { 'Content-Type': 'text/event-stream' },
+    },
+  )
+const text = (content: string) => ({
+  id: 'c',
+  model: 'fake-model',
+  choices: [{ index: 0, delta: { content }, finish_reason: 'stop' }],
+})
+
+beforeEach(() => {
+  calls.length = 0
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const body = (await new Request(input, init).json()) as ModelRequest
+    calls.push(body)
+    const last = body.messages.at(-1)
+    // After the tool ran, the model answers in words.
+    if (last?.role === 'tool') return sse([text('Saved reply')])
+    if (String(last?.content).includes('guardalo')) {
+      return sse([
+        {
+          id: 'c',
+          model: 'fake-model',
+          choices: [
+            {
+              index: 0,
+              delta: {
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: 'call_1',
+                    type: 'function',
+                    function: { name: 'save_learner_memory', arguments: JSON.stringify(toolArgs) },
+                  },
+                ],
+              },
+              finish_reason: null,
+            },
+          ],
+        },
+        {
+          id: 'c',
+          model: 'fake-model',
+          choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }],
+        },
+      ])
+    }
+    return sse([text('Tutor reply')])
+  })
+})
+afterEach(() => vi.unstubAllGlobals())
+
+const toolNames = (call: ModelRequest | undefined) =>
+  ((call?.tools ?? []) as { function?: { name?: string }; name?: string }[]).map(
+    (tool) => tool.function?.name ?? tool.name,
+  )
+const toolResult = () =>
+  JSON.stringify(calls.flatMap((call) => call.messages.filter((m) => m.role === 'tool')))
+
+async function tutor() {
+  const s = await setup()
+  // Memory starts paused for new learners; this learner turned it on, like the user's account.
+  await s.send('/api/memory/settings', { memoryEnabled: true }, s.studentCookie, 'PATCH')
+  const ask = (content: string, threadId = crypto.randomUUID()) =>
+    s.chat({
+      courseId: s.course.id,
+      lessonId: s.lesson.id,
+      threadId,
+      messages: [{ role: 'user', content }],
+    })
+  const learnerMemories = async () =>
+    (
+      (await (
+        await s.send('/api/memory?scope=learner', undefined, s.studentCookie, 'GET')
+      ).json()) as {
+        memories: {
+          topicKey: string
+          content: string
+          kind: string
+          scope: string
+          captureMode: string
+        }[]
+      }
+    ).memories
+  return { ...s, ask, learnerMemories }
+}
+
+it('saves the name the learner asks it to remember, and a new conversation knows it', async () => {
+  const t = await tutor()
+  toolArgs = { topic: 'profile/name', content: 'Diego', explicit: true }
+  const saved = await t.ask('Soy diego, guardalo')
+  expect(saved.status).toBe(200)
+  expect(saved.text).toContain('Saved reply')
+  expect(await t.learnerMemories()).toMatchObject([
+    {
+      topicKey: 'profile/name',
+      content: 'Diego',
+      kind: 'preference',
+      scope: 'learner',
+      captureMode: 'confirmed',
+    },
+  ])
+
+  calls.length = 0
+  await t.ask('Como me llamo y como me gusta aprender?')
+  expect(systemText(calls[0])).toContain('profile/name: Diego')
+})
+
+it('keeps free notes as observations and a detected preference as automatic capture', async () => {
+  const t = await tutor()
+  // A preference the tutor detects on its own needs automatic capture switched on.
+  await t.send('/api/memory/settings', { automaticCaptureEnabled: true }, t.studentCookie, 'PATCH')
+  toolArgs = {
+    topic: 'learning/method',
+    content: 'Learns best with video game examples',
+    explicit: false,
+  }
+  await t.ask('me gusta aprender con videojuegos, guardalo')
+  toolArgs = { topic: 'learning/note', content: 'Plays the guitar', explicit: true }
+  await t.ask('toco guitarra, guardalo')
+  const memories = await t.learnerMemories()
+  expect(memories).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        topicKey: 'learning/method',
+        kind: 'preference',
+        captureMode: 'automatic',
+      }),
+      expect.objectContaining({
+        topicKey: 'learning/note',
+        kind: 'observation',
+        captureMode: 'confirmed',
+      }),
+    ]),
+  )
+})
+
+it('respects the memory switches and the sensitive-data filter, telling the model why', async () => {
+  const t = await tutor()
+  toolArgs = { topic: 'learning/note', content: 'my password is hunter2', explicit: true }
+  await t.ask('guardalo')
+  expect(toolResult()).toContain('sensitive')
+
+  await t.send('/api/memory/settings', { automaticCaptureEnabled: false }, t.studentCookie, 'PATCH')
+  calls.length = 0
+  toolArgs = { topic: 'learning/pace', content: 'Slow and steady', explicit: false }
+  await t.ask('voy despacio, guardalo')
+  expect(toolResult()).toContain('automatic_capture_disabled')
+
+  await t.send('/api/memory/settings', { memoryEnabled: false }, t.studentCookie, 'PATCH')
+  calls.length = 0
+  toolArgs = { topic: 'profile/name', content: 'Diego', explicit: true }
+  await t.ask('Soy diego, guardalo')
+  expect(toolResult()).toContain('memory_disabled')
+  expect(await t.learnerMemories()).toEqual([])
+})
+
+it('offers the tool to the lesson tutor only: never to author mode or the MCP catalog', async () => {
+  const t = await tutor()
+  await t.ask('Hola')
+  expect(toolNames(calls[0])).toContain('save_learner_memory')
+
+  calls.length = 0
+  await t.chat(
+    { mode: 'author', messages: [{ role: 'user', content: 'Draft an outline' }] },
+    t.adminCookie,
+  )
+  expect(toolNames(calls[0])).not.toContain('save_learner_memory')
+
+  const catalog = createLearniaTools({
+    binding: t.env.DB!,
+    actor: { id: 'someone', instanceRole: 'learner' },
+  }).map(({ name }) => name)
+  expect(catalog).not.toContain('save_learner_memory')
+})
+
+it('rejects topics outside the fixed list and never writes course memory', async () => {
+  const t = await tutor()
+  toolArgs = { topic: 'course/secret', content: 'Anything', explicit: true }
+  await t.ask('guardalo')
+  toolArgs = { topic: 'profile/name', content: 'Diego', explicit: true, scope: 'course' }
+  await t.ask('guardalo')
+  const memories = await t.learnerMemories()
+  expect(memories.map(({ topicKey }) => topicKey)).toEqual(['profile/name'])
+  const course = (await (
+    await t.send(
+      `/api/memory?scope=course&courseId=${t.course.id}`,
+      undefined,
+      t.studentCookie,
+      'GET',
+    )
+  ).json()) as { memories: unknown[] }
+  expect(course.memories).toEqual([])
+})

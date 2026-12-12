@@ -115,8 +115,9 @@ const row = (overrides: Partial<MemoryRecordResponse>): MemoryRecordResponse => 
   ...overrides,
 })
 
-it('offers the six stable semantic topics and one content-free note key', () => {
+it('offers the learner name, six stable learning topics and one content-free note key', () => {
   expect(MEMORY_TOPICS).toEqual([
+    'profile/name',
     'learning/language',
     'learning/style',
     'learning/pace',

@@ -390,10 +390,65 @@ describe('tutor thread routes', () => {
     expect(admin.thread.messages.map((m) => m.content)).toEqual(['Admin', 'Still mine'])
   })
 
+  it('lists earlier conversations newest first, readable by id, and only the learner’s own', async () => {
+    const s = await setup()
+    type Listed = { id: string; preview: string | null; messageCount: number; createdAt: string }
+    const history = async (cookie: string) =>
+      (await (await call(s.env, 'GET', `${s.base}/history`, cookie)).json()) as {
+        threads: Listed[]
+      }
+    const converse = async (threadId: string, question: string) => {
+      const res = await call(s.env, 'POST', `${s.base}/messages`, s.learnerCookie, {
+        threadId,
+        messages: [
+          { role: 'user', content: question },
+          { role: 'assistant', content: `Answer to ${question}` },
+        ],
+      })
+      expect(res.status).toBe(201)
+    }
+    const first = crypto.randomUUID()
+    const second = crypto.randomUUID()
+    const current = crypto.randomUUID()
+    expect((await history(s.learnerCookie)).threads).toEqual([])
+
+    await converse(first, 'Why "I am"?')
+    await call(s.env, 'POST', `${s.base}/reset?threadId=${first}`, s.learnerCookie)
+    await converse(second, 'And "she is"?')
+    await call(s.env, 'POST', `${s.base}/reset?threadId=${second}`, s.learnerCookie)
+    // A reset with no turns leaves an empty retired row: never listed.
+    await call(s.env, 'POST', `${s.base}/reset?threadId=${crypto.randomUUID()}`, s.learnerCookie)
+    await converse(current, 'What about "they are"?')
+
+    // The active conversation is the one on screen, not history.
+    const listed = (await history(s.learnerCookie)).threads
+    expect(listed.map(({ id }) => id)).toEqual([second, first])
+    expect(listed.map(({ preview }) => preview)).toEqual(['And "she is"?', 'Why "I am"?'])
+    expect(listed.map(({ messageCount }) => messageCount)).toEqual([2, 2])
+
+    // An earlier conversation opens read-only by its id.
+    const opened = (await (
+      await call(s.env, 'GET', `${s.base}?threadId=${first}`, s.learnerCookie)
+    ).json()) as { thread: Thread }
+    expect(opened.thread.status).toBe('archived')
+    expect(opened.thread.messages.map((m) => m.content)).toEqual([
+      'Why "I am"?',
+      'Answer to Why "I am"?',
+    ])
+
+    // Another member of the course sees none of it.
+    expect((await history(s.adminCookie)).threads).toEqual([])
+
+    // Deleting the lesson history empties the list.
+    await call(s.env, 'DELETE', `${s.base}/history?threadId=${current}`, s.learnerCookie)
+    expect((await history(s.learnerCookie)).threads).toEqual([])
+  })
+
   it('rejects non-members and unknown lessons', async () => {
     const s = await setup()
     const stranger = await call(s.env, 'GET', s.base, '')
     expect(stranger.status).toBe(401)
+    expect((await call(s.env, 'GET', `${s.base}/history`, '')).status).toBe(401)
     const wrongLesson = `/api/courses/${s.courseId}/lessons/nope/tutor/thread`
     const res = await call(s.env, 'GET', wrongLesson, s.learnerCookie)
     expect(res.status).toBe(404)

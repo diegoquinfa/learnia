@@ -52,7 +52,10 @@ it('supplies lesson evidence once, inside the latest learner turn, on the first 
   expect(content.endsWith('\n\nLearner message:\nWhy not are?')).toBe(true)
   const evidence = evidenceOf(content)
   expect(evidence).toContain('Course: English A1\nModule: Basics\nLesson: The verb to be')
-  expect(modelCalls[0]?.tools?.length).toBe(5)
+  // The five read tools plus the learner's own memory write.
+  const names = (modelCalls[0]?.tools ?? []) as { function?: { name?: string } }[]
+  expect(names).toHaveLength(6)
+  expect(names.map((tool) => tool.function?.name)).toContain('save_learner_memory')
 
   // The course owner using the tutor gets the same learner-visible evidence: no quiz key.
   modelCalls.length = 0

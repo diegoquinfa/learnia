@@ -6,6 +6,7 @@ import type {
 } from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { CheckIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '#/shared/ui/button'
 import { InlineError } from '#/shared/ui/feedback'
@@ -41,27 +42,31 @@ export function TutorAdaptiveCardView({
   error,
   disabled,
   onRetry,
+  startedConcept,
   ...handlers
 }: TutorAdaptiveHandlers & {
   plan?: AdaptivePlan
   error?: unknown
   disabled?: boolean
   onRetry?: () => void
+  /** A recommendation already started in this panel: it is in the thread, not offered again. */
+  startedConcept?: string
 }) {
   if (!plan && !error) return null
   const next = plan?.nextRecommendation ?? null
+  const started = next !== null && next.concept === startedConcept
   return (
     <div className="flex flex-col gap-3">
       {error ? <InlineError error={error} onRetry={onRetry} /> : null}
-      {plan && next ? (
-        <section aria-label={m.learning_tutor_adapt_title()} className="flex flex-col gap-3 border border-line px-4 py-3">
+      {started ? null : plan && next ? (
+        <section aria-label={m.learning_tutor_adapt_title()} className="flex flex-col gap-2 border border-line px-3 py-2.5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h3 className="label-mono text-muted-foreground">{m.learning_tutor_adapt_title()}</h3>
             <span className="label-mono border border-line-strong px-2 py-0.5 text-muted-foreground">
               {DIFFICULTY[next.difficulty]()}
             </span>
           </div>
-          <p className="type-heading-sm">{next.concept}</p>
+          <p className="text-base text-ink">{next.concept}</p>
           <p className="text-sm text-muted-foreground">{REASONS[next.reasonCode]()}</p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={disabled} onClick={() => handlers.onStart(next)}>
@@ -80,9 +85,13 @@ export function TutorAdaptiveCardView({
           </div>
         </section>
       ) : plan && plan.hasSufficientEvidence ? (
-        <section aria-label={m.learning_tutor_adapt_caught_up()} className="flex flex-col gap-1">
-          <h3 className="type-heading-sm">{m.learning_tutor_adapt_caught_up()}</h3>
-          <p className="text-sm text-muted-foreground">{m.learning_tutor_adapt_caught_up_note()}</p>
+        <section
+          aria-label={m.learning_tutor_adapt_caught_up()}
+          className="flex items-center gap-2 border-y border-line py-2 text-sm"
+        >
+          <CheckIcon aria-hidden className="size-4 shrink-0 text-correct" />
+          <h3 className="text-soft">{m.learning_tutor_adapt_caught_up()}</h3>
+          <p className="truncate text-muted-foreground">{m.learning_tutor_adapt_caught_up_note()}</p>
         </section>
       ) : plan ? (
         <section aria-label={m.learning_tutor_adapt_title()} className="flex flex-col gap-1">
@@ -129,6 +138,7 @@ export function TutorAdaptiveCard({
   const queryClient = useQueryClient()
   const [error, setError] = useState<unknown>(undefined)
   const [busy, setBusy] = useState(false)
+  const [startedConcept, setStartedConcept] = useState<string | undefined>(undefined)
   const plan = useQuery(adaptPlanQuery(courseId, lessonId))
 
   const run = async (action: () => Promise<unknown>) => {
@@ -149,13 +159,15 @@ export function TutorAdaptiveCard({
       error={error ?? plan.error ?? undefined}
       disabled={disabled || busy}
       onRetry={() => void plan.refetch()}
-      onStart={(next) =>
+      startedConcept={startedConcept}
+      onStart={(next) => {
+        setStartedConcept(next.concept)
         onStart(
           next.kind === 'diagnostic'
             ? m.learning_tutor_adapt_prompt_diagnostic({ concept: next.concept })
             : m.learning_tutor_adapt_prompt_review({ concept: next.concept }),
         )
-      }
+      }}
       onSkip={(concept) => void run(() => skipAdaptConcept(queryClient, courseId, { concept, lessonId }))}
       onRestore={(concept) =>
         void run(() => restoreAdaptConcept(queryClient, courseId, { concept, lessonId }))

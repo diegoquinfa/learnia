@@ -1,4 +1,15 @@
-import { and, createDb, desc, eq, inArray, lt, schema, type D1Binding } from '@learnia/db'
+import {
+  and,
+  createDb,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  schema,
+  sql,
+  type D1Binding,
+} from '@learnia/db'
 
 export type TutorThreadRow = typeof schema.tutorThreads.$inferSelect
 export type TutorThreadMessageRow = typeof schema.tutorThreadMessages.$inferSelect
@@ -16,6 +27,14 @@ export type NewTutorThreadMessage = {
 export type ThreadScope = { userId: string; courseId: string; lessonId: string }
 
 export type MessagePage = { messages: TutorThreadMessageRow[]; hasMore: boolean }
+
+export type ArchivedThread = {
+  id: string
+  createdAt: Date
+  updatedAt: Date
+  preview: string | null
+  messageCount: number
+}
 
 export type OpenedThread =
   | { thread: TutorThreadRow; refused?: never }
@@ -112,6 +131,11 @@ export function createTutorThreadRepository(binding: D1Binding) {
 
     async getOwnedThread(s: ThreadScope, id: string): Promise<TutorThreadRow | null> {
       return owned(await getThread(id), s)
+    },
+
+    /** Whether any thread (anyone's, any status) already uses this id. */
+    async threadExists(id: string): Promise<boolean> {
+      return (await getThread(id)) !== null
     },
 
     /** Latest `limit` messages before `before` (a position), in ascending order. */
@@ -250,6 +274,76 @@ export function createTutorThreadRepository(binding: D1Binding) {
         if (hasTurnConflict(postRows, messages)) return 'turn_conflict'
       }
       return 'stored'
+    },
+
+    /** The position the next appended message would take (0 for an empty thread). */
+    async nextPosition(threadId: string): Promise<number> {
+      const [row] = await db
+        .select({ next: sql<number>`COALESCE(MAX(${M.position}), -1) + 1` })
+        .from(M)
+        .where(eq(M.threadId, threadId))
+      return Number(row?.next ?? 0)
+    },
+
+    /** Learner and tutor messages with `from <= position < to`, in order. */
+    async listRange(threadId: string, from: number, to: number) {
+      return db
+        .select({ role: M.role, content: M.content })
+        .from(M)
+        .where(
+          and(
+            eq(M.threadId, threadId),
+            inArray(M.role, ['user', 'assistant']),
+            sql`${M.position} >= ${from} AND ${M.position} < ${to}`,
+          ),
+        )
+        .orderBy(M.position)
+    },
+
+    /**
+     * Replaces the summary only if it is still `previous` (a slower refresh never rolls it back)
+     * and the thread is still active (a refresh that outlives a reset or deletion is dropped).
+     */
+    async setSummary(threadId: string, next: string, previous: string | null) {
+      await db
+        .update(T)
+        .set({ summary: next })
+        .where(
+          and(
+            eq(T.id, threadId),
+            eq(T.status, 'active'),
+            previous === null ? isNull(T.summary) : eq(T.summary, previous),
+          ),
+        )
+    },
+
+    /**
+     * Earlier conversations in this lesson, latest archived first, each with its opening
+     * question. Empty retired rows (resets with no turns, deleted history) are not listed.
+     */
+    async listArchived(s: ThreadScope, limit: number): Promise<ArchivedThread[]> {
+      const rows = await db
+        .select({
+          id: T.id,
+          createdAt: T.createdAt,
+          updatedAt: T.updatedAt,
+          preview: sql<string | null>`(SELECT content FROM tutor_thread_messages
+            WHERE thread_id = tutor_threads.id AND role = 'user' ORDER BY position LIMIT 1)`,
+          messageCount: sql<number>`(SELECT COUNT(*) FROM tutor_thread_messages
+            WHERE thread_id = tutor_threads.id)`,
+        })
+        .from(T)
+        .where(
+          and(
+            inScope(s),
+            eq(T.status, 'archived'),
+            sql`EXISTS (SELECT 1 FROM tutor_thread_messages WHERE thread_id = tutor_threads.id)`,
+          ),
+        )
+        // rowid breaks ties between conversations archived within the same millisecond.
+        .orderBy(desc(T.updatedAt), desc(sql`rowid`))
+        .limit(limit)
+      return rows.map((row) => ({ ...row, messageCount: Number(row.messageCount) }))
     },
 
     /** Archives the active thread and retires `retiredId`; returns what was active. */

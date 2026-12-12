@@ -28,13 +28,16 @@ import { loadAdaptivePlan } from '../../learning/infrastructure/adapt.repository
 import { createLearningRepository } from '../../learning/infrastructure/learning.repository'
 import { createLearniaTools } from '../../mcp/presentation/learnia-tools'
 import { createMemoryService } from '../../memory/application/memory.service'
+import { createTutorThreadRepository } from '../../memory/infrastructure/tutor-thread.repository'
 import { buildTutorContext } from '../application/build-tutor-context'
+import { createRememberTool } from '../application/remember-tool'
 import { resolveAiProviderConfig } from '../application/resolve-ai-provider'
 import {
   buildAiSystemPrompts,
   selectInAppChatTools,
 } from '../domain/ai-prompt.policy'
 import { attachLessonReference } from '../domain/tutor-context.policy'
+import { parseSummary, windowTurns } from '../domain/tutor-window.policy'
 import { createAiTextAdapter } from '../infrastructure/ai-adapter.factory'
 import { isOpenCodeGo, openCodeGoSessionId } from '../infrastructure/opencode-go'
 
@@ -142,9 +145,25 @@ export const aiChatRoutes = createOpenApiApp().openapi(
             body.focus,
           )
         : null
+    // A summarized conversation sends its summary plus the latest window, not the whole history.
+    // Only the learner's own thread in this lesson; a lookup failure keeps the full history.
+    const summary =
+      body.mode === 'tutor' && body.threadId && body.courseId && body.lessonId
+        ? parseSummary(
+            (
+              await createTutorThreadRepository(c.env.DB)
+                .getOwnedThread(
+                  { userId: authUser.id, courseId: body.courseId, lessonId: body.lessonId },
+                  body.threadId,
+                )
+                .catch(() => null)
+            )?.summary,
+          )
+        : null
+    const recent = windowTurns(body.messages, summary)
     // Evidence rides in the latest learner turn as reference data, never in system prompts.
     const lessonTurns = tutorContext
-      ? attachLessonReference(body.messages, tutorContext.evidence.text)
+      ? attachLessonReference(recent, tutorContext.evidence.text)
       : null
 
     // Best-effort bounded recall in tutor mode only; a recall failure never blocks tutoring.
@@ -191,7 +210,13 @@ export const aiChatRoutes = createOpenApiApp().openapi(
       binding: c.env.DB,
       actor: { id: authUser.id, instanceRole: authUser.instanceRole },
     })
-    const tools = selectInAppChatTools(allTools, body.mode)
+    const tools = [
+      ...selectInAppChatTools(allTools, body.mode),
+      // The tutor's only write, scoped to the learner's own memory.
+      ...(body.mode === 'tutor'
+        ? [createRememberTool({ binding: c.env.DB, actor: authUser, threadId })]
+        : []),
+    ]
 
     const abortController = new AbortController()
     c.req.raw.signal.addEventListener('abort', () => abortController.abort(), {
@@ -200,7 +225,7 @@ export const aiChatRoutes = createOpenApiApp().openapi(
 
     const stream = chat({
       adapter,
-      messages: (lessonTurns ?? body.messages) as ModelMessage[],
+      messages: (lessonTurns ?? recent) as ModelMessage[],
       threadId,
       systemPrompts: buildAiSystemPrompts({
         mode: body.mode,
@@ -211,6 +236,7 @@ export const aiChatRoutes = createOpenApiApp().openapi(
         lessonReference: lessonTurns !== null,
         learnerMemory,
         adaptiveRecommendation,
+        conversationSummary: summary?.text,
       }),
       tools: [...tools],
       agentLoopStrategy: maxIterations(8),

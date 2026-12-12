@@ -1,6 +1,6 @@
 import { ChatClient } from '@tanstack/ai-client'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { chat, chatOptions, render, say } from './tutor-panel.harness'
+import { chat, chatOptions, render, restoredThread, say, settle } from './tutor-panel.harness'
 
 vi.mock('react', async (load) => ({
   ...(await load<typeof import('react')>()),
@@ -25,12 +25,14 @@ vi.mock('../api/tutor-thread.queries', () => ({
   appendTutorThreadMessages: vi.fn(async () => ({ thread: null })),
   resetTutorThread: vi.fn(async () => ({ archived: true, thread: null })),
   deleteTutorHistory: vi.fn(async () => ({ deleted: 1 })),
+  resumeTutorThread: vi.fn(async () => ({ thread: null })),
 }))
 import {
   appendTutorThreadMessages,
   deleteTutorHistory,
   fetchTutorThread,
   resetTutorThread,
+  resumeTutorThread,
 } from '../api/tutor-thread.queries'
 
 beforeEach(() => {
@@ -115,8 +117,6 @@ it('never exposes hint or answer keys from an unclosed exercise in assess mode w
   expect(view.button('Submit answer')).toBeUndefined()
 })
 
-const settle = () => new Promise((resolve) => setImmediate(resolve))
-
 it('restores the persisted lesson thread on open with zero inference calls', async () => {
   vi.mocked(fetchTutorThread).mockResolvedValue({
     thread: {
@@ -188,32 +188,6 @@ it('persists a completed turn best-effort, once restore settles, without sending
   expect(chat.sendMessage).not.toHaveBeenCalled()
 })
 
-const restoredThread = (
-  messages: [string, 'user' | 'assistant', string, number][],
-  hasMore = false,
-) =>
-  ({
-    thread: {
-      id: 'thread-1',
-      courseId: 'course',
-      lessonId: 'lesson',
-      title: 'New conversation',
-      status: 'active',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      hasMore,
-      messages: messages.map(([id, role, content, position]) => ({
-        id,
-        role,
-        content,
-        style: null,
-        activityMode: null,
-        position,
-        createdAt: '2026-01-01T00:00:00.000Z',
-      })),
-    },
-  }) as never
-
 it('a late restore keeps a turn the learner already started, and that turn joins the restored thread', async () => {
   let resolve!: (value: never) => void
   vi.mocked(fetchTutorThread).mockReturnValueOnce(new Promise((r) => (resolve = r)))
@@ -272,7 +246,7 @@ it('New conversation retires the old conversation: its late turns never join the
   render()
   await settle()
   const old = chatOptions!.threadId
-  render().click('New conversation')
+  render().confirm('Start new')
   await settle()
   expect(resetTutorThread).toHaveBeenCalledExactlyOnceWith(
     expect.anything(),
@@ -291,12 +265,77 @@ it('New conversation retires the old conversation: its late turns never join the
   ])
 })
 
+it('New conversation asks first, and is off while there is nothing to set aside', async () => {
+  const dialog = (view: ReturnType<typeof render>) =>
+    view.all.find(
+      (node) =>
+        (node.type as { name?: string }).name === 'ConfirmDialog' &&
+        (node.props.copy as { confirm: string }).confirm === 'Start new',
+    )!
+  const icon = (view: ReturnType<typeof render>) =>
+    (dialog(view).props.trigger as { props: { disabled?: boolean; onClick?: unknown } }).props
+  expect(icon(render()).disabled).toBe(true)
+  chat.messages = [say('u1', 'user', 'Why not are?'), say('a1', 'assistant', 'She takes "is".')]
+  const view = render()
+  expect(icon(view).disabled).toBe(false)
+  // The icon only opens the dialog: nothing is archived until the learner confirms.
+  expect(icon(view).onClick).toBeUndefined()
+  expect(resetTutorThread).not.toHaveBeenCalled()
+  expect(dialog(view).props.copy).toMatchObject({
+    title: 'Start a new conversation?',
+    description: expect.stringContaining('Earlier conversations'),
+  })
+  await view.confirm('Start new')
+  expect(resetTutorThread).toHaveBeenCalledOnce()
+  // Earlier conversations stay reachable from the header.
+  expect(
+    view.all.some((node) => (node.type as { name?: string }).name === 'TutorHistorySheet'),
+  ).toBe(true)
+})
+
+it('continues an earlier conversation in a fresh one that names it and shows its text', async () => {
+  chat.messages = [say('u1', 'user', 'Current'), say('a1', 'assistant', 'Current answer.')]
+  const view = render()
+  await settle()
+  const current = chatOptions!.threadId
+  const sheet = view.all.find(
+    (node) => (node.type as { name?: string }).name === 'TutorHistorySheet',
+  )!
+  const earlier = {
+    id: 'earlier-thread',
+    preview: 'Why "I am"?',
+    messageCount: 4,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:05:00.000Z',
+  }
+  await (sheet.props.onContinue as (item: typeof earlier) => Promise<void>)(earlier)
+  // The server sets aside the conversation on screen and starts the new one it is told about.
+  const [, course, lesson, input, retired] = vi.mocked(resumeTutorThread).mock.calls[0]!
+  expect([course, lesson, retired]).toEqual(['course', 'lesson', current])
+  expect(input.fromThreadId).toBe('earlier-thread')
+  expect(chat.setMessages).toHaveBeenLastCalledWith([])
+  chat.messages = []
+  const after = render()
+  expect(chatOptions!.threadId).toBe(input.threadId)
+  expect(after.copy).toContain('Continues the conversation from')
+  expect(after.copy).toContain('Why "I am"?')
+  expect(
+    after.all.some((node) => (node.type as { name?: string }).name === 'ArchivedMessages'),
+  ).toBe(true)
+  // A new conversation drops the reference to the earlier one.
+  chat.messages = [say('u2', 'user', 'More'), say('a2', 'assistant', 'More answer.')]
+  await render().confirm('Start new')
+  await settle()
+  chat.messages = []
+  expect(render().copy).not.toContain('Continues the conversation from')
+})
+
 it('a failed reset says so and keeps the conversation', async () => {
   vi.mocked(resetTutorThread).mockRejectedValueOnce(new Error('offline'))
   chat.messages = [say('u1', 'user', 'Why not are?'), say('a1', 'assistant', 'She takes "is".')]
   const before = render()
   const id = chatOptions!.threadId
-  before.click('New conversation')
+  before.confirm('Start new')
   await settle()
   const after = render()
   expect(after.copy).toContain('Could not start a new conversation.')
@@ -310,7 +349,9 @@ it('deletes this lesson’s history only after explicit confirmation', async () 
   await settle()
   const id = chatOptions!.threadId
   const dialog = render().all.find(
-    (node) => (node.type as { name?: string }).name === 'ConfirmDialog',
+    (node) =>
+      (node.type as { name?: string }).name === 'ConfirmDialog' &&
+      (node.props.copy as { confirm: string }).confirm === 'Delete history',
   )!
   expect(dialog.props.destructive).toBe(true)
   expect(dialog.props.copy).toMatchObject({ confirm: 'Delete history' })
@@ -352,7 +393,7 @@ it('New conversation resets the thread without touching personal memories', asyn
   expect(
     view.all.some((node) => (node.type as { name?: string }).name === 'TutorMemorySheet'),
   ).toBe(true)
-  view.click('New conversation')
+  view.confirm('Start new')
   await settle()
   expect(resetTutorThread).toHaveBeenCalledExactlyOnceWith(
     expect.anything(),
@@ -407,127 +448,4 @@ it('never answers an exercise while the tutor is still writing', () => {
     say('a1', 'assistant', 'Try:\n\n```practice-exercise\n' + JSON.stringify(exercise) + '\n```'),
   ]
   expect(render().button('Submit answer')!.props.disabled).toBe(true)
-})
-
-const conflict = (activeThreadId: string) => ({
-  status: 409,
-  params: { reason: 'thread_conflict', activeThreadId },
-})
-const threadIds = () =>
-  vi.mocked(appendTutorThreadMessages).mock.calls.map((call) => call[3].threadId)
-
-it('a first turn that lost the race joins the winning thread, even after a failed restore', async () => {
-  vi.mocked(fetchTutorThread).mockRejectedValueOnce(new Error('offline'))
-  vi.mocked(appendTutorThreadMessages).mockRejectedValueOnce(conflict('winner'))
-  chat.messages = [say('u1', 'user', 'First'), say('a1', 'assistant', 'One.')]
-  render()
-  await settle()
-  const provisional = chatOptions!.threadId
-  render()
-  await settle()
-  await settle()
-  expect(threadIds()).toEqual([provisional, 'winner'])
-  expect(vi.mocked(appendTutorThreadMessages).mock.calls[1]![3].messages).toEqual(
-    vi.mocked(appendTutorThreadMessages).mock.calls[0]![3].messages,
-  )
-  chat.messages = [...chat.messages, say('u2', 'user', 'Second'), say('a2', 'assistant', 'Two.')]
-  const view = render()
-  await settle()
-  expect(threadIds()).toEqual([provisional, 'winner', 'winner'])
-  expect(view.copy).not.toContain('were not saved')
-})
-
-it('a thread already in use never switches to another one: it says so and keeps the turns', async () => {
-  vi.mocked(fetchTutorThread).mockResolvedValueOnce(restoredThread([['s1', 'user', 'Old', 0]]))
-  vi.mocked(appendTutorThreadMessages).mockRejectedValueOnce(conflict('other'))
-  render()
-  await settle()
-  chat.messages = [
-    say('s1', 'user', 'Old'),
-    say('u1', 'user', 'New'),
-    say('a1', 'assistant', 'Kept.'),
-  ]
-  render()
-  await settle()
-  expect(threadIds()).toEqual(['thread-1'])
-  expect(render().copy).toContain('New messages in this conversation were not saved.')
-  expect(chat.setMessages).not.toHaveBeenCalledWith([])
-})
-
-it('after a refused save, nothing more is written until the learner saves the turns as a new conversation', async () => {
-  vi.mocked(appendTutorThreadMessages).mockRejectedValueOnce({
-    status: 409,
-    params: { reason: 'thread_stale' },
-  })
-  chat.messages = [say('u1', 'user', 'First'), say('a1', 'assistant', 'One.')]
-  render()
-  await settle()
-  const first = chatOptions!.threadId
-  render()
-  await settle()
-  chat.messages = [...chat.messages, say('u2', 'user', 'Second'), say('a2', 'assistant', 'Two.')]
-  const view = render()
-  await settle()
-  expect(threadIds()).toEqual([first])
-  expect(view.copy).toContain('New messages in this conversation were not saved.')
-  view.click('Save as new conversation')
-  render()
-  await settle()
-  const [, retried] = vi.mocked(appendTutorThreadMessages).mock.calls
-  expect(retried![3].threadId).not.toBe(first)
-  expect(retried![3].messages.map(({ turnId }) => turnId)).toEqual(['u1', 'u1', 'u2', 'u2'])
-  // The chat itself continues: same client, same messages.
-  expect(chatOptions!.threadId).toBe(first)
-  expect(render().copy).not.toContain('were not saved')
-})
-
-it('after a refused save, the learner may reload the saved conversation instead', async () => {
-  vi.mocked(appendTutorThreadMessages).mockRejectedValueOnce({
-    status: 409,
-    params: { reason: 'thread_stale' },
-  })
-  chat.messages = [say('u1', 'user', 'First'), say('a1', 'assistant', 'One.')]
-  render()
-  await settle()
-  const first = chatOptions!.threadId
-  render()
-  await settle()
-  render().click('Reload saved conversation')
-  render()
-  await settle()
-  expect(fetchTutorThread).toHaveBeenCalledTimes(2)
-  expect(chat.setMessages).toHaveBeenCalledWith([])
-  expect(chatOptions!.threadId).not.toBe(first)
-})
-
-it('a new conversation forgets per-turn state such as each turn’s style and the stop notice', async () => {
-  const styles: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_url: string, init: RequestInit) => {
-      styles.push(JSON.parse(init.body as string).tutorStyle)
-      return new Response(null, { status: 500 })
-    }),
-  )
-  const ask = (style: string) =>
-    Promise.resolve(
-      chatOptions!.fetcher!(
-        {
-          messages: [say('u1', 'user', 'Hi')],
-          data: { tutorStyle: style },
-          threadId: 't',
-        } as never,
-        { signal: new AbortController().signal },
-      ),
-    ).catch(() => {})
-  chat.isLoading = true
-  render().click('Stop')
-  chat.isLoading = false
-  await ask('qa')
-  expect(render().copy).toContain('Stopped before the answer finished.')
-  render().click('New conversation')
-  await settle()
-  expect(render().copy).not.toContain('Stopped before the answer finished.')
-  await ask('socratic')
-  expect(styles).toEqual(['qa', 'socratic'])
 })

@@ -88,7 +88,9 @@ afterEach(() => {
 
 export function nodes(children: ReactNode): Node[] {
   return Children.toArray(children).flatMap((node) =>
-    isValidElement<Node['props']>(node) ? [node, ...nodes(node.props.children)] : [],
+    isValidElement<Node['props']>(node)
+      ? [node, ...nodes(node.props.children), ...nodes(node.props.actions as ReactNode)]
+      : [],
   )
 }
 
@@ -102,6 +104,8 @@ export const lessonTitle = 'Present tense of "to be"'
 
 // The panel's own child components, expanded so their bindings can be driven.
 const OWN = new Set([
+  'TutorComposer',
+  'ContinuedConversation',
   'TutorWelcome',
   'StyleToggle',
   'TutorActivityBar',
@@ -111,6 +115,7 @@ const OWN = new Set([
   'PassageUsed',
   'TutorEarlierMessages',
   'TutorThreadControls',
+  'TutorThreadAlerts',
   'TutorTurnStatus',
 ])
 
@@ -134,11 +139,15 @@ export function render(props: Partial<PanelProps> = {}) {
     if (OWN.has((node.type as { name?: string }).name ?? '')) {
       return expand((node.type as (props: unknown) => ReactNode)(node.props))
     }
-    const { children: nested } = node.props
+    const { children: nested, actions } = node.props
+    // Panel header controls (SheetContent `actions`) are part of the panel too.
+    const header = actions === undefined ? {} : { actions: expand(actions as ReactNode) }
     // Leave render-prop children (Field) callable.
-    if (typeof nested === 'function' || nested === undefined) return node
+    if (typeof nested === 'function' || nested === undefined) {
+      return { ...node, props: { ...node.props, ...header } } as Node
+    }
     const children = Children.map(nested, expand)
-    return { ...node, props: { ...node.props, children } } as Node
+    return { ...node, props: { ...node.props, ...header, children } } as Node
   }
   const tree = expand((panel.type as (props: unknown) => ReactNode)(panel.props))
   for (const effect of pending.splice(0)) effect()
@@ -163,6 +172,15 @@ export function render(props: Partial<PanelProps> = {}) {
     textarea: textarea.type === Textarea ? textarea.props : undefined,
     button,
     click: (label: string) => (button(label)!.props.onClick as () => void)(),
+    /** Confirms the dialog whose confirm button reads `label`, as the learner would. */
+    confirm: (label: string) =>
+      (
+        all.find(
+          (node) =>
+            (node.type as { name?: string }).name === 'ConfirmDialog' &&
+            (node.props.copy as { confirm: string }).confirm === label,
+        )!.props.onConfirm as () => Promise<unknown>
+      )(),
     style: (id: string) =>
       all.find((node) => node.props.type === 'radio' && node.props.value === id)!,
     scroll: (element: object) =>
@@ -184,3 +202,32 @@ export const say = (id: string, role: 'user' | 'assistant', content: string) => 
 export function type(value: string) {
   ;(render().textarea!.onChange as (event: object) => void)({ target: { value } })
 }
+
+export const settle = () => new Promise((resolve) => setImmediate(resolve))
+
+/** A persisted lesson thread as the API returns it. */
+export const restoredThread = (
+  messages: [string, 'user' | 'assistant', string, number][],
+  hasMore = false,
+) =>
+  ({
+    thread: {
+      id: 'thread-1',
+      courseId: 'course',
+      lessonId: 'lesson',
+      title: 'New conversation',
+      status: 'active',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      hasMore,
+      messages: messages.map(([id, role, content, position]) => ({
+        id,
+        role,
+        content,
+        style: null,
+        activityMode: null,
+        position,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      })),
+    },
+  }) as never

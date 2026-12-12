@@ -3,6 +3,12 @@ import type { Context } from 'hono'
 import { DomainError, ERROR_CODES, tutorActivityModeSchema } from '@learnia/domain'
 import { apiErrorSchema, createOpenApiApp, jsonContent } from '../../../shared/openapi'
 import type { AppEnv } from '../../../shared/types'
+import { refreshThreadSummary } from '../../ai/application/summarize-thread'
+import {
+  continuationSeed,
+  parseSummary,
+  serializeSummary,
+} from '../../ai/domain/tutor-window.policy'
 import { requireAuth } from '../../auth/presentation/auth.middleware'
 import { assertCanReadCourse } from '../../courses/domain/course.policy'
 import { createCourseRepository } from '../../courses/infrastructure/course.repository'
@@ -47,6 +53,21 @@ const resetThreadResponseSchema = z
   .object({ archived: z.literal(true), thread: threadSchema.nullable() })
   .openapi('ResetTutorThreadResponse')
 
+const threadHistoryResponseSchema = z
+  .object({
+    threads: z.array(
+      z.object({
+        id: z.string(),
+        /** The conversation's opening question, or null when it has none. */
+        preview: z.string().nullable(),
+        messageCount: z.number().int(),
+        createdAt: z.string(),
+        updatedAt: z.string(),
+      }),
+    ),
+  })
+  .openapi('TutorThreadHistoryResponse')
+
 const deleteHistoryResponseSchema = z
   .object({ deleted: z.number().int() })
   .openapi('DeleteTutorHistoryResponse')
@@ -61,6 +82,15 @@ const threadPageQuerySchema = z.object({
 })
 
 const retireQuerySchema = z.object({ threadId: threadIdSchema.optional() })
+
+const resumeThreadBodySchema = z
+  .object({
+    /** The earlier (archived) conversation to continue. */
+    fromThreadId: threadIdSchema,
+    /** The new conversation's client-chosen id. */
+    threadId: threadIdSchema,
+  })
+  .openapi('ResumeTutorThreadInput')
 
 const appendThreadBodySchema = z
   .object({
@@ -131,6 +161,43 @@ const resetThreadRoute = createRoute({
     404: jsonContent(apiErrorSchema, 'Lesson not found'),
   },
 })
+const listHistoryRoute = createRoute({
+  method: 'get',
+  path: `${base}/history`,
+  tags: ['Tutor thread'],
+  middleware: [requireAuth] as const,
+  request: { params: lessonIdParamSchema },
+  responses: {
+    200: jsonContent(threadHistoryResponseSchema, 'Earlier conversations, latest archived first'),
+    401: jsonContent(apiErrorSchema, 'Authentication required'),
+    403: jsonContent(apiErrorSchema, 'Course access denied'),
+    404: jsonContent(apiErrorSchema, 'Lesson not found'),
+  },
+})
+const resumeThreadRoute = createRoute({
+  method: 'post',
+  path: `${base}/resume`,
+  tags: ['Tutor thread'],
+  middleware: [requireAuth] as const,
+  request: {
+    params: lessonIdParamSchema,
+    query: retireQuerySchema,
+    body: jsonContent(resumeThreadBodySchema, 'Earlier conversation and the new one'),
+  },
+  responses: {
+    200: jsonContent(
+      threadResponseSchema,
+      'New active conversation seeded with the earlier summary',
+    ),
+    401: jsonContent(apiErrorSchema, 'Authentication required'),
+    403: jsonContent(apiErrorSchema, 'Course access denied'),
+    404: jsonContent(apiErrorSchema, 'Lesson not found'),
+    409: jsonContent(
+      apiErrorSchema,
+      'Earlier conversation not yours or not archived, or id in use',
+    ),
+  },
+})
 const deleteHistoryRoute = createRoute({
   method: 'delete',
   path: `${base}/history`,
@@ -172,6 +239,7 @@ function serializeThread(thread: TutorThreadRow, page: MessagePage) {
 }
 
 const PAGE_SIZE = 50
+const HISTORY_SIZE = 50
 // `thread_stale`: reset, deleted or not yours, never reopened. `thread_conflict`: another
 // conversation became the active one first; `activeThreadId` names it so the client may join it.
 const refuse = (params: { reason: string; activeThreadId?: string }) =>
@@ -240,6 +308,14 @@ export const tutorThreadRoutes = createOpenApiApp()
       now,
     )
     if (outcome !== 'stored') throw refuse({ reason: outcome })
+    // Best-effort, after the response where the runtime allows: a failed summary only means the
+    // next tutor turn sends the full history, as before.
+    const summarized = refreshThreadSummary(c.env, scope.userId, repo, thread).catch(() => {})
+    try {
+      c.executionCtx.waitUntil(summarized)
+    } catch {
+      await summarized
+    }
     const page = await repo.listPage(thread.id, PAGE_SIZE)
     return c.json({ thread: serializeThread(thread, page) }, 201)
   })
@@ -258,6 +334,49 @@ export const tutorThreadRoutes = createOpenApiApp()
       },
       200,
     )
+  })
+  .openapi(listHistoryRoute, async (c) => {
+    const { courseId, lessonId } = c.req.valid('param')
+    const scope = await lessonScope(c, courseId, lessonId)
+    const threads = await createTutorThreadRepository(c.env.DB!).listArchived(scope, HISTORY_SIZE)
+    return c.json(
+      {
+        threads: threads.map((thread) => ({
+          ...thread,
+          createdAt: thread.createdAt.toISOString(),
+          updatedAt: thread.updatedAt.toISOString(),
+        })),
+      },
+      200,
+    )
+  })
+  .openapi(resumeThreadRoute, async (c) => {
+    const { courseId, lessonId } = c.req.valid('param')
+    const { threadId: retiredId } = c.req.valid('query')
+    const { fromThreadId, threadId } = c.req.valid('json')
+    const scope = await lessonScope(c, courseId, lessonId)
+    const repo = createTutorThreadRepository(c.env.DB!)
+    // Everything is checked before the current conversation is set aside.
+    const earlier = await repo.getOwnedThread(scope, fromThreadId)
+    if (earlier?.status !== 'archived' || (await repo.threadExists(threadId))) {
+      throw refuse({ reason: 'thread_stale' })
+    }
+    const summary = parseSummary(earlier.summary)
+    const uncovered = await repo.listRange(
+      earlier.id,
+      summary?.through ?? 0,
+      await repo.nextPosition(earlier.id),
+    )
+    const seed = continuationSeed(summary, uncovered)
+    const now = new Date()
+    await repo.archiveActive(scope, now, retiredId)
+    const opened = await repo.openThread(scope, earlier.title, now, threadId)
+    if (!opened.thread) throw refuse({ reason: opened.refused })
+    // No model call: the earlier summary and its uncovered exchanges are the new summary.
+    if (seed) {
+      await repo.setSummary(opened.thread.id, serializeSummary({ text: seed, through: 0 }), null)
+    }
+    return c.json({ thread: serializeThread(opened.thread, { messages: [], hasMore: false }) }, 200)
   })
   .openapi(deleteHistoryRoute, async (c) => {
     const { courseId, lessonId } = c.req.valid('param')

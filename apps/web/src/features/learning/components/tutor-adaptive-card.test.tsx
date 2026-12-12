@@ -147,3 +147,21 @@ it('shows a calm caught-up state with sufficient evidence and nothing due', () =
   expect(view.button('Start review')).toBeUndefined()
   expect(view.button('Skip')).toBeUndefined()
 })
+
+it('stops offering a recommendation once it was started, until the plan moves on', () => {
+  const next = recommendation()
+  const handlers = { onStart: vi.fn(), onSkip: vi.fn(), onRestore: vi.fn() }
+  const started = TutorAdaptiveCardView({
+    plan: planWith(next),
+    startedConcept: 'third-person agreement',
+    ...handlers,
+  })
+  expect(textOf(started)).not.toContain('third-person agreement')
+  expect(nodes(started).some((node) => node.type === Button)).toBe(false)
+  const moved = TutorAdaptiveCardView({
+    plan: planWith(recommendation({ concept: 'negatives with not' })),
+    startedConcept: 'third-person agreement',
+    ...handlers,
+  })
+  expect(textOf(moved)).toContain('negatives with not')
+})

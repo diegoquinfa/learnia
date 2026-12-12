@@ -1,10 +1,13 @@
 import { ERROR_CODES } from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
+import { MessageSquarePlusIcon, Trash2Icon } from 'lucide-react'
 import { errorMessage } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
 import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { InlineError } from '#/shared/ui/feedback'
 import type { useTutorThread } from '../hooks/use-tutor-thread'
+import type { TutorHistoryItem } from '../api/tutor-thread.queries'
+import { TutorHistorySheet } from './tutor-history-sheet'
 import { TutorMemorySheet } from './tutor-memory-sheet'
 import { isFocusError } from './tutor-source'
 
@@ -26,30 +29,85 @@ export function TutorEarlierMessages({ thread }: { thread: Thread }) {
   )
 }
 
-/** New conversation, history deletion and memory, with their failures. */
-export function TutorThreadControls({ courseId, thread }: { courseId: string; thread: Thread }) {
+// Compact header actions: the name stays for assistive tech, the title shows it on hover.
+const iconAction = 'size-8 text-muted-foreground hover:bg-surface hover:text-ink'
+
+/** New conversation, earlier conversations, memory and history deletion, as header icons. */
+export function TutorThreadControls({
+  courseId,
+  lessonId,
+  thread,
+  empty,
+  onContinue,
+}: {
+  courseId: string
+  lessonId: string
+  thread: Thread
+  /** Nothing to set aside yet: a new conversation would be the same blank one. */
+  empty: boolean
+  /** An earlier conversation now continues in the panel. */
+  onContinue: (item: TutorHistoryItem) => void
+}) {
+  return (
+    <div className="flex items-center">
+      <ConfirmDialog
+        trigger={
+          <Button
+            variant="ghost"
+            size="icon"
+            className={iconAction}
+            title={m.learning_tutor_new_conversation()}
+            disabled={empty}
+          >
+            <MessageSquarePlusIcon aria-hidden />
+            <span className="sr-only">{m.learning_tutor_new_conversation()}</span>
+          </Button>
+        }
+        copy={{
+          title: m.learning_tutor_new_conversation_title(),
+          description: m.learning_tutor_new_conversation_description(),
+          confirm: m.learning_tutor_new_conversation_confirm(),
+        }}
+        // A failed reset is reported in the panel, so the dialog closes either way.
+        onConfirm={thread.resetConversation}
+      />
+      <TutorHistorySheet
+        courseId={courseId}
+        lessonId={lessonId}
+        onContinue={async (item) => {
+          await thread.continueFrom(item.id)
+          onContinue(item)
+        }}
+      />
+      <TutorMemorySheet courseId={courseId} />
+      <ConfirmDialog
+        destructive
+        trigger={
+          <Button
+            variant="ghost"
+            size="icon"
+            className={iconAction}
+            title={m.learning_tutor_history_delete()}
+          >
+            <Trash2Icon aria-hidden />
+            <span className="sr-only">{m.learning_tutor_history_delete()}</span>
+          </Button>
+        }
+        copy={{
+          title: m.learning_tutor_history_delete_title(),
+          description: m.learning_tutor_history_delete_description(),
+          confirm: m.learning_tutor_history_delete_confirm(),
+        }}
+        onConfirm={thread.deleteHistory}
+      />
+    </div>
+  )
+}
+
+/** Failures of the thread actions, shown above the composer. */
+export function TutorThreadAlerts({ thread }: { thread: Thread }) {
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" onClick={() => void thread.resetConversation()}>
-          {m.learning_tutor_new_conversation()}
-        </Button>
-        <ConfirmDialog
-          destructive
-          trigger={
-            <Button variant="outline" size="sm">
-              {m.learning_tutor_history_delete()}
-            </Button>
-          }
-          copy={{
-            title: m.learning_tutor_history_delete_title(),
-            description: m.learning_tutor_history_delete_description(),
-            confirm: m.learning_tutor_history_delete_confirm(),
-          }}
-          onConfirm={thread.deleteHistory}
-        />
-        <TutorMemorySheet courseId={courseId} />
-      </div>
       {thread.resetFailed ? (
         <InlineError onRetry={() => void thread.resetConversation()}>
           {m.learning_tutor_reset_error()}

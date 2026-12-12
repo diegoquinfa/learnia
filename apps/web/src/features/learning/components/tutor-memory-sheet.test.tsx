@@ -258,6 +258,7 @@ it('saves a semantic preference under its stable key, revision-checked against t
     (view.select!.props.options as { value: string; label: string }[]).map((o) => o.label),
   ).toEqual([
     'Free note',
+    'Name',
     'Language',
     'Explanation style',
     'Pace',

@@ -20,11 +20,12 @@ export function TutorActivityBar({
   return (
     <fieldset>
       <legend className="sr-only">{m.learning_tutor_activity()}</legend>
-      <div className="flex flex-wrap border border-line-strong">
+      <div className="flex border-b border-line">
         {MODES.map(({ id, label }) => (
           <label
             key={id}
-            className="flex h-9 cursor-pointer items-center px-3 text-sm text-muted-foreground transition-colors hover:text-ink has-checked:bg-surface has-checked:text-ink has-focus-visible:outline has-focus-visible:outline-signal"
+            // The current mode carries the signal mark under its tab, like the active nav item.
+            className="label-mono relative flex h-9 min-w-0 flex-1 cursor-pointer items-center justify-center text-muted-foreground transition-colors after:absolute after:inset-x-2 after:-bottom-px after:h-px after:transition-colors hover:text-ink has-checked:text-ink has-checked:after:bg-signal has-focus-visible:outline has-focus-visible:outline-signal"
           >
             <input
               type="radio"
@@ -56,11 +57,11 @@ export function StyleToggle({
   return (
     <fieldset>
       <legend className="sr-only">{m.learning_tutor_style()}</legend>
-      <div className="flex border border-line-strong">
+      <div className="flex border border-line">
         {options.map(({ id, label }) => (
           <label
             key={id}
-            className="flex h-9 cursor-pointer items-center px-3 text-sm text-muted-foreground transition-colors hover:text-ink has-checked:bg-surface has-checked:text-ink has-focus-visible:outline has-focus-visible:outline-signal"
+            className="label-mono flex h-7 cursor-pointer items-center px-2.5 text-muted-foreground transition-colors hover:text-ink has-checked:bg-raised has-checked:text-ink has-focus-visible:outline has-focus-visible:outline-signal"
           >
             <input
               type="radio"
