@@ -1,6 +1,7 @@
 import type { ExerciseType, PracticeOutcome, TutorActivityMode } from '@learnia/domain'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { api } from '#/shared/api/client'
+import { invalidateAdaptPlan } from './adapt.queries'
 import { learningKeys } from './learning.keys'
 import { lessonPath } from './lessons.queries'
 
@@ -104,7 +105,11 @@ export async function recordPracticeEvidence(
     `${practicePath(courseId, lessonId)}/evidence`,
     input,
   )
-  await invalidatePracticeSummary(queryClient, courseId, lessonId)
+  // A later unaided success must refresh the next recommendation right away.
+  await Promise.all([
+    invalidatePracticeSummary(queryClient, courseId, lessonId),
+    invalidateAdaptPlan(queryClient, courseId, lessonId),
+  ])
   return result
 }
 

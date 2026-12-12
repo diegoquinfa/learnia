@@ -1,0 +1,165 @@
+import type {
+  AdaptivePlan,
+  AdaptiveReasonCode,
+  AdaptiveRecommendation,
+  DifficultyTier,
+} from '@learnia/domain'
+import { m } from '@learnia/i18n/messages'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Button } from '#/shared/ui/button'
+import { InlineError } from '#/shared/ui/feedback'
+import {
+  adaptPlanQuery,
+  restoreAdaptConcept,
+  skipAdaptConcept,
+} from '../api/adapt.queries'
+
+const DIFFICULTY: Record<DifficultyTier, () => string> = {
+  foundational: () => m.learning_tutor_adapt_difficulty_foundational(),
+  standard: () => m.learning_tutor_adapt_difficulty_standard(),
+  stretch: () => m.learning_tutor_adapt_difficulty_stretch(),
+}
+
+const REASONS: Record<AdaptiveReasonCode, () => string> = {
+  recent_mistake: () => m.learning_tutor_adapt_reason_recent_mistake(),
+  needed_hint: () => m.learning_tutor_adapt_reason_needed_hint(),
+  spaced_due: () => m.learning_tutor_adapt_reason_spaced_due(),
+  ready_for_stretch: () => m.learning_tutor_adapt_reason_ready_for_stretch(),
+  insufficient_evidence: () => m.learning_tutor_adapt_reason_insufficient_evidence(),
+}
+
+export type TutorAdaptiveHandlers = {
+  onStart: (recommendation: AdaptiveRecommendation) => void
+  onSkip: (concept: string) => void
+  onRestore: (concept: string) => void
+}
+
+/** Controls only (no fetching): the plan query below is local, never an inference call. */
+export function TutorAdaptiveCardView({
+  plan,
+  error,
+  disabled,
+  onRetry,
+  ...handlers
+}: TutorAdaptiveHandlers & {
+  plan?: AdaptivePlan
+  error?: unknown
+  disabled?: boolean
+  onRetry?: () => void
+}) {
+  if (!plan && !error) return null
+  const next = plan?.nextRecommendation ?? null
+  return (
+    <div className="flex flex-col gap-3">
+      {error ? <InlineError error={error} onRetry={onRetry} /> : null}
+      {plan && next ? (
+        <section aria-label={m.learning_tutor_adapt_title()} className="flex flex-col gap-3 border border-line px-4 py-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h3 className="label-mono text-muted-foreground">{m.learning_tutor_adapt_title()}</h3>
+            <span className="label-mono border border-line-strong px-2 py-0.5 text-muted-foreground">
+              {DIFFICULTY[next.difficulty]()}
+            </span>
+          </div>
+          <p className="type-heading-sm">{next.concept}</p>
+          <p className="text-sm text-muted-foreground">{REASONS[next.reasonCode]()}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={disabled} onClick={() => handlers.onStart(next)}>
+              {next.kind === 'diagnostic'
+                ? m.learning_tutor_adapt_start_diagnostic()
+                : m.learning_tutor_adapt_start_review()}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              onClick={() => handlers.onSkip(next.concept)}
+            >
+              {m.learning_tutor_adapt_skip()}
+            </Button>
+          </div>
+        </section>
+      ) : plan && plan.hasSufficientEvidence ? (
+        <section aria-label={m.learning_tutor_adapt_caught_up()} className="flex flex-col gap-1">
+          <h3 className="type-heading-sm">{m.learning_tutor_adapt_caught_up()}</h3>
+          <p className="text-sm text-muted-foreground">{m.learning_tutor_adapt_caught_up_note()}</p>
+        </section>
+      ) : plan ? (
+        <section aria-label={m.learning_tutor_adapt_title()} className="flex flex-col gap-1">
+          <h3 className="label-mono text-muted-foreground">{m.learning_tutor_adapt_title()}</h3>
+          <p className="text-sm text-muted-foreground">
+            {REASONS.insufficient_evidence()}
+          </p>
+        </section>
+      ) : null}
+      {plan && plan.skippedItems.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <h3 className="label-mono text-muted-foreground">{m.learning_tutor_adapt_skipped()}</h3>
+          {plan.skippedItems.map((item) => (
+            <div key={item.id} className="flex items-center justify-between gap-3">
+              <span className="text-sm text-soft">{item.concept}</span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={disabled}
+                onClick={() => handlers.onRestore(item.concept)}
+              >
+                {m.learning_tutor_adapt_restore()}
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/** Fetching wrapper: local plan only. Starting sends one review-mode prompt through the panel. */
+export function TutorAdaptiveCard({
+  courseId,
+  lessonId,
+  onStart,
+  disabled,
+}: {
+  courseId: string
+  lessonId: string
+  onStart: (prompt: string) => void
+  disabled?: boolean
+}) {
+  const queryClient = useQueryClient()
+  const [error, setError] = useState<unknown>(undefined)
+  const [busy, setBusy] = useState(false)
+  const plan = useQuery(adaptPlanQuery(courseId, lessonId))
+
+  const run = async (action: () => Promise<unknown>) => {
+    setBusy(true)
+    try {
+      setError(undefined)
+      await action()
+    } catch (failure) {
+      setError(failure)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <TutorAdaptiveCardView
+      plan={plan.data}
+      error={error ?? plan.error ?? undefined}
+      disabled={disabled || busy}
+      onRetry={() => void plan.refetch()}
+      onStart={(next) =>
+        onStart(
+          next.kind === 'diagnostic'
+            ? m.learning_tutor_adapt_prompt_diagnostic({ concept: next.concept })
+            : m.learning_tutor_adapt_prompt_review({ concept: next.concept }),
+        )
+      }
+      onSkip={(concept) => void run(() => skipAdaptConcept(queryClient, courseId, { concept, lessonId }))}
+      onRestore={(concept) =>
+        void run(() => restoreAdaptConcept(queryClient, courseId, { concept, lessonId }))
+      }
+    />
+  )
+}

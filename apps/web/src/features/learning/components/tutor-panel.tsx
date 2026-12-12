@@ -32,6 +32,7 @@ import { buildPracticeEventId, parsePracticeExercises } from '../lib/tutor-pract
 import type { TutorStarter } from '../lib/tutor-starters'
 import { useTutorThread } from '../hooks/use-tutor-thread'
 import { StyleToggle, TutorActivityBar } from './tutor-activity-bar'
+import { TutorAdaptiveCard } from './tutor-adaptive-card'
 import { TutorMemorySheet } from './tutor-memory-sheet'
 import { SaveToNotesButton, TutorPracticeExercise } from './tutor-practice-exercise'
 import { FocusChip, focusText, PassageUsed } from './tutor-source'
@@ -400,6 +401,7 @@ function Tutor({
             send()
           }}
         >
+          <TutorAdaptiveCard courseId={courseId} lessonId={lessonId} disabled={isLoading} onStart={(prompt) => { setActivityMode('review'); setStopped(false); dropRejected(); void sendMessage(prompt, { body: { activityMode: 'review' } }) }} />
           {reading?.isConnected ? (
             <Button
               variant="outline"
