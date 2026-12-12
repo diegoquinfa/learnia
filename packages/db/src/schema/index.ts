@@ -1,5 +1,13 @@
 import { sql } from 'drizzle-orm'
-import { index, integer, primaryKey, sqliteTable, sqliteView, text } from 'drizzle-orm/sqlite-core'
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  sqliteView,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core'
 
 export * from './auth.schema'
 export * from './oauth.schema'
@@ -202,6 +210,73 @@ export const lessonNotes = sqliteTable(
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.lessonId] })],
+)
+
+export const practiceEvidence = sqliteTable(
+  'practice_evidence',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    courseId: text('course_id')
+      .notNull()
+      .references(() => courses.id, { onDelete: 'cascade' }),
+    lessonId: text('lesson_id')
+      .notNull()
+      .references(() => lessons.id, { onDelete: 'cascade' }),
+    concept: text('concept').notNull(),
+    /** Attempt identity; a retry of the same event must not double-count. */
+    sourceEventId: text('source_event_id').notNull(),
+    activityMode: text('activity_mode', {
+      enum: ['chat', 'practice', 'assess', 'review'],
+    }).notNull(),
+    exerciseType: text('exercise_type', {
+      enum: [
+        'multiple_choice',
+        'gap_fill',
+        'true_false',
+        'flashcard',
+        'open_response',
+        'code_exercise',
+      ],
+    }).notNull(),
+    outcome: text('outcome', { enum: ['correct', 'incorrect', 'unverified'] }).notNull(),
+    hintUsed: integer('hint_used', { mode: 'boolean' }).notNull().default(false),
+    scored: integer('scored', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('practice_evidence_user_source_event_idx').on(table.userId, table.sourceEventId),
+    index('practice_evidence_user_course_lesson_idx').on(
+      table.userId,
+      table.courseId,
+      table.lessonId,
+    ),
+  ],
+)
+
+export const flashcards = sqliteTable(
+  'flashcards',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    courseId: text('course_id')
+      .notNull()
+      .references(() => courses.id, { onDelete: 'cascade' }),
+    lessonId: text('lesson_id')
+      .notNull()
+      .references(() => lessons.id, { onDelete: 'cascade' }),
+    /** Creation event identity; a retry must not duplicate the card. */
+    sourceEventId: text('source_event_id').notNull(),
+    front: text('front').notNull(),
+    back: text('back').notNull(),
+    concept: text('concept').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('flashcards_user_source_event_idx').on(table.userId, table.sourceEventId),
+    index('flashcards_user_course_lesson_idx').on(table.userId, table.courseId, table.lessonId),
+  ],
 )
 
 export const userAiConfigs = sqliteTable('user_ai_configs', {

@@ -43,6 +43,13 @@
       "when": 1796887856118,
       "tag": "0005_ai_base_url",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797060887874,
+      "tag": "0006_sloppy_ultimates",
+      "breakpoints": true
     }
   ]
 }
