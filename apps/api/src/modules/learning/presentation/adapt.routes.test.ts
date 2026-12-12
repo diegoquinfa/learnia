@@ -322,4 +322,57 @@ describe('adapt routes', () => {
       expect.objectContaining({ concept: 'be verb' }),
     ])
   })
+
+  it('does not emit a phantom lesson-title diagnostic once a lesson has scored evidence, scopes skippedItems to the lesson, and matches skips case-insensitively', async () => {
+    const s = await setup()
+    const secondLesson = (await json(
+      await s.post(
+        `/api/courses/${s.courseId}/modules/${
+          ((
+            await json(
+              await s.call(`/api/courses/${s.courseId}`, {
+                headers: { Cookie: s.adminCookie },
+              }),
+            )
+          ) as { modules: { id: string }[] }).modules[0]!.id
+        }/lessons`,
+        s.adminCookie,
+        { title: 'Past tense', position: 1 },
+      ),
+    )) as { id: string }
+
+    await s.evidence(s.skipPath, s.studentCookie, {
+      concept: 'be verb',
+      sourceEventId: 'evt-lesson-unaided',
+      exerciseType: 'gap_fill',
+      outcome: 'correct',
+      hintUsed: false,
+    })
+
+    // With lessonId set and scored evidence caught up, lesson title must NOT appear as a phantom diagnostic.
+    const caughtUp = await s.plan(s.studentCookie, `?lessonId=${s.lessonId}`)
+    expect(caughtUp.hasSufficientEvidence).toBe(true)
+    expect(caughtUp.dueItems).toEqual([])
+    expect(caughtUp.nextRecommendation).toBeNull()
+
+    // Skip with different casing in lesson 1, verify it does not leak into lesson 2's skippedItems,
+    // and restore it using lowercase.
+    await s.post(s.skipPath, s.studentCookie, {
+      concept: '  BE   VERB ',
+      lessonId: s.lessonId,
+    })
+    const lesson1Plan = await s.plan(s.studentCookie, `?lessonId=${s.lessonId}`)
+    expect(lesson1Plan.skippedItems).toHaveLength(1)
+
+    const lesson2Plan = await s.plan(s.studentCookie, `?lessonId=${secondLesson.id}`)
+    expect(lesson2Plan.skippedItems).toEqual([])
+
+    const restoredRes = await s.call(
+      `${s.skipPath}?concept=${encodeURIComponent('be verb')}&lessonId=${s.lessonId}`,
+      { method: 'DELETE', headers: { Cookie: s.studentCookie } },
+    )
+    expect(restoredRes.status).toBe(200)
+    const restored = (await restoredRes.json()) as unknown as Plan
+    expect(restored.skippedItems).toEqual([])
+  })
 })

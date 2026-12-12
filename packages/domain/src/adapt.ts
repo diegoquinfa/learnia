@@ -60,6 +60,15 @@ export const SPACED_INTERVAL_DAYS = [1, 3, 7, 14, 30] as const
 
 const DAY_MS = 86_400_000
 
+/** Canonical concept key so case/whitespace differences never split streaks or bypass skips. */
+export function normalizeConceptKey(concept: string): string {
+  return concept.trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+function cleanConceptLabel(concept: string): string {
+  return concept.trim().replace(/\s+/g, ' ')
+}
+
 export type BuildAdaptivePlanInput = {
   evidence: PracticeEvidence[]
   skips: ReviewSkip[]
@@ -121,25 +130,31 @@ export function buildAdaptivePlan({
   const scored = validScored(evidence)
   const byConcept = new Map<string, PracticeEvidence[]>()
   for (const item of scored) {
-    byConcept.set(item.concept, [...(byConcept.get(item.concept) ?? []), item])
+    const key = normalizeConceptKey(item.concept)
+    if (!key) continue
+    byConcept.set(key, [...(byConcept.get(key) ?? []), item])
   }
-  for (const items of byConcept.values()) {
+  const labels = new Map<string, string>()
+  for (const [key, items] of byConcept.entries()) {
     items.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+    labels.set(key, cleanConceptLabel(items.at(-1)!.concept))
   }
 
-  const candidates = [
-    ...new Set(candidateConcepts.length > 0 ? candidateConcepts : [...byConcept.keys()]),
-  ]
+  for (const raw of candidateConcepts) {
+    const key = normalizeConceptKey(raw)
+    if (key && !labels.has(key)) labels.set(key, cleanConceptLabel(raw))
+  }
+
   const activeSkips = skips
     .filter((item) => item.skippedUntil > now)
     .sort((a, b) => a.concept.localeCompare(b.concept) || a.skippedUntil - b.skippedUntil)
-  const skippedConcepts = new Set(activeSkips.map((item) => item.concept))
+  const skippedKeys = new Set(activeSkips.map((item) => normalizeConceptKey(item.concept)))
 
   const dueItems: AdaptiveRecommendation[] = []
-  for (const concept of candidates) {
-    if (skippedConcepts.has(concept)) continue
+  for (const [key, concept] of labels.entries()) {
+    if (skippedKeys.has(key)) continue
 
-    const items = byConcept.get(concept) ?? []
+    const items = byConcept.get(key) ?? []
     const last = items.at(-1)
     if (!last) {
       dueItems.push({

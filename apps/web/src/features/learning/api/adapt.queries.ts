@@ -33,8 +33,22 @@ export function invalidateAdaptPlan(
   lessonId?: string,
 ) {
   return queryClient.invalidateQueries({
-    queryKey: learningKeys.adaptPlan(courseId, lessonId),
+    queryKey: lessonId ? learningKeys.adaptPlan(courseId, lessonId) : learningKeys.adaptPlans(courseId),
   })
+}
+
+async function applyPlanUpdate(
+  queryClient: QueryClient,
+  courseId: string,
+  lessonId: string | undefined,
+  result: AdaptivePlan,
+) {
+  const activeKey = learningKeys.adaptPlan(courseId, lessonId)
+  await queryClient.invalidateQueries({
+    queryKey: learningKeys.adaptPlans(courseId),
+    predicate: (query) => JSON.stringify(query.queryKey) !== JSON.stringify(activeKey),
+  })
+  queryClient.setQueryData(activeKey, result)
 }
 
 /** Skipping hides the concept for now; the scored evidence behind it stays untouched. */
@@ -44,7 +58,7 @@ export async function skipAdaptConcept(
   input: SkipAdaptInput,
 ) {
   const result = await api.post<AdaptivePlan>(adaptSkipPath(courseId), input)
-  await invalidateAdaptPlan(queryClient, courseId, input.lessonId)
+  await applyPlanUpdate(queryClient, courseId, input.lessonId, result)
   return result
 }
 
@@ -56,6 +70,6 @@ export async function restoreAdaptConcept(
   const params = new URLSearchParams({ concept: input.concept })
   if (input.lessonId) params.set('lessonId', input.lessonId)
   const result = await api.delete<AdaptivePlan>(`${adaptSkipPath(courseId)}?${params}`)
-  await invalidateAdaptPlan(queryClient, courseId, input.lessonId)
+  await applyPlanUpdate(queryClient, courseId, input.lessonId, result)
   return result
 }

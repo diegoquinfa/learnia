@@ -257,4 +257,48 @@ describe('buildAdaptivePlan', () => {
     ])
     expect(result.nextRecommendation).toEqual(result.dueItems[0])
   })
+
+  it('normalizes concept casing/whitespace across evidence and skips, and keeps scored evidence not listed in candidateConcepts', () => {
+    const first = evidence({
+      id: 'n1',
+      sourceEventId: 'n1',
+      concept: '  Present Tense  ',
+      outcome: 'correct',
+      createdAt: T0,
+    })
+    const second = evidence({
+      id: 'n2',
+      sourceEventId: 'n2',
+      concept: 'present   tense',
+      outcome: 'correct',
+      createdAt: T0 + DAY,
+    })
+    const extra = evidence({
+      id: 'n3',
+      sourceEventId: 'n3',
+      concept: 'Articles',
+      outcome: 'incorrect',
+      createdAt: T0 + DAY,
+    })
+
+    const combined = plan({
+      evidence: [first, second, extra],
+      skips: [],
+      candidateConcepts: ['PRESENT TENSE'],
+      now: T0 + 5 * DAY,
+    })
+    expect(combined.dueItems.map(({ concept, kind, unaidedStreak }) => [concept, kind, unaidedStreak])).toEqual([
+      ['Articles', 'targeted_review', 0],
+      ['present tense', 'progressive_challenge', 2],
+    ])
+
+    const skipped = plan({
+      evidence: [extra],
+      skips: [skip({ concept: '  articles ', skippedUntil: T0 + 10 * DAY })],
+      candidateConcepts: ['Articles'],
+      now: T0 + 5 * DAY,
+    })
+    expect(skipped.dueItems).toEqual([])
+    expect(skipped.nextRecommendation).toBeNull()
+  })
 })

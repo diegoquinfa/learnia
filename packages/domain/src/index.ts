@@ -7,6 +7,7 @@ export {
   adaptiveRecommendationSchema,
   buildAdaptivePlan,
   difficultyTierSchema,
+  normalizeConceptKey,
   reviewSkipSchema,
   type AdaptivePlan,
   type AdaptiveReasonCode,

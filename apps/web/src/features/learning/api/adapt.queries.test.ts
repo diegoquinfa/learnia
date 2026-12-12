@@ -4,6 +4,7 @@ import type { AdaptivePlan } from '@learnia/domain'
 import { api } from '#/shared/api/client'
 import {
   adaptPlanQuery,
+  invalidateAdaptPlan,
   restoreAdaptConcept,
   skipAdaptConcept,
 } from './adapt.queries'
@@ -35,22 +36,40 @@ it('loads the adaptive plan for the lesson and encodes each segment', async () =
   )
 })
 
-it('skips a concept against the course skip path and refreshes the plan', async () => {
+it('skips a concept, updates the lesson cache from the response, and invalidates sibling lesson plans', async () => {
   const client = seeded()
-  vi.mocked(api.post).mockResolvedValue(plan)
+  client.setQueryData(adaptPlanQuery('a/b', 'other-lesson').queryKey, plan)
+  const updated: AdaptivePlan = { ...plan, hasSufficientEvidence: false }
+  vi.mocked(api.post).mockResolvedValue(updated)
   const input = { concept: 'third person agreement', lessonId: 'c?d', durationHours: 24 }
   await skipAdaptConcept(client, 'a/b', input)
   expect(api.post).toHaveBeenCalledWith('/courses/a%2Fb/adapt/skip', input)
-  expect(client.getQueryState(adaptPlanQuery('a/b', 'c?d').queryKey)?.isInvalidated).toBe(true)
+  expect(client.getQueryData(adaptPlanQuery('a/b', 'c?d').queryKey)).toEqual(updated)
+  expect(client.getQueryState(adaptPlanQuery('a/b', 'c?d').queryKey)?.isInvalidated).toBe(false)
+  expect(client.getQueryState(adaptPlanQuery('a/b', 'other-lesson').queryKey)?.isInvalidated).toBe(
+    true,
+  )
 })
 
-it('restores a skipped concept with concept and lesson query params', async () => {
+it('restores a skipped concept, updates the lesson cache from the response, and invalidates sibling lesson plans', async () => {
   const client = seeded()
-  vi.mocked(api.delete).mockResolvedValue(plan)
+  client.setQueryData(adaptPlanQuery('a/b', 'other-lesson').queryKey, plan)
+  const updated: AdaptivePlan = { ...plan, hasSufficientEvidence: false }
+  vi.mocked(api.delete).mockResolvedValue(updated)
   await restoreAdaptConcept(client, 'a/b', { concept: 'third person agreement', lessonId: 'c?d' })
   expect(api.delete).toHaveBeenCalledWith(
     '/courses/a%2Fb/adapt/skip?concept=third+person+agreement&lessonId=c%3Fd',
   )
+  expect(client.getQueryData(adaptPlanQuery('a/b', 'c?d').queryKey)).toEqual(updated)
+  expect(client.getQueryState(adaptPlanQuery('a/b', 'c?d').queryKey)?.isInvalidated).toBe(false)
+  expect(client.getQueryState(adaptPlanQuery('a/b', 'other-lesson').queryKey)?.isInvalidated).toBe(
+    true,
+  )
+})
+
+it('invalidates all lesson plans in a course when lessonId is omitted', async () => {
+  const client = seeded()
+  await invalidateAdaptPlan(client, 'a/b')
   expect(client.getQueryState(adaptPlanQuery('a/b', 'c?d').queryKey)?.isInvalidated).toBe(true)
 })
 

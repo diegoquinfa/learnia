@@ -174,6 +174,7 @@ export const aiChatRoutes = createOpenApiApp().openapi(
           userId: authUser.id,
           courseId: body.courseId,
           lessonId: body.lessonId,
+          lessonTitle: tutorContext?.lesson.title,
         })
         adaptiveRecommendation = plan.nextRecommendation
       } catch {

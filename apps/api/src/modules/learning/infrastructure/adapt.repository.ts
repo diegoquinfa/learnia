@@ -1,6 +1,8 @@
 import { and, asc, createDb, eq, schema, type D1Binding } from '@learnia/db'
 import {
   buildAdaptivePlan,
+  isScoredEvidence,
+  normalizeConceptKey,
   type AdaptivePlan,
   type PracticeEvidence,
   type ReviewSkip,
@@ -54,6 +56,29 @@ export function createAdaptRepository(binding: D1Binding) {
       skippedUntil: Date
       now: Date
     }) {
+      const cleaned = params.concept.trim().replace(/\s+/g, ' ')
+      const targetKey = normalizeConceptKey(cleaned)
+      const existingRows = await db
+        .select({ id: schema.reviewSkips.id, concept: schema.reviewSkips.concept })
+        .from(schema.reviewSkips)
+        .where(
+          and(
+            eq(schema.reviewSkips.userId, params.userId),
+            eq(schema.reviewSkips.courseId, params.courseId),
+          ),
+        )
+      const match = existingRows.find((row) => normalizeConceptKey(row.concept) === targetKey)
+      if (match) {
+        await db
+          .update(schema.reviewSkips)
+          .set({
+            lessonId: params.lessonId,
+            skippedUntil: params.skippedUntil,
+            updatedAt: params.now,
+          })
+          .where(eq(schema.reviewSkips.id, match.id))
+        return
+      }
       await db
         .insert(schema.reviewSkips)
         .values({
@@ -61,7 +86,7 @@ export function createAdaptRepository(binding: D1Binding) {
           userId: params.userId,
           courseId: params.courseId,
           lessonId: params.lessonId,
-          concept: params.concept,
+          concept: cleaned,
           skippedUntil: params.skippedUntil,
           createdAt: params.now,
           updatedAt: params.now,
@@ -81,27 +106,18 @@ export function createAdaptRepository(binding: D1Binding) {
     },
 
     async deleteSkip(userId: string, courseId: string, concept: string): Promise<boolean> {
-      const [existing] = await db
-        .select({ id: schema.reviewSkips.id })
+      const targetKey = normalizeConceptKey(concept)
+      const existingRows = await db
+        .select({ id: schema.reviewSkips.id, concept: schema.reviewSkips.concept })
         .from(schema.reviewSkips)
         .where(
-          and(
-            eq(schema.reviewSkips.userId, userId),
-            eq(schema.reviewSkips.courseId, courseId),
-            eq(schema.reviewSkips.concept, concept),
-          ),
+          and(eq(schema.reviewSkips.userId, userId), eq(schema.reviewSkips.courseId, courseId)),
         )
-        .limit(1)
-      if (!existing) return false
-      await db
-        .delete(schema.reviewSkips)
-        .where(
-          and(
-            eq(schema.reviewSkips.userId, userId),
-            eq(schema.reviewSkips.courseId, courseId),
-            eq(schema.reviewSkips.concept, concept),
-          ),
-        )
+      const matches = existingRows.filter((row) => normalizeConceptKey(row.concept) === targetKey)
+      if (matches.length === 0) return false
+      for (const match of matches) {
+        await db.delete(schema.reviewSkips).where(eq(schema.reviewSkips.id, match.id))
+      }
       return true
     },
   }
@@ -144,7 +160,13 @@ function toDomainSkip(row: ReviewSkipRow): ReviewSkip {
  */
 export async function loadAdaptivePlan(
   binding: D1Binding,
-  params: { userId: string; courseId: string; lessonId?: string; now?: number },
+  params: {
+    userId: string
+    courseId: string
+    lessonId?: string
+    lessonTitle?: string
+    now?: number
+  },
 ): Promise<AdaptivePlan> {
   const repo = createAdaptRepository(binding)
   const [evidenceRows, skipRows] = await Promise.all([
@@ -152,17 +174,28 @@ export async function loadAdaptivePlan(
     repo.listSkips(params.userId, params.courseId),
   ])
   const evidence = evidenceRows.map(toDomainEvidence)
+  const hasScored = evidence.some(isScoredEvidence)
   const candidateConcepts: string[] = []
-  if (params.lessonId) {
-    const title = await repo.getLessonTitle(params.courseId, params.lessonId)
+  if (params.lessonId && !hasScored) {
+    const title = params.lessonTitle ?? (await repo.getLessonTitle(params.courseId, params.lessonId))
     if (title) candidateConcepts.push(title)
   }
   for (const item of evidence) {
     if (!candidateConcepts.includes(item.concept)) candidateConcepts.push(item.concept)
   }
+  const allSkips = skipRows.map(toDomainSkip)
+  const candidateKeys = new Set(candidateConcepts.map(normalizeConceptKey))
+  const scopedSkips = params.lessonId
+    ? allSkips.filter(
+        (skip) =>
+          skip.lessonId === params.lessonId ||
+          skip.lessonId === null ||
+          candidateKeys.has(normalizeConceptKey(skip.concept)),
+      )
+    : allSkips
   return buildAdaptivePlan({
     evidence,
-    skips: skipRows.map(toDomainSkip),
+    skips: scopedSkips,
     candidateConcepts,
     now: params.now ?? Date.now(),
   })

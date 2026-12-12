@@ -15,6 +15,7 @@ export const learningKeys = {
     [...lesson(courseId, lessonId), 'attempts'] as const,
   practiceSummary: (courseId: string, lessonId: string) =>
     [...lesson(courseId, lessonId), 'practice', 'summary'] as const,
+  adaptPlans: (courseId: string) => [...course(courseId), 'adapt', 'plan'] as const,
   adaptPlan: (courseId: string, lessonId?: string) =>
     [...course(courseId), 'adapt', 'plan', lessonId ?? 'all'] as const,
   memory,

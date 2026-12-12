@@ -378,6 +378,17 @@ function Tutor({
               ) : null}
             </div>
             <TutorTurnStatus error={error} stopped={stopped && !isLoading} onRetry={retry} />
+            <TutorAdaptiveCard
+              courseId={courseId}
+              lessonId={lessonId}
+              disabled={isLoading}
+              onStart={(prompt) => {
+                setActivityMode('review')
+                setStopped(false)
+                dropRejected()
+                void sendMessage(prompt, { body: { activityMode: 'review' } })
+              }}
+            />
           </div>
         </div>
         <form
@@ -387,17 +398,6 @@ function Tutor({
             send()
           }}
         >
-          <TutorAdaptiveCard
-            courseId={courseId}
-            lessonId={lessonId}
-            disabled={isLoading}
-            onStart={(prompt) => {
-              setActivityMode('review')
-              setStopped(false)
-              dropRejected()
-              void sendMessage(prompt, { body: { activityMode: 'review' } })
-            }}
-          />
           {reading?.isConnected ? (
             <Button
               variant="outline"
