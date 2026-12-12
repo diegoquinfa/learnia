@@ -26,6 +26,7 @@ import {
 import { createCourseRepository } from '../../courses/infrastructure/course.repository'
 import { createLearningRepository } from '../../learning/infrastructure/learning.repository'
 import { createLearniaTools } from '../../mcp/presentation/learnia-tools'
+import { createMemoryService } from '../../memory/application/memory.service'
 import { buildTutorContext } from '../application/build-tutor-context'
 import { resolveAiProviderConfig } from '../application/resolve-ai-provider'
 import {
@@ -145,6 +146,25 @@ export const aiChatRoutes = createOpenApiApp().openapi(
       ? attachLessonReference(body.messages, tutorContext.evidence.text)
       : null
 
+    // Best-effort bounded recall in tutor mode only; a recall failure never blocks tutoring.
+    // Skipped entirely when memory/recall is paused (recall returns empty in that case).
+    let learnerMemory: Awaited<ReturnType<ReturnType<typeof createMemoryService>['recall']>> | null =
+      null
+    if (body.mode === 'tutor' && c.env.DB) {
+      try {
+        const lastUser = body.messages.findLast((m) => m.role === 'user')
+        learnerMemory = await createMemoryService(c.env.DB).recall({
+          userId: authUser.id,
+          courseId: body.courseId,
+          lessonId: body.lessonId,
+          question: lastUser?.content ?? '',
+          heading: tutorContext?.lesson.title,
+        })
+      } catch {
+        learnerMemory = null
+      }
+    }
+
     const threadId = body.threadId ?? crypto.randomUUID()
     const goSessionId = isOpenCodeGo(resolved.provider, resolved.baseUrl)
       ? await openCodeGoSessionId(authUser.id, threadId, [body.mode, body.courseId, body.lessonId])
@@ -172,6 +192,7 @@ export const aiChatRoutes = createOpenApiApp().openapi(
         courseId: body.courseId,
         lessonId: body.lessonId,
         lessonReference: lessonTurns !== null,
+        learnerMemory,
       }),
       tools: [...tools],
       agentLoopStrategy: maxIterations(8),
