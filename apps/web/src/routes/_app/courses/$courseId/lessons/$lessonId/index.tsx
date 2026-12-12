@@ -1,23 +1,24 @@
+import { projectLesson, type TutorFocus } from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { courseQuery, loadCourse, progressQuery } from '#/features/learning/api/courses.queries'
 import { lessonQuery, noteQuery } from '#/features/learning/api/lessons.queries'
 import { CourseOutline } from '#/features/learning/components/course-outline'
 import { LessonCompleteButton } from '#/features/learning/components/lesson-complete-button'
 import { LessonNote } from '#/features/learning/components/lesson-note'
+import { LessonPassages, type PassageAction } from '#/features/learning/components/lesson-passages'
 import { ReadingBreadcrumb } from '#/features/learning/components/reading-breadcrumb'
 import { ReadingPage } from '#/features/learning/components/reading-page'
 import { LearningError, ReadingPending } from '#/features/learning/components/states'
 import { StepNav } from '#/features/learning/components/step-nav'
-import { TutorPanel } from '#/features/learning/components/tutor-panel'
+import { TutorPanel, type TutorAction } from '#/features/learning/components/tutor-panel'
 import { canEdit } from '#/features/learning/lib/course-access'
 import { meQuery } from '#/shared/auth/session'
 import { pageTitle } from '#/shared/lib/page-title'
 import { cn } from '#/shared/lib/utils'
 import { Button } from '#/shared/ui/button'
-import { Markdown } from '#/shared/ui/markdown'
 import { Page } from '#/shared/ui/page'
 
 export const Route = createFileRoute('/_app/courses/$courseId/lessons/$lessonId/')({
@@ -46,7 +47,25 @@ function LessonPage({ courseId, lessonId }: { courseId: string; lessonId: string
   const { data: lesson } = useSuspenseQuery(lessonQuery(courseId, lessonId))
   const { data: progress } = useSuspenseQuery(progressQuery(courseId))
   const [tutorOpen, setTutorOpen] = useState(false)
+  const [action, setAction] = useState<TutorAction>()
+  const [returnTurnId, setReturnTurnId] = useState<string>()
+  const [viewport, setViewport] = useState<TutorFocus>()
+  const [source, setSource] = useState<TutorFocus>()
+  const [sourceTurnId, setSourceTurnId] = useState<string>()
+  const [quote, setQuote] = useState<string>()
+  const projection = useMemo(() => projectLesson(lesson.contentMarkdown), [lesson.contentMarkdown])
+  const available = me.capabilities.hasInAppAi
   const current = { kind: 'lesson', lessonId } as const
+
+  const changeTutorOpen = (open: boolean) => {
+    setTutorOpen(open)
+    // Opening returns to the tutor, so a source jump is over; a closed panel holds no pending action.
+    if (open) setSource(undefined)
+    else {
+      setAction(undefined)
+      setReturnTurnId(undefined)
+    }
+  }
   return (
     <ReadingPage>
       {/* The open tutor sits beside the text on large screens, never over it. */}
@@ -57,7 +76,24 @@ function LessonPage({ courseId, lessonId }: { courseId: string; lessonId: string
             <h1 className="type-title break-words">{lesson.title}</h1>
             <div className="pt-6">
               {lesson.contentMarkdown.trim() ? (
-                <Markdown>{lesson.contentMarkdown}</Markdown>
+                <LessonPassages
+                  markdown={lesson.contentMarkdown}
+                  projection={projection}
+                  available={available}
+                  onAction={(kind: PassageAction, focus) => {
+                    // A new object per click: the panel consumes each action once.
+                    setAction({ kind, focus })
+                    changeTutorOpen(true)
+                  }}
+                  onNote={setQuote}
+                  source={source}
+                  onReturn={() => {
+                    setSource(undefined)
+                    setReturnTurnId(sourceTurnId)
+                    setTutorOpen(true)
+                  }}
+                  onViewport={setViewport}
+                />
               ) : (
                 <p className="text-base text-muted-foreground">{m.learning_lesson_empty()}</p>
               )}
@@ -82,9 +118,19 @@ function LessonPage({ courseId, lessonId }: { courseId: string; lessonId: string
                 courseId={courseId}
                 lessonId={lessonId}
                 lessonTitle={lesson.title}
-                available={me.capabilities.hasInAppAi}
+                available={available}
                 open={tutorOpen}
-                onOpenChange={setTutorOpen}
+                onOpenChange={changeTutorOpen}
+                projection={projection}
+                action={action}
+                viewport={viewport}
+                onSource={(focus, turnId) => {
+                  setSource(focus)
+                  setSourceTurnId(turnId)
+                  // Desktop keeps the panel beside the passage; the modal sheet closes on phones.
+                  if (!window.matchMedia('(min-width: 1024px)').matches) changeTutorOpen(false)
+                }}
+                returnTurnId={returnTurnId}
               />
               {canEdit(me, outline.myRole) ? (
                 <Button asChild variant="link" size="inline">
@@ -98,6 +144,7 @@ function LessonPage({ courseId, lessonId }: { courseId: string; lessonId: string
               courseId={courseId}
               lessonId={lessonId}
               headingClassName="type-heading-sm"
+              quote={quote}
             />
           </aside>
         </div>

@@ -73,9 +73,10 @@ it('sends Explain and Example once, in Direct style with the passage, on any rem
     { body: { tutorStyle: 'qa', focus: selection } },
   )
   expect(chat.sendMessage).toHaveBeenCalledTimes(2)
-  // The passage stays as a removable follow-up chip; the composer keeps Guide.
+  // The turn took the passage: no chip is left for later questions; the composer keeps Guide.
   const after = render(sources)
-  expect(after.copy).toContain('“She is a doctor.”')
+  expect(after.button('Remove passage')).toBeUndefined()
+  expect(after.copy).toContain('Section: The three forms')
   expect(after.style('socratic').props.checked).toBe(true)
 })
 
@@ -98,7 +99,17 @@ it('Ask attaches the passage and focuses the composer, sending only on Send', ()
   expect(chat.sendMessage).toHaveBeenCalledExactlyOnceWith('Why not are?', {
     body: { focus: selection },
   })
-  expect(render(sources).copy).toContain('“She is a doctor.”')
+  expect(render(sources).button('Remove passage')).toBeUndefined()
+})
+
+it('Explain keeps a different attached passage for the learner question', () => {
+  const section: TutorFocus = { kind: 'section', revision, section: 1 }
+  render({ ...sources, action: action('ask', section) })
+  render({ ...sources, action: action('explain') })
+  expect(chat.sendMessage).toHaveBeenCalledExactlyOnceWith('Explain this passage briefly.', {
+    body: { tutorStyle: 'qa', focus: selection },
+  })
+  expect(render(sources).button('Remove passage')).toBeDefined()
 })
 
 it('a removed chip detaches the passage; the reading position is used only without one', () => {
@@ -316,6 +327,70 @@ it('B1 resends a rejected question once, as typed or edited, through the install
     expect(users(client.getMessages())).toHaveLength(1)
     expect(view().all.filter((node) => node.props['data-turn'] !== undefined)).toHaveLength(1)
   }
+})
+
+const stream = (focus: TutorFocus) =>
+  new Response('', {
+    headers: { 'content-type': 'text/event-stream', [TUTOR_FOCUS_HEADER]: JSON.stringify(focus) },
+  })
+const settle = () => new Promise((resolve) => setImmediate(resolve))
+
+it('B3 detaches a sent passage, so a later question never carries it, while its turn keeps it', async () => {
+  const bodies: { focus?: TutorFocus }[] = []
+  const replies = [
+    () => new Response(null, { status: 500 }),
+    () => stream(selection),
+    () => stream(viewport),
+  ]
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(init.body as string))
+      return replies[bodies.length - 1]!()
+    }),
+  )
+  render(sources)
+  const client = new ChatClient({
+    threadId: 't',
+    fetcher: chatOptions!.fetcher!,
+    forwardedProps: { tutorStyle: 'socratic' },
+  })
+  chat.sendMessage = (content, options) => client.sendMessage(content as string, undefined, options)
+  chat.reload = () => client.reload()
+  const view = () => {
+    chat.messages = client.getMessages()
+    return render(sources)
+  }
+
+  render({ ...sources, action: action('ask') })
+  type('Why not are?')
+  submit(view())
+  await settle()
+  const sent = view()
+  expect(sent.button('Remove passage')).toBeUndefined()
+  expect(sent.copy).toContain('You“She is a doctor.”Why not are?')
+
+  // A generic failure: Try again resends the passage the turn was sent with.
+  chat.error = new Error('boom')
+  ;(
+    view().all.find((node) => typeof node.props.onRetry === 'function')!.props.onRetry as () => void
+  )()
+  await settle()
+  chat.error = undefined
+
+  type('What comes next?')
+  submit(view())
+  await settle()
+  expect(bodies.map(({ focus }) => focus)).toEqual([selection, selection, viewport])
+
+  // Each answer under its own question: the passage used belongs to its turn.
+  const [first, second] = users(client.getMessages()) as never[]
+  chat.messages = [first!, say('a1', 'assistant', 'One.'), second!, say('a2', 'assistant', 'Two.')]
+  const turns = render(sources)
+  expect(turns.copy).toContain('You“She is a doctor.”Why not are?')
+  expect(turns.copy).toContain('YouSection: The three formsWhat comes next?')
+  expect(turns.copy).toMatch(/Passage used · She is a doctor\..*Passage used · The three forms/)
+  expect(turns.button('Remove passage')).toBeUndefined()
 })
 
 it('B2 a rejected passage never wipes a newer attachment', async () => {

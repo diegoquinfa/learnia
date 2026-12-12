@@ -105,6 +105,7 @@ What each route holds; routes follow `docs/architecture.md`.
 - The margin (from `xl`), top to bottom: the full course outline (current lesson in `signal`, done items `✓`), the tutor (Guide / Direct) and "Edit in Studio", then personal notes. The outline appears once per screen: the margin from `xl`, the breadcrumb lists below it.
 - The tutor opens locally with the lesson title and three starters. The composer keeps the learner's chosen style and draft when a starter sends its own prompt.
 - Recovery keeps the question in place: Stop or a failure leaves the draft alone, labels any cut-off text "Partial answer" and offers "Try again", which resends that same turn in the style it was first sent in. Scrolling up to an earlier answer is never undone by streaming text; "Jump to latest" appears instead. Draft, style and turns survive closing the panel on the same lesson; another lesson starts fresh.
+- Passages: a deliberate selection in the prose, or the control beside a section heading, offers Explain, Example and Ask (only with in-app AI) and Note (always). Each action opens the panel once; opening the panel by itself never sends. Note previews the quote above the notes editor without touching the draft. "Passage used" closes the panel and underlines the passage in `signal`; "Return to answer" reopens that same turn.
 
 ### Quiz
 

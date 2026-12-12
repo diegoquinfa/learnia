@@ -104,7 +104,7 @@ function Tutor({
     if (open) setModal(!wide())
   }
   const [input, setInput] = useState('')
-  // The passage the next question is about: kept for follow-ups until removed.
+  // The passage the next question is about: detached once sent, so later questions don't carry it.
   const [attached, setAttached] = useState<TutorFocus | null>(null)
   // A passage that arrived over a draft or a streaming answer, waiting for consent.
   const [offer, setOffer] = useState<TutorFocus | null>(null)
@@ -174,6 +174,7 @@ function Tutor({
     // An attached passage wins; the reading position is only a default.
     const focus = attached ?? viewport
     setInput('')
+    setAttached(null)
     setStopped(false)
     setOffer(null)
     dropRejected()
@@ -188,12 +189,14 @@ function Tutor({
       setOffer(action.focus)
       return
     }
-    setAttached(action.focus)
     setOffer(null)
     if (action.kind === 'ask') {
+      setAttached(action.focus)
       composer.current?.focus()
       return
     }
+    // The turn carries its passage; a different attachment stays for the learner's question.
+    setAttached((current) => (current && sameFocus(current, action.focus) ? null : current))
     setStopped(false)
     const prompt =
       action.kind === 'explain'
@@ -202,6 +205,10 @@ function Tutor({
     dropRejected()
     void sendMessage(prompt, { body: { tutorStyle: 'qa', focus: action.focus } })
   }, [action])
+  // Returning from a source while the panel stayed open (desktop): land on that turn.
+  useEffect(() => {
+    if (open && returnTurnId) turnElements.get(returnTurnId)?.focus()
+  }, [open, returnTurnId])
   // A starter picks its style for this one turn and leaves any draft in the composer.
   const start = (starter: TutorStarter) => {
     if (isLoading) return

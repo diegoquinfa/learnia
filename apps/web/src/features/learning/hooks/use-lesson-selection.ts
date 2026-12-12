@@ -26,6 +26,7 @@ export type PassagePick = {
   /** Offsets from the wrapper: the selection's first line and its paragraph's bottom. */
   above: number
   below: number
+  left: number
 }
 
 const length = (element: Element | undefined) => element?.textContent?.length ?? 0
@@ -78,16 +79,22 @@ export function useLessonSelection(
     }
     const picked = a && b ? pickFocus(projection, map.located, map.rendered, a, b) : null
     const block = b ? map.elements[b.index] : undefined
+    const rangeRect = range.getBoundingClientRect()
+    const wrapRect = wrap.getBoundingClientRect()
     setPick({
       quote,
       focus: picked?.focus ?? null,
       exact: picked?.exact ?? false,
       ...(picked?.tooLong ? { tooLong: true } : {}),
       ...placeToolbar({
-        rangeTop: range.getBoundingClientRect().top,
+        rangeTop: rangeRect.top,
         blockBottom: (block ?? range).getBoundingClientRect().bottom,
-        origin: wrap.getBoundingClientRect().top,
+        origin: wrapRect.top,
         viewport: window.innerHeight,
+        rangeLeft: rangeRect.left,
+        originLeft: wrapRect.left,
+        width: wrapRect.width,
+        viewportWidth: window.innerWidth,
       }),
     })
   })

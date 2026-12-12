@@ -244,21 +244,55 @@ describe('locateSource', () => {
 
 describe('placeToolbar', () => {
   const viewport = 800
+  // A 600px wrapper starting 100px from the viewport's left edge.
+  const base = { rangeLeft: 250, originLeft: 100, width: 600, viewportWidth: 1280 }
 
-  it('keeps the actions beside a visible selection', () => {
-    expect(placeToolbar({ rangeTop: 300, blockBottom: 400, origin: -200, viewport })).toEqual({
-      above: 500,
-      below: 600,
-    })
+  it('keeps the actions beside a visible selection, starting where it starts', () => {
+    expect(
+      placeToolbar({ ...base, rangeTop: 300, blockBottom: 400, origin: -200, viewport }),
+    ).toEqual({ above: 500, below: 600, left: 150 })
   })
 
   it('keeps the actions on screen when the selection runs past the viewport', () => {
     // Desktop: the selection starts above the top bar; the toolbar sits just below it.
-    const { above } = placeToolbar({ rangeTop: -48, blockBottom: 400, origin: -1000, viewport })
+    const { above } = placeToolbar({
+      ...base,
+      rangeTop: -48,
+      blockBottom: 400,
+      origin: -1000,
+      viewport,
+    })
     expect(-1000 + above).toBe(120)
     // Phones: the paragraph ends below the bottom bar; the toolbar stays above it.
-    const { below } = placeToolbar({ rangeTop: 300, blockBottom: 2000, origin: -1000, viewport })
+    const { below } = placeToolbar({
+      ...base,
+      rangeTop: 300,
+      blockBottom: 2000,
+      origin: -1000,
+      viewport,
+    })
     expect(-1000 + below).toBe(viewport - 184)
+  })
+
+  it('anchors to the selection start but keeps room for the actions inside the wrapper', () => {
+    const leftAt = (rangeLeft: number, extra = {}) =>
+      placeToolbar({
+        ...base,
+        rangeLeft,
+        rangeTop: 300,
+        blockBottom: 400,
+        origin: 0,
+        viewport,
+        ...extra,
+      }).left
+    // A selection near the right edge pulls the toolbar back: 600 - 360 room.
+    expect(leftAt(650)).toBe(240)
+    // Left of the wrapper (a hanging bullet) is clamped to its edge.
+    expect(leftAt(40)).toBe(0)
+    // A wrapper narrower than the toolbar starts it at its own edge.
+    expect(leftAt(150, { width: 200 })).toBe(0)
+    // The viewport's right edge wins over a wider wrapper.
+    expect(leftAt(700, { viewportWidth: 600 })).toBe(132)
   })
 })
 

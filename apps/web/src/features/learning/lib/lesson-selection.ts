@@ -109,6 +109,10 @@ export function pickFocus(
 const TOOLBAR_TOP = 120
 // Above the 128px phone bottom bar with room for the toolbar below the line.
 const TOOLBAR_BOTTOM = 184
+// Gap kept from the viewport's sides, and the width the four actions need in one row
+// (the longest locale's labels included, so the row never starts past the right edge).
+const TOOLBAR_EDGE = 8
+const TOOLBAR_ROOM = 360
 
 /**
  * Toolbar lines relative to `origin` (the wrapper's viewport top): above the selection
@@ -119,15 +123,28 @@ export function placeToolbar({
   blockBottom,
   origin,
   viewport,
+  rangeLeft,
+  originLeft,
+  width,
+  viewportWidth,
 }: {
   rangeTop: number
   blockBottom: number
   origin: number
   viewport: number
+  /** Horizontal viewport coordinates: the selection start and the wrapper's box. */
+  rangeLeft: number
+  originLeft: number
+  width: number
+  viewportWidth: number
 }) {
+  const min = Math.max(originLeft, TOOLBAR_EDGE)
+  const max = Math.min(originLeft + width, viewportWidth - TOOLBAR_EDGE) - TOOLBAR_ROOM
   return {
     above: Math.max(rangeTop, TOOLBAR_TOP) - origin,
     below: Math.min(blockBottom, viewport - TOOLBAR_BOTTOM) - origin,
+    // At the selection start, pulled back so the four actions fit; never left of the wrapper.
+    left: Math.max(min, Math.min(rangeLeft, max)) - originLeft,
   }
 }
 
