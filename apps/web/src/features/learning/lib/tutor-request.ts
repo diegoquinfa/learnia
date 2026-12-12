@@ -31,6 +31,9 @@ export function toChatMessages(messages: ReadonlyArray<Pick<UIMessage, 'role' | 
   return turns.slice(turns.findIndex(({ role }) => role === 'user'))
 }
 
+/** Chat body with the optional activity mode the tutor endpoint accepts. */
+type AiChatBody = Parameters<typeof postAiChat>[0] & { activityMode?: TutorActivityMode }
+
 export function requestTutor(
   input: {
     messages: ReadonlyArray<Pick<UIMessage, 'role' | 'parts'>>
@@ -43,9 +46,7 @@ export function requestTutor(
   },
   signal: AbortSignal,
 ): Promise<Response> {
-  // shortcut: the shared postAiChat body type does not expose activityMode yet;
-  // the API schema already accepts it, so it rides on this assembled body.
-  const body = {
+  const body: AiChatBody = {
     messages: toChatMessages(input.messages),
     mode: 'tutor' as const,
     threadId: input.threadId,

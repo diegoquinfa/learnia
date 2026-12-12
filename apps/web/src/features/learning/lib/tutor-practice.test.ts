@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import {
+  buildPracticeEventId,
   exerciseToNoteMarkdown,
+  hasPendingExercise,
   parsePracticeExercises,
   practiceSourceEventId,
 } from './tutor-practice'
@@ -58,6 +60,42 @@ it('leaves text without exercise blocks untouched', () => {
   expect(parsePracticeExercises('```js\nconst x = 1\n```', 'a1')).toEqual([
     { kind: 'text', text: '```js\nconst x = 1\n```' },
   ])
+})
+
+it('strips an unclosed exercise block so hint and answer keys never leak while streaming', () => {
+  const unclosed = `\`\`\`practice-exercise\n${JSON.stringify(multipleChoice)}`
+  const segments = parsePracticeExercises(`Try this.\n\n${unclosed}`, 'a1')
+  expect(segments).toEqual([{ kind: 'text', text: 'Try this.\n\n' }])
+  const rendered = JSON.stringify(segments)
+  expect(rendered).not.toContain('practice-exercise')
+  expect(rendered).not.toContain('Singular subject.')
+  expect(rendered).not.toContain('correctIndex')
+  expect(rendered).not.toContain('hint')
+  expect(hasPendingExercise(`Try this.\n\n${unclosed}`)).toBe(true)
+  expect(hasPendingExercise(`Try this.\n\n${block(multipleChoice)}`)).toBe(false)
+  expect(hasPendingExercise('Plain answer.')).toBe(false)
+})
+
+it('strips only the trailing unclosed block, keeping a closed exercise before it', () => {
+  const unclosed = `\`\`\`practice-exercise\n${JSON.stringify({ ...multipleChoice, id: 'ex-2' })}`
+  const segments = parsePracticeExercises(`${block(multipleChoice)}\n\n${unclosed}`, 'a1')
+  expect(segments).toEqual([
+    {
+      kind: 'exercise',
+      exercise: multipleChoice,
+      sourceEventId: practiceSourceEventId('a1', 0),
+    },
+  ])
+})
+
+it('keeps practice event ids within 128 chars even with suffixes like :note', () => {
+  const longId = 'm'.repeat(500)
+  expect(buildPracticeEventId(longId, ':note').length).toBeLessThanOrEqual(128)
+  expect(buildPracticeEventId(longId, ':note')).toMatch(/:note$/)
+  expect(practiceSourceEventId(longId, 0).length).toBeLessThanOrEqual(128)
+  expect(`${practiceSourceEventId(longId, 0)}:note`.length).toBeLessThanOrEqual(128)
+  expect(practiceSourceEventId('a1', 0)).toBe('a1:0')
+  expect(buildPracticeEventId('a1', ':note')).toBe('a1:note')
 })
 
 it('turns an exercise into note markdown with its answer key', () => {

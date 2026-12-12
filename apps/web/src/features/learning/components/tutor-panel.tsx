@@ -28,7 +28,7 @@ import {
   type TutorStyle,
 } from '../lib/tutor-request'
 import { focusLabel, sameFocus } from '../lib/tutor-focus'
-import { parsePracticeExercises } from '../lib/tutor-practice'
+import { buildPracticeEventId, parsePracticeExercises } from '../lib/tutor-practice'
 import type { TutorStarter } from '../lib/tutor-starters'
 import { StyleToggle, TutorActivityBar } from './tutor-activity-bar'
 import { SaveToNotesButton, TutorPracticeExercise } from './tutor-practice-exercise'
@@ -343,7 +343,7 @@ function Tutor({
                         courseId={courseId}
                         lessonId={lessonId}
                         content={plain}
-                        sourceEventId={`${message.id}:note`}
+                        sourceEventId={buildPracticeEventId(message.id, ':note')}
                       />
                     ) : null}
                     {turn && source ? (

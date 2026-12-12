@@ -393,6 +393,33 @@ it('renders a structured exercise from an assistant answer in place', () => {
   expect(view.button('Submit answer')).toBeDefined()
 })
 
+it('never exposes hint or answer keys from an unclosed exercise in assess mode while streaming', () => {
+  ;(render().style('assess').props.onChange as () => void)()
+  const exercise = {
+    id: 'ex-1',
+    type: 'multiple_choice',
+    concept: 'agreement',
+    prompt: 'She ___ a doctor.',
+    options: ['are', 'is'],
+    correctIndex: 1,
+    hint: 'SECRET assess hint',
+  }
+  chat.isLoading = true
+  // No closing fence: the stream (or Stop) cut the block before it completed.
+  chat.messages = [
+    say('u1', 'user', 'Assess me'),
+    say('a1', 'assistant', 'Try:\n\n```practice-exercise\n' + JSON.stringify(exercise)),
+  ]
+  const view = render()
+  expect(view.copy).toContain('Try:')
+  expect(view.copy).not.toContain('practice-exercise')
+  expect(view.copy).not.toContain('SECRET assess hint')
+  expect(view.copy).not.toContain('correctIndex')
+  expect(view.copy).not.toContain('"hint"')
+  expect(view.copy).not.toContain('She ___ a doctor.')
+  expect(view.button('Submit answer')).toBeUndefined()
+})
+
 it('keeps the unavailable state without starting a chat', () => {
   const view = TutorPanel({
     available: false,
