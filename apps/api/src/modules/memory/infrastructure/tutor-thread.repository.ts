@@ -1,4 +1,4 @@
-import { and, asc, createDb, desc, eq, schema, type D1Binding } from '@learnia/db'
+import { and, createDb, desc, eq, inArray, lt, schema, type D1Binding } from '@learnia/db'
 
 export type TutorThreadRow = typeof schema.tutorThreads.$inferSelect
 export type TutorThreadMessageRow = typeof schema.tutorThreadMessages.$inferSelect
@@ -9,105 +9,182 @@ export type NewTutorThreadMessage = {
   style?: string | null
   activityMode?: 'chat' | 'practice' | 'assess' | 'review' | null
   metadataJson?: string | null
+  turnId?: string | null
 }
+
+/** One learner's threads in one lesson. */
+export type ThreadScope = { userId: string; courseId: string; lessonId: string }
+
+export type MessagePage = { messages: TutorThreadMessageRow[]; hasMore: boolean }
+
+export type OpenedThread =
+  | { thread: TutorThreadRow; refused?: never }
+  | { thread?: never; refused: 'thread_stale' }
+  | { thread?: never; refused: 'thread_conflict'; activeThreadId?: string }
+
+const T = schema.tutorThreads
+const M = schema.tutorThreadMessages
+
+// Next position computed in the same statement, and only while the thread is still active, so
+// racing appends never share a position and a reset or deletion is never written past.
+const APPEND_SQL = `INSERT INTO tutor_thread_messages
+  (id, thread_id, user_id, role, content, style, activity_mode, metadata_json, turn_id, position, created_at)
+SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?,
+  COALESCE((SELECT MAX(position) FROM tutor_thread_messages WHERE thread_id = ?), -1) + 1, ?
+WHERE EXISTS (SELECT 1 FROM tutor_threads WHERE id = ? AND status = 'active')
+ON CONFLICT DO NOTHING`
 
 export function createTutorThreadRepository(binding: D1Binding) {
   const db = createDb(binding)
+  const inScope = (s: ThreadScope) =>
+    and(eq(T.userId, s.userId), eq(T.courseId, s.courseId), eq(T.lessonId, s.lessonId))
+  // Retired ids stay as empty archived rows, so a late append cannot start them again.
+  const insertThread = (
+    s: ThreadScope,
+    id: string,
+    status: 'active' | 'archived',
+    now: Date,
+    title = 'New conversation',
+  ) =>
+    db
+      .insert(T)
+      .values({ id, ...s, title, summary: null, status, createdAt: now, updatedAt: now })
+      .onConflictDoNothing()
+
+  async function getActiveThread(s: ThreadScope): Promise<TutorThreadRow | null> {
+    const [row] = await db
+      .select()
+      .from(T)
+      .where(and(inScope(s), eq(T.status, 'active')))
+      .orderBy(desc(T.createdAt))
+      .limit(1)
+    return row ?? null
+  }
+
+  async function getThread(id: string): Promise<TutorThreadRow | null> {
+    const [row] = await db.select().from(T).where(eq(T.id, id)).limit(1)
+    return row ?? null
+  }
+
+  const owned = (row: TutorThreadRow | null, s: ThreadScope) =>
+    row && row.userId === s.userId && row.courseId === s.courseId && row.lessonId === s.lessonId
+      ? row
+      : null
 
   return {
-    async getActiveThread(
-      userId: string,
-      courseId: string,
-      lessonId: string,
-    ): Promise<TutorThreadRow | null> {
-      const [row] = await db
+    getActiveThread,
+
+    /** Latest `limit` messages before `before` (a position), in ascending order. */
+    async listPage(threadId: string, limit: number, before?: number): Promise<MessagePage> {
+      const rows = await db
         .select()
-        .from(schema.tutorThreads)
+        .from(M)
         .where(
-          and(
-            eq(schema.tutorThreads.userId, userId),
-            eq(schema.tutorThreads.courseId, courseId),
-            eq(schema.tutorThreads.lessonId, lessonId),
-            eq(schema.tutorThreads.status, 'active'),
-          ),
+          before === undefined
+            ? eq(M.threadId, threadId)
+            : and(eq(M.threadId, threadId), lt(M.position, before)),
         )
-        .orderBy(desc(schema.tutorThreads.createdAt))
-        .limit(1)
-      return row ?? null
+        .orderBy(desc(M.position))
+        .limit(limit + 1)
+      return { messages: rows.slice(0, limit).reverse(), hasMore: rows.length > limit }
     },
 
-    async listMessages(threadId: string): Promise<TutorThreadMessageRow[]> {
-      return db
-        .select()
-        .from(schema.tutorThreadMessages)
-        .where(eq(schema.tutorThreadMessages.threadId, threadId))
-        .orderBy(asc(schema.tutorThreadMessages.position))
-    },
-
-    async createThread(params: {
-      userId: string
-      courseId: string
-      lessonId: string
-      title: string
-      now: Date
-    }): Promise<TutorThreadRow> {
-      const thread = {
-        id: crypto.randomUUID(),
-        userId: params.userId,
-        courseId: params.courseId,
-        lessonId: params.lessonId,
-        title: params.title,
-        summary: null,
-        status: 'active' as const,
-        createdAt: params.now,
-        updatedAt: params.now,
-      }
-      await db.insert(schema.tutorThreads).values(thread)
-      return thread
-    },
-
-    async appendMessages(
-      thread: TutorThreadRow,
-      userId: string,
-      messages: NewTutorThreadMessage[],
+    /**
+     * The active thread to append to. With an id, it is created on first use and must still be
+     * this learner's active thread; without one (older clients) the active thread is joined.
+     * A known id that is archived or not this learner's is `stale` (never reopened); an unknown id
+     * that lost the race for the single active thread is a `conflict` naming the winner.
+     */
+    async openThread(
+      s: ThreadScope,
+      title: string,
       now: Date,
-    ): Promise<TutorThreadMessageRow[]> {
-      const existing = await this.listMessages(thread.id)
-      let position = existing.length
-      const rows: TutorThreadMessageRow[] = []
-      for (const message of messages) {
-        const row = {
-          id: crypto.randomUUID(),
-          threadId: thread.id,
-          userId,
-          role: message.role,
-          content: message.content,
-          style: message.style ?? null,
-          activityMode: message.activityMode ?? null,
-          metadataJson: message.metadataJson ?? null,
-          position,
-          createdAt: now,
+      threadId?: string,
+    ): Promise<OpenedThread> {
+      if (threadId) {
+        await insertThread(s, threadId, 'active', now, title)
+        const row = await getThread(threadId)
+        if (row) {
+          return owned(row, s)?.status === 'active' ? { thread: row } : { refused: 'thread_stale' }
         }
-        position += 1
-        rows.push(row)
+        return { refused: 'thread_conflict', activeThreadId: (await getActiveThread(s))?.id }
       }
-      if (rows.length > 0) {
-        await db.insert(schema.tutorThreadMessages).values(rows)
-        await db
-          .update(schema.tutorThreads)
-          .set({ updatedAt: now })
-          .where(eq(schema.tutorThreads.id, thread.id))
-      }
-      return rows
+      const active = await getActiveThread(s)
+      if (active) return { thread: active }
+      await insertThread(s, crypto.randomUUID(), 'active', now, title)
+      const joined = await getActiveThread(s)
+      return joined ? { thread: joined } : { refused: 'thread_conflict' }
     },
 
-    async archiveThread(threadId: string, now: Date): Promise<TutorThreadRow | null> {
-      const [row] = await db
-        .update(schema.tutorThreads)
+    /**
+     * Appends atomically after the current last position, only while the thread is active.
+     * A turn already stored is skipped. Returns false when nothing could be stored because the
+     * thread was archived or deleted meanwhile.
+     */
+    async appendMessages(thread: TutorThreadRow, messages: NewTutorThreadMessage[], now: Date) {
+      if (messages.length === 0) return true
+      const at = now.getTime()
+      // Native D1 batch (one transaction): drizzle 0.45 cannot batch raw SQL on D1.
+      const insert = binding.prepare(APPEND_SQL)
+      await binding.batch([
+        ...messages.map((m) =>
+          insert.bind(
+            crypto.randomUUID(),
+            thread.id,
+            thread.userId,
+            m.role,
+            m.content,
+            m.style ?? null,
+            m.activityMode ?? null,
+            m.metadataJson ?? null,
+            m.turnId ?? null,
+            thread.id, // MAX(position) lookup
+            at,
+            thread.id, // still-active guard
+          ),
+        ),
+        binding
+          .prepare("UPDATE tutor_threads SET updated_at = ? WHERE id = ? AND status = 'active'")
+          .bind(at, thread.id),
+      ])
+      return (await getThread(thread.id))?.status === 'active'
+    },
+
+    /** Archives the active thread and retires `retiredId`; returns what was active. */
+    async archiveActive(
+      s: ThreadScope,
+      now: Date,
+      retiredId?: string,
+    ): Promise<TutorThreadRow | null> {
+      const archive = db
+        .update(T)
         .set({ status: 'archived', updatedAt: now })
-        .where(eq(schema.tutorThreads.id, threadId))
+        .where(and(inScope(s), eq(T.status, 'active'), retiredId ? eq(T.id, retiredId) : undefined))
         .returning()
-      return row ?? null
+      const [archived] = retiredId
+        ? await db.batch([archive, insertThread(s, retiredId, 'archived', now)])
+        : [await archive]
+      return archived[0] ?? null
+    },
+
+    /**
+     * Deletes every message of this learner in this lesson and returns how many conversations
+     * had any. Thread rows stay as empty archived markers, so no retired id can be reopened.
+     */
+    async deleteHistory(s: ThreadScope, now: Date, retiredId?: string): Promise<number> {
+      const ids = db.select({ id: T.id }).from(T).where(inScope(s))
+      const remove = db
+        .delete(M)
+        .where(inArray(M.threadId, ids))
+        .returning({ threadId: M.threadId })
+      const retire = db
+        .update(T)
+        .set({ status: 'archived', title: 'New conversation', summary: null, updatedAt: now })
+        .where(inScope(s))
+      const [deleted] = retiredId
+        ? await db.batch([remove, retire, insertThread(s, retiredId, 'archived', now)])
+        : await db.batch([remove, retire])
+      return new Set(deleted.map(({ threadId }) => threadId)).size
     },
   }
 }

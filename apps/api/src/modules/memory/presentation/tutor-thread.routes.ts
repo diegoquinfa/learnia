@@ -1,6 +1,8 @@
 import { createRoute, z } from '@hono/zod-openapi'
+import type { Context } from 'hono'
 import { DomainError, ERROR_CODES, tutorActivityModeSchema } from '@learnia/domain'
 import { apiErrorSchema, createOpenApiApp, jsonContent } from '../../../shared/openapi'
+import type { AppEnv } from '../../../shared/types'
 import { requireAuth } from '../../auth/presentation/auth.middleware'
 import { assertCanReadCourse } from '../../courses/domain/course.policy'
 import { createCourseRepository } from '../../courses/infrastructure/course.repository'
@@ -8,6 +10,8 @@ import { lessonIdParamSchema } from '../../courses/presentation/course.schemas'
 import { createLearningRepository } from '../../learning/infrastructure/learning.repository'
 import {
   createTutorThreadRepository,
+  type MessagePage,
+  type ThreadScope,
   type TutorThreadMessageRow,
   type TutorThreadRow,
 } from '../infrastructure/tutor-thread.repository'
@@ -31,6 +35,8 @@ const threadSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   messages: z.array(threadMessageSchema),
+  /** Older messages exist before the first one returned. */
+  hasMore: z.boolean(),
 })
 
 const threadResponseSchema = z
@@ -41,8 +47,23 @@ const resetThreadResponseSchema = z
   .object({ archived: z.literal(true), thread: threadSchema.nullable() })
   .openapi('ResetTutorThreadResponse')
 
+const deleteHistoryResponseSchema = z
+  .object({ deleted: z.number().int() })
+  .openapi('DeleteTutorHistoryResponse')
+
+// Client-chosen conversation identity; older clients omit it.
+const threadIdSchema = z.uuid()
+
+const threadPageQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  before: z.coerce.number().int().min(0).optional(),
+})
+
+const retireQuerySchema = z.object({ threadId: threadIdSchema.optional() })
+
 const appendThreadBodySchema = z
   .object({
+    threadId: threadIdSchema.optional(),
     title: z.string().trim().min(1).max(200).optional(),
     messages: z
       .array(
@@ -52,6 +73,7 @@ const appendThreadBodySchema = z
           style: z.string().max(100).optional(),
           activityMode: tutorActivityModeSchema.optional(),
           metadata: z.record(z.string(), z.unknown()).optional(),
+          turnId: z.string().min(1).max(200).optional(),
         }),
       )
       .min(1)
@@ -69,9 +91,9 @@ const getThreadRoute = createRoute({
   path: base,
   tags: ['Tutor thread'],
   middleware: [requireAuth] as const,
-  request: { params: lessonIdParamSchema },
+  request: { params: lessonIdParamSchema, query: threadPageQuerySchema },
   responses: {
-    200: jsonContent(threadResponseSchema, 'Active tutor thread or null'),
+    200: jsonContent(threadResponseSchema, 'Active tutor thread with its latest messages, or null'),
     401: jsonContent(apiErrorSchema, 'Authentication required'),
     403: jsonContent(apiErrorSchema, 'Course access denied'),
     404: jsonContent(apiErrorSchema, 'Lesson not found'),
@@ -92,6 +114,7 @@ const appendThreadRoute = createRoute({
     401: jsonContent(apiErrorSchema, 'Authentication required'),
     403: jsonContent(apiErrorSchema, 'Course access denied'),
     404: jsonContent(apiErrorSchema, 'Lesson not found'),
+    409: jsonContent(apiErrorSchema, 'Conversation was reset, deleted or belongs elsewhere'),
   },
 })
 const resetThreadRoute = createRoute({
@@ -99,9 +122,22 @@ const resetThreadRoute = createRoute({
   path: `${base}/reset`,
   tags: ['Tutor thread'],
   middleware: [requireAuth] as const,
-  request: { params: lessonIdParamSchema },
+  request: { params: lessonIdParamSchema, query: retireQuerySchema },
   responses: {
     200: jsonContent(resetThreadResponseSchema, 'Archived active thread'),
+    401: jsonContent(apiErrorSchema, 'Authentication required'),
+    403: jsonContent(apiErrorSchema, 'Course access denied'),
+    404: jsonContent(apiErrorSchema, 'Lesson not found'),
+  },
+})
+const deleteHistoryRoute = createRoute({
+  method: 'delete',
+  path: `${base}/history`,
+  tags: ['Tutor thread'],
+  middleware: [requireAuth] as const,
+  request: { params: lessonIdParamSchema, query: retireQuerySchema },
+  responses: {
+    200: jsonContent(deleteHistoryResponseSchema, 'Deleted conversations; memories untouched'),
     401: jsonContent(apiErrorSchema, 'Authentication required'),
     403: jsonContent(apiErrorSchema, 'Course access denied'),
     404: jsonContent(apiErrorSchema, 'Lesson not found'),
@@ -120,7 +156,7 @@ function serializeMessage(m: TutorThreadMessageRow) {
   }
 }
 
-function serializeThread(thread: TutorThreadRow, messages: TutorThreadMessageRow[]) {
+function serializeThread(thread: TutorThreadRow, page: MessagePage) {
   return {
     id: thread.id,
     courseId: thread.courseId,
@@ -129,40 +165,49 @@ function serializeThread(thread: TutorThreadRow, messages: TutorThreadMessageRow
     status: thread.status,
     createdAt: thread.createdAt.toISOString(),
     updatedAt: thread.updatedAt.toISOString(),
-    messages: messages.map(serializeMessage),
+    messages: page.messages.map(serializeMessage),
+    hasMore: page.hasMore,
   }
+}
+
+const PAGE_SIZE = 50
+// `thread_stale`: reset, deleted or not yours, never reopened. `thread_conflict`: another
+// conversation became the active one first; `activeThreadId` names it so the client may join it.
+const refuse = (params: { reason: string; activeThreadId?: string }) =>
+  new DomainError(ERROR_CODES.VALIDATION_ERROR, 409, params)
+
+/** The caller's own threads in a lesson they can read. */
+async function lessonScope(
+  c: Context<AppEnv>,
+  courseId: string,
+  lessonId: string,
+): Promise<ThreadScope> {
+  const authUser = c.get('authUser')
+  if (!authUser || !c.env.DB) throw new DomainError(ERROR_CODES.AUTH_UNAUTHORIZED, 401)
+  assertCanReadCourse({
+    actorRole: authUser.instanceRole,
+    courseRole: await createCourseRepository(c.env.DB).getCourseRole(courseId, authUser.id),
+  })
+  if (!(await createLearningRepository(c.env.DB).lessonBelongsToCourse(courseId, lessonId))) {
+    throw new DomainError(ERROR_CODES.LESSON_NOT_FOUND, 404)
+  }
+  return { userId: authUser.id, courseId, lessonId }
 }
 
 export const tutorThreadRoutes = createOpenApiApp()
   .openapi(getThreadRoute, async (c) => {
-    const authUser = c.get('authUser')
-    if (!authUser || !c.env.DB) throw new DomainError(ERROR_CODES.AUTH_UNAUTHORIZED, 401)
     const { courseId, lessonId } = c.req.valid('param')
-    const courseRepo = createCourseRepository(c.env.DB)
-    assertCanReadCourse({
-      actorRole: authUser.instanceRole,
-      courseRole: await courseRepo.getCourseRole(courseId, authUser.id),
-    })
-    if (!(await createLearningRepository(c.env.DB).lessonBelongsToCourse(courseId, lessonId))) {
-      throw new DomainError(ERROR_CODES.LESSON_NOT_FOUND, 404)
-    }
-    const repo = createTutorThreadRepository(c.env.DB)
-    const thread = await repo.getActiveThread(authUser.id, courseId, lessonId)
+    const { limit, before } = c.req.valid('query')
+    const scope = await lessonScope(c, courseId, lessonId)
+    const repo = createTutorThreadRepository(c.env.DB!)
+    const thread = await repo.getActiveThread(scope)
     if (!thread) return c.json({ thread: null }, 200)
-    return c.json({ thread: serializeThread(thread, await repo.listMessages(thread.id)) }, 200)
+    const page = await repo.listPage(thread.id, limit, before)
+    return c.json({ thread: serializeThread(thread, page) }, 200)
   })
   .openapi(appendThreadRoute, async (c) => {
-    const authUser = c.get('authUser')
-    if (!authUser || !c.env.DB) throw new DomainError(ERROR_CODES.AUTH_UNAUTHORIZED, 401)
     const { courseId, lessonId } = c.req.valid('param')
-    const courseRepo = createCourseRepository(c.env.DB)
-    assertCanReadCourse({
-      actorRole: authUser.instanceRole,
-      courseRole: await courseRepo.getCourseRole(courseId, authUser.id),
-    })
-    if (!(await createLearningRepository(c.env.DB).lessonBelongsToCourse(courseId, lessonId))) {
-      throw new DomainError(ERROR_CODES.LESSON_NOT_FOUND, 404)
-    }
+    const scope = await lessonScope(c, courseId, lessonId)
     const body = c.req.valid('json')
     const incoming =
       body.messages ??
@@ -171,53 +216,51 @@ export const tutorThreadRoutes = createOpenApiApp()
       throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 400)
     }
     const now = new Date()
-    const repo = createTutorThreadRepository(c.env.DB)
-    const thread =
-      (await repo.getActiveThread(authUser.id, courseId, lessonId)) ??
-      (await repo.createThread({
-        userId: authUser.id,
-        courseId,
-        lessonId,
-        title: body.title ?? 'New conversation',
-        now,
-      }))
-    await repo.appendMessages(
+    const repo = createTutorThreadRepository(c.env.DB!)
+    const title = body.title ?? 'New conversation'
+    const opened = await repo.openThread(scope, title, now, body.threadId)
+    if (!opened.thread) {
+      const { refused: reason, activeThreadId } = { activeThreadId: undefined, ...opened }
+      throw refuse(activeThreadId ? { reason, activeThreadId } : { reason })
+    }
+    const { thread } = opened
+    const stored = await repo.appendMessages(
       thread,
-      authUser.id,
       incoming.map((m) => ({
         role: m.role,
         content: m.content,
         style: 'style' in m ? m.style : null,
         activityMode: 'activityMode' in m ? m.activityMode : null,
         metadataJson: 'metadata' in m && m.metadata ? JSON.stringify(m.metadata) : null,
+        turnId: 'turnId' in m ? m.turnId : null,
       })),
       now,
     )
-    return c.json(
-      { thread: serializeThread(thread, await repo.listMessages(thread.id)) },
-      201,
-    )
+    if (!stored) throw refuse({ reason: 'thread_stale' })
+    const page = await repo.listPage(thread.id, PAGE_SIZE)
+    return c.json({ thread: serializeThread(thread, page) }, 201)
   })
   .openapi(resetThreadRoute, async (c) => {
-    const authUser = c.get('authUser')
-    if (!authUser || !c.env.DB) throw new DomainError(ERROR_CODES.AUTH_UNAUTHORIZED, 401)
     const { courseId, lessonId } = c.req.valid('param')
-    const courseRepo = createCourseRepository(c.env.DB)
-    assertCanReadCourse({
-      actorRole: authUser.instanceRole,
-      courseRole: await courseRepo.getCourseRole(courseId, authUser.id),
-    })
-    if (!(await createLearningRepository(c.env.DB).lessonBelongsToCourse(courseId, lessonId))) {
-      throw new DomainError(ERROR_CODES.LESSON_NOT_FOUND, 404)
-    }
-    const repo = createTutorThreadRepository(c.env.DB)
-    const active = await repo.getActiveThread(authUser.id, courseId, lessonId)
-    const archived = active ? await repo.archiveThread(active.id, new Date()) : null
+    const { threadId } = c.req.valid('query')
+    const scope = await lessonScope(c, courseId, lessonId)
+    const repo = createTutorThreadRepository(c.env.DB!)
+    const archived = await repo.archiveActive(scope, new Date(), threadId)
     return c.json(
       {
         archived: true as const,
-        thread: archived ? serializeThread(archived, await repo.listMessages(archived.id)) : null,
+        thread: archived
+          ? serializeThread(archived, await repo.listPage(archived.id, PAGE_SIZE))
+          : null,
       },
       200,
     )
+  })
+  .openapi(deleteHistoryRoute, async (c) => {
+    const { courseId, lessonId } = c.req.valid('param')
+    const { threadId } = c.req.valid('query')
+    const scope = await lessonScope(c, courseId, lessonId)
+    const repo = createTutorThreadRepository(c.env.DB!)
+    const deleted = await repo.deleteHistory(scope, new Date(), threadId)
+    return c.json({ deleted }, 200)
   })

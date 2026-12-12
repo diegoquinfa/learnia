@@ -118,6 +118,9 @@ export const tutorThreads = sqliteTable(
       table.lessonId,
       table.status,
     ),
+    uniqueIndex('tutor_threads_one_active_idx')
+      .on(table.userId, table.courseId, table.lessonId)
+      .where(sql`${table.status} = 'active'`),
   ],
 )
 
@@ -136,10 +139,15 @@ export const tutorThreadMessages = sqliteTable(
       enum: ['chat', 'practice', 'assess', 'review'],
     }),
     metadataJson: text('metadata_json'),
+    /** Client turn identity; a retried append of the same turn stores it once. */
+    turnId: text('turn_id'),
     position: integer('position').notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   },
   (table) => [
-    index('tutor_thread_messages_thread_position_idx').on(table.threadId, table.position),
+    uniqueIndex('tutor_thread_messages_thread_position_idx').on(table.threadId, table.position),
+    uniqueIndex('tutor_thread_messages_thread_turn_role_idx')
+      .on(table.threadId, table.turnId, table.role)
+      .where(sql`${table.turnId} is not null`),
   ],
 )
