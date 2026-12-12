@@ -25,6 +25,42 @@ export function isSameStep(
   return a !== null && b !== null && a.kind === b.kind && a.lessonId === b.lessonId
 }
 
+/** 1-based position of a lesson counting lessons only (quizzes excluded), or null when absent. */
+export function lessonPosition(
+  modules: OutlineModule[],
+  lessonId: string,
+): { moduleTitle: string; number: number; total: number } | null {
+  const total = modules.reduce((sum, module) => sum + module.lessons.length, 0)
+  let counted = 0
+  for (const module of modules) {
+    for (const lesson of module.lessons) {
+      counted += 1
+      if (lesson.id === lessonId) return { moduleTitle: module.title, number: counted, total }
+    }
+  }
+  return null
+}
+
+/**
+ * What the reading breadcrumb needs for the step on screen: every module with its
+ * first step, the current module and its steps, and the lesson position.
+ */
+export function readingContext(modules: OutlineModule[], current: Pick<Step, 'kind' | 'lessonId'>) {
+  const module =
+    modules.find(({ lessons }) => lessons.some(({ id }) => id === current.lessonId)) ?? null
+  return {
+    module,
+    steps: module ? courseSteps([module]) : [],
+    position: lessonPosition(modules, current.lessonId),
+    modules: modules.map((m) => ({
+      id: m.id,
+      title: m.title,
+      firstStep: courseSteps([m])[0] ?? null,
+      isCurrent: m.id === module?.id,
+    })),
+  }
+}
+
 export function adjacentSteps(
   modules: OutlineModule[],
   current: Pick<Step, 'kind' | 'lessonId'>,

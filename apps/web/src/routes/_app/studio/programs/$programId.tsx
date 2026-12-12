@@ -54,10 +54,10 @@ function ProgramEditorPage({ programId }: { programId: string }) {
           </Link>
         }
       />
-      <Section index={1} title={m.programs_courses()}>
+      <Section title={m.programs_courses()}>
         <ProgramCourses program={program} isSuperAdmin={me.user.instanceRole === 'super_admin'} />
       </Section>
-      <Section index={2} title={m.studio_section_details()}>
+      <Section title={m.studio_section_details()}>
         <ProgramForm
           initial={{ title, description }}
           onDirtyChange={setDirty}
@@ -67,17 +67,13 @@ function ProgramEditorPage({ programId }: { programId: string }) {
           }}
         />
       </Section>
-      <Section index={3} title={m.studio_section_members()}>
+      <Section title={m.studio_section_members()}>
         <ProgramMembers programId={programId} />
       </Section>
-      <Section
-        index={4}
-        title={m.common_invites()}
-        action={<CreateInvite target={{ programId }} />}
-      >
+      <Section title={m.common_invites()} action={<CreateInvite target={{ programId }} />}>
         <InvitesList target={{ programId }} />
       </Section>
-      <Section index={5} title={m.studio_section_delete()}>
+      <Section title={m.studio_section_delete()}>
         <div className="flex flex-col items-start gap-6">
           <p className="max-w-prose text-base text-muted-foreground">{m.programs_delete_body()}</p>
           <ConfirmDialog

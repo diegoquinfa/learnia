@@ -2,7 +2,7 @@ import { m } from '@learnia/i18n/messages'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { overviewQuery } from '#/features/learning/api/courses.queries'
-import { CourseGroups } from '#/features/learning/components/course-groups'
+import { CoursePaths } from '#/features/learning/components/course-paths'
 import { ListPending, NoCourses } from '#/features/learning/components/states'
 import { pageTitle } from '#/shared/lib/page-title'
 import { Page, PageHeader } from '#/shared/ui/page'
@@ -19,11 +19,7 @@ function CoursesPage() {
   return (
     <Page>
       <PageHeader title={m.common_nav_courses()} />
-      {data.courses.length === 0 ? (
-        <NoCourses />
-      ) : (
-        <CourseGroups courses={data.courses} detail="description" heading="h2" />
-      )}
+      {data.courses.length === 0 ? <NoCourses /> : <CoursePaths courses={data.courses} />}
     </Page>
   )
 }

@@ -23,9 +23,7 @@ export const Route = createFileRoute('/_app/studio/courses/$courseId/lessons/$le
       context.queryClient.ensureQueryData(lessonQuery(courseId, lessonId)),
     ]),
   head: ({ loaderData }) => pageTitle(loaderData?.[1].title ?? m.common_nav_studio()),
-  pendingComponent: () => (
-    <EditorPending sections={[m.common_lesson(), m.common_quiz()]} />
-  ),
+  pendingComponent: () => <EditorPending sections={[m.common_lesson(), m.common_quiz()]} />,
   errorComponent: StudioError,
   component: LessonEditor,
 })
@@ -35,13 +33,7 @@ function LessonEditor() {
   return <LessonEditorPage key={lessonId} courseId={courseId} lessonId={lessonId} />
 }
 
-function LessonEditorPage({
-  courseId,
-  lessonId,
-}: {
-  courseId: string
-  lessonId: string
-}) {
+function LessonEditorPage({ courseId, lessonId }: { courseId: string; lessonId: string }) {
   const { data: me } = useSuspenseQuery(meQuery)
   const { data: outline } = useSuspenseQuery(courseQuery(courseId))
   const { data: lesson } = useSuspenseQuery(lessonQuery(courseId, lessonId))
@@ -70,11 +62,7 @@ function LessonEditorPage({
       <PageHeader
         title={lesson.title}
         meta={
-          <Link
-            to="/studio/courses/$courseId"
-            params={{ courseId }}
-            className="hover:text-ink"
-          >
+          <Link to="/studio/courses/$courseId" params={{ courseId }} className="hover:text-ink">
             <span aria-hidden>← </span>
             {outline.course.title}
           </Link>
@@ -108,10 +96,10 @@ function LessonEditorPage({
           </>
         }
       />
-      <Section index={1} title={m.common_lesson()}>
+      <Section title={m.common_lesson()}>
         <LessonForm {...shared} onDirtyChange={setLessonDirty} />
       </Section>
-      <Section index={2} title={m.common_quiz()}>
+      <Section title={m.common_quiz()}>
         <QuizForm {...shared} onDirtyChange={setQuizDirty} />
       </Section>
     </Page>

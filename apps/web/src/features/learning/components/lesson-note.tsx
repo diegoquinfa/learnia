@@ -10,7 +10,16 @@ import { Textarea } from '#/shared/ui/input'
 import { invalidateOverview } from '../api/courses.queries'
 import { lessonPath, noteQuery } from '../api/lessons.queries'
 
-export function LessonNote({ courseId, lessonId }: { courseId: string; lessonId: string }) {
+export function LessonNote({
+  courseId,
+  lessonId,
+  headingClassName = 'type-heading',
+}: {
+  courseId: string
+  lessonId: string
+  /** Heading scale; the reading margin passes `type-heading-sm`. */
+  headingClassName?: string
+}) {
   const queryClient = useQueryClient()
   const query = noteQuery(courseId, lessonId)
   const { data: note } = useSuspenseQuery(query)
@@ -45,7 +54,7 @@ export function LessonNote({ courseId, lessonId }: { courseId: string; lessonId:
 
   return (
     <section className="flex flex-col gap-6 pt-4">
-      <h2 className="type-heading">{m.learning_notes()}</h2>
+      <h2 className={headingClassName}>{m.learning_notes()}</h2>
       <Field label={m.learning_notes_label()} hint={m.learning_notes_hint()}>
         {(control) => (
           <Textarea
