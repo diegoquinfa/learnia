@@ -104,6 +104,58 @@ describe('evaluateMemoryCandidate', () => {
     ).toMatchObject({ action: 'reject', reason: 'memory_disabled' })
     expect(evaluateMemoryCandidate(candidate(), enabled)).toMatchObject({ action: 'save' })
   })
+
+  it('rejects EN/ES sensitive details without flagging ordinary words (L3)', () => {
+    for (const content of [
+      'Tengo un diagnóstico de diabetes',
+      'I am diabetic',
+      'Soy diabético',
+      'Me diagnosticaron depresión el año pasado',
+      'Padezco de asma',
+      'I have epilepsy',
+      'Mi contraseña es gato123',
+      'Mi clave de acceso es 9988',
+      'Mi número de seguro social es 123456789',
+      'My card is 4111 1111 1111 1111',
+      'token ghp_abcdefghijklmnop1234',
+    ]) {
+      expect(evaluateMemoryCandidate(candidate({ content }), enabled), content).toMatchObject({
+        action: 'reject',
+        reason: 'sensitive',
+      })
+    }
+    for (const content of [
+      'Prefiero ejemplos de skateboarding',
+      'Repasa los conceptos clave antes del examen',
+      'Skips secretly long explanations? No: prefers short ones',
+    ]) {
+      expect(evaluateMemoryCandidate(candidate({ content }), enabled), content).toMatchObject({
+        action: 'save',
+      })
+    }
+  })
+
+  it('rejects EN/ES greetings and filler after normalization (L3)', () => {
+    for (const content of [
+      'hola',
+      'Gracias',
+      '¡Muchas gracias!',
+      'ok, thanks',
+      "That's all.",
+      'Buenos días',
+      '👍',
+    ]) {
+      expect(evaluateMemoryCandidate(candidate({ content }), enabled), content).toMatchObject({
+        action: 'reject',
+        reason: 'trivial',
+      })
+    }
+    expect(
+      evaluateMemoryCandidate(candidate({ content: 'No me gustan los vídeos' }), enabled),
+    ).toMatchObject({
+      action: 'save',
+    })
+  })
 })
 
 describe('first memory-specific proof', () => {
@@ -150,7 +202,9 @@ describe('first memory-specific proof', () => {
     const inB = (settings = enabled) =>
       resolveEffectivePreferences(store, { ...ctx, courseId: 'course-b', settings })
     const inA = () => resolveEffectivePreferences(store, ctx)
-    expect(inB()).toMatchObject([{ content: expect.stringContaining('exercises first'), source: 'learner' }])
+    expect(inB()).toMatchObject([
+      { content: expect.stringContaining('exercises first'), source: 'learner' },
+    ])
     // The tutor and a review planner obtain the same effective preference.
     expect(inB()).toEqual(inB())
 
@@ -223,14 +277,26 @@ describe('precedence and recall scope', () => {
       content: 'Explain in French now',
       source: 'current_request',
     })
-    expect(resolveEffectivePreferences(records, ctx).find((p) => p.topicKey === 'learning/method'))
-      .toMatchObject({ content: 'Explain in English', source: 'course' })
+    expect(
+      resolveEffectivePreferences(records, ctx).find((p) => p.topicKey === 'learning/method'),
+    ).toMatchObject({ content: 'Explain in English', source: 'course' })
   })
 
   it('strictly filters owner, course, status, and expiry', () => {
     const records = [
-      record({ id: 'ok', kind: 'observation', topicKey: 'practice/verbs', content: 'Struggles with verbs' }),
-      record({ id: 'other-owner', userId: 'user-2', kind: 'observation', topicKey: 'practice/verbs', content: 'verbs other' }),
+      record({
+        id: 'ok',
+        kind: 'observation',
+        topicKey: 'practice/verbs',
+        content: 'Struggles with verbs',
+      }),
+      record({
+        id: 'other-owner',
+        userId: 'user-2',
+        kind: 'observation',
+        topicKey: 'practice/verbs',
+        content: 'verbs other',
+      }),
       record({
         id: 'other-course',
         scope: 'course',
@@ -239,13 +305,91 @@ describe('precedence and recall scope', () => {
         topicKey: 'practice/verbs',
         content: 'verbs other course',
       }),
-      record({ id: 'superseded', status: 'superseded', kind: 'observation', topicKey: 'practice/verbs', content: 'verbs old' }),
-      record({ id: 'resolved', status: 'resolved', kind: 'observation', topicKey: 'practice/verbs', content: 'verbs done' }),
-      record({ id: 'expired', kind: 'observation', topicKey: 'practice/verbs', content: 'verbs stale', expiresAt: now }),
+      record({
+        id: 'superseded',
+        status: 'superseded',
+        kind: 'observation',
+        topicKey: 'practice/verbs',
+        content: 'verbs old',
+      }),
+      record({
+        id: 'resolved',
+        status: 'resolved',
+        kind: 'observation',
+        topicKey: 'practice/verbs',
+        content: 'verbs done',
+      }),
+      record({
+        id: 'expired',
+        kind: 'observation',
+        topicKey: 'practice/verbs',
+        content: 'verbs stale',
+        expiresAt: now,
+      }),
     ]
     const recall = selectRecallMemories(records, { ...ctx, query: 'verbs' })
     expect(recall.observations.map((m) => m.id)).toEqual(['ok'])
     expect(recall.snippets).toEqual(['Struggles with verbs'])
+  })
+
+  it('matches complete accent-folded words and ignores EN/ES stop words (L5)', () => {
+    const obs = (id: string, content: string, extra: Partial<MemoryRecord> = {}) =>
+      record({ id, kind: 'observation', topicKey: 'practice/notes', content, ...extra })
+    const records = [
+      obs('futbol', 'Le encanta el fútbol'),
+      obs('arboles', 'Dibuja árboles para explicar recursión'),
+      obs('luna', 'Le gusta la luna'),
+      obs('what', 'What the learner said about that'),
+    ]
+    const ids = (query: string) =>
+      selectRecallMemories(records, { ...ctx, query }).observations.map((m) => m.id)
+    expect(ids('ejemplos de futbol')).toEqual(['futbol'])
+    expect(ids('ARBOLES binarios')).toEqual(['arboles'])
+    expect(ids('¿Qué es una variable?')).toEqual([])
+    expect(ids('What is that about?')).toEqual([])
+    expect(ids('lun')).toEqual([])
+  })
+
+  it('ranks relevance and course scope before the budget, lesson only as tiebreak', () => {
+    const obs = (id: string, content: string, extra: Partial<MemoryRecord> = {}) =>
+      record({ id, kind: 'observation', topicKey: 'practice/notes', content, ...extra })
+    const inCourse = { scope: 'course' as const, courseId: 'course-a' }
+    const records = [
+      obs('lesson-weak', 'verbs', { ...inCourse, lessonId: 'lesson-1' }),
+      obs('strong', 'irregular verbs past tense'),
+      obs('course-tie', 'irregular verbs drills', inCourse),
+      obs('lesson-tie', 'irregular verbs songs', { ...inCourse, lessonId: 'lesson-1' }),
+    ]
+    const recall = selectRecallMemories(records, {
+      ...ctx,
+      lessonId: 'lesson-1',
+      query: 'irregular verbs',
+      maxSnippets: 3,
+    })
+    expect(recall.observations.map((m) => m.id)).toEqual(['lesson-tie', 'course-tie', 'strong'])
+  })
+
+  it('bounds query terms and candidate work', () => {
+    const many = Array.from({ length: 80 }, (_, i) =>
+      record({
+        id: `obs-${i}`,
+        kind: 'observation',
+        topicKey: 'practice/notes',
+        content: 'loves chess openings',
+        updatedAt: new Date(now.getTime() + i * 1000),
+      }),
+    )
+    const recall = selectRecallMemories(many, {
+      ...ctx,
+      query: 'chess',
+      maxSnippets: 80,
+      maxChars: 99_999,
+    })
+    // Only the 50 most recent eligible observations are scored.
+    expect(recall.observations).toHaveLength(50)
+    expect(recall.observations.at(-1)?.id).toBe('obs-30')
+    const longQuery = `${'filler '.repeat(200)}chess`
+    expect(selectRecallMemories(many, { ...ctx, query: longQuery }).observations).toEqual([])
   })
 
   it('checks expected revision before edit or undo', () => {
