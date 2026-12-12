@@ -7,13 +7,19 @@ import { InlineError } from '#/shared/ui/feedback'
 import { Field } from '#/shared/ui/field'
 import { Input, Textarea } from '#/shared/ui/input'
 import { rowsClass } from '#/shared/ui/page'
+import { Select } from '#/shared/ui/select'
 import {
   clearCourseMemories,
   createMemory,
   editMemory,
+  effectivePreferences,
   forgetMemory,
+  invalidateMemories,
+  MEMORY_TOPICS,
   memoriesQuery,
+  memoryRejection,
   memorySettingsQuery,
+  NOTE_TOPIC,
   undoMemory,
   updateMemorySettings,
   type CreateMemoryInput,
@@ -23,6 +29,34 @@ import {
 } from '../api/memory.queries'
 
 export type MemoryScopeView = 'course' | 'learner'
+
+const TOPIC_LABELS = new Map<string, () => string>([
+  [NOTE_TOPIC, m.learning_memory_topic_note],
+  ['learning/language', m.learning_memory_topic_language],
+  ['learning/style', m.learning_memory_topic_style],
+  ['learning/pace', m.learning_memory_topic_pace],
+  ['learning/method', m.learning_memory_topic_method],
+  ['learning/examples', m.learning_memory_topic_examples],
+  ['learning/goal', m.learning_memory_topic_goal],
+])
+
+// Legacy records keep their raw key so nothing saved earlier becomes unreadable.
+const topicLabel = (topicKey: string) => TOPIC_LABELS.get(topicKey)?.() ?? topicKey
+
+const REJECTIONS = new Map<string, () => string>([
+  ['revision_conflict', m.learning_memory_error_conflict],
+  ['memory_disabled', m.learning_memory_error_paused],
+  ['sensitive', m.learning_memory_error_sensitive],
+  ['trivial', m.learning_memory_error_trivial],
+  ['memory_not_found', m.learning_memory_error_not_found],
+  ['invalid_memory', m.learning_memory_error_invalid],
+])
+
+function MemoryError({ error }: { error: unknown }) {
+  const reason = memoryRejection(error)
+  const text = reason ? REJECTIONS.get(reason) : undefined
+  return text ? <InlineError>{text()}</InlineError> : <InlineError error={error} />
+}
 
 export type TutorMemoryHandlers = {
   onSettings: (patch: UpdateMemorySettingsInput) => void
@@ -74,8 +108,33 @@ export function TutorMemoryControls({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [newContent, setNewContent] = useState('')
+  const [topic, setTopic] = useState<string>(NOTE_TOPIC)
   const memories = view === 'course' ? courseMemories : learnerMemories
   const paused = settings !== undefined && !settings.memoryEnabled
+  const effective = effectivePreferences([...courseMemories, ...learnerMemories], courseId)
+  const overridden = new Set(effective.filter((e) => e.source === 'course').map((e) => e.topicKey))
+  const learnerTopics = new Set(
+    learnerMemories.filter((r) => r.kind === 'preference').map((r) => r.topicKey),
+  )
+
+  const add = () => {
+    const content = newContent.trim()
+    const note = topic === NOTE_TOPIC
+    // Same scope + topic replaces the active preference; the revision guards a concurrent change.
+    const current = note
+      ? undefined
+      : memories.find((r) => r.kind === 'preference' && r.topicKey === topic)
+    handlers.onAdd({
+      scope: view,
+      ...(view === 'course' ? { courseId } : {}),
+      kind: note ? 'observation' : 'preference',
+      topicKey: topic,
+      content,
+      captureMode: 'manual',
+      ...(current ? { expectedRevision: current.revision } : {}),
+    })
+    setNewContent('')
+  }
 
   const saveEdit = (record: MemoryRecordResponse) => {
     const content = draft.trim()
@@ -92,11 +151,7 @@ export function TutorMemoryControls({
           checked={settings?.memoryEnabled ?? false}
           onChange={(memoryEnabled) => handlers.onSettings({ memoryEnabled })}
         />
-        <Toggle
-          label={m.learning_memory_automatic_capture()}
-          checked={settings?.automaticCaptureEnabled ?? false}
-          onChange={(automaticCaptureEnabled) => handlers.onSettings({ automaticCaptureEnabled })}
-        />
+        {/* The automatic-capture switch stays hidden until automatic extraction exists and is verified. */}
         <Toggle
           label={m.learning_memory_recall()}
           checked={settings?.recallEnabled ?? false}
@@ -105,8 +160,41 @@ export function TutorMemoryControls({
         {paused ? (
           <p className="text-sm text-muted-foreground">{m.learning_memory_paused()}</p>
         ) : null}
+        <p className="text-sm text-muted-foreground">{m.learning_memory_disclosure()}</p>
       </div>
-      {error ? <InlineError error={error} /> : null}
+      {error ? <MemoryError error={error} /> : null}
+      {view === 'course' && effective.length > 0 ? (
+        <section className="flex flex-col gap-2">
+          <h3 className="label-mono text-muted-foreground">{m.learning_memory_effective()}</h3>
+          <ul className={rowsClass}>
+            {effective.map((entry) => (
+              <li key={entry.topicKey} className="flex flex-col items-start gap-2 py-3">
+                <p className="text-sm break-words text-soft">
+                  {`${topicLabel(entry.topicKey)}: ${entry.content} — ${
+                    entry.source === 'course'
+                      ? m.learning_memory_from_course()
+                      : m.learning_memory_from_learner()
+                  }`}
+                </p>
+                {entry.source === 'course' && learnerTopics.has(entry.topicKey) ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlers.onForget(entry.record)}
+                  >
+                    {m.learning_memory_restore()}
+                  </Button>
+                ) : entry.source === 'learner' &&
+                  (MEMORY_TOPICS as readonly string[]).includes(entry.topicKey) ? (
+                  <Button variant="outline" size="sm" onClick={() => setTopic(entry.topicKey)}>
+                    {m.learning_memory_override()}
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <fieldset>
         <legend className="sr-only">{m.learning_memory_scope()}</legend>
         <div
@@ -167,7 +255,19 @@ export function TutorMemoryControls({
               ) : (
                 <>
                   <p className="text-base break-words text-soft">{record.content}</p>
-                  <p className="label-mono text-muted-foreground">{record.topicKey}</p>
+                  <p className="label-mono text-muted-foreground">
+                    {[
+                      topicLabel(record.topicKey),
+                      record.captureMode === 'automatic'
+                        ? m.learning_memory_source_automatic()
+                        : m.learning_memory_source_manual(),
+                      ...(view === 'learner' &&
+                      record.kind === 'preference' &&
+                      overridden.has(record.topicKey)
+                        ? [m.learning_memory_overridden()]
+                        : []),
+                    ].join(' · ')}
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     <Button
                       variant="outline"
@@ -193,6 +293,19 @@ export function TutorMemoryControls({
         </ul>
       )}
       <div className="flex flex-col gap-3 border-t border-line pt-6">
+        <Field label={m.learning_memory_kind()}>
+          {(control) => (
+            <Select
+              {...control}
+              options={[NOTE_TOPIC, ...MEMORY_TOPICS].map((value) => ({
+                value,
+                label: topicLabel(value),
+              }))}
+              value={topic}
+              onValueChange={setTopic}
+            />
+          )}
+        </Field>
         <Field label={m.learning_memory_add_label()}>
           {(control) => (
             <Input
@@ -203,23 +316,11 @@ export function TutorMemoryControls({
             />
           )}
         </Field>
+        {paused ? (
+          <p className="text-sm text-muted-foreground">{m.learning_memory_paused_add()}</p>
+        ) : null}
         <div>
-          <Button
-            size="sm"
-            disabled={!newContent.trim()}
-            onClick={() => {
-              const content = newContent.trim()
-              handlers.onAdd({
-                scope: view,
-                ...(view === 'course' ? { courseId } : {}),
-                kind: 'preference',
-                topicKey: manualTopicKey(content),
-                content,
-                captureMode: 'manual',
-              })
-              setNewContent('')
-            }}
-          >
+          <Button size="sm" disabled={paused || !newContent.trim()} onClick={add}>
             {m.learning_memory_add()}
           </Button>
         </div>
@@ -236,16 +337,6 @@ export function TutorMemoryControls({
   )
 }
 
-export function manualTopicKey(content: string): string {
-  const slug = content
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
-    .replace(/-+$/g, '')
-  return slug ? `manual-${slug}` : 'manual-note'
-}
-
 export function TutorMemorySheet({ courseId }: { courseId: string }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -260,6 +351,8 @@ export function TutorMemorySheet({ courseId }: { courseId: string }) {
       await action()
     } catch (failure) {
       setError(failure)
+      // A refused write (conflict, gone) means the list is stale: show the latest version.
+      void invalidateMemories(queryClient)
     }
   }
 

@@ -1,4 +1,10 @@
-import type { MemoryCaptureMode, MemoryKind, MemoryScope, MemoryStatus } from '@learnia/domain'
+import {
+  resolveEffectivePreferences,
+  type MemoryCaptureMode,
+  type MemoryKind,
+  type MemoryScope,
+  type MemoryStatus,
+} from '@learnia/domain'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { api } from '#/shared/api/client'
 import { learningKeys } from './learning.keys'
@@ -42,6 +48,55 @@ export type CreateMemoryInput = {
   sourceEventId?: string | null
   expectedRevision?: number
   expiresAt?: string | null
+}
+
+/** Stable keys: one active preference per topic and scope, so a new value replaces the old one. */
+export const MEMORY_TOPICS = [
+  'learning/language',
+  'learning/style',
+  'learning/pace',
+  'learning/method',
+  'learning/examples',
+  'learning/goal',
+] as const
+export type MemoryTopic = (typeof MEMORY_TOPICS)[number]
+
+/** Free notes share one key so their content never becomes an identifier; observations never replace each other. */
+export const NOTE_TOPIC = 'learning/note'
+
+export type EffectiveMemoryPreference = {
+  topicKey: string
+  content: string
+  source: 'course' | 'learner'
+  record: MemoryRecordResponse
+}
+
+/** The preferences the tutor applies in a course, resolved by the same domain rule the API uses. */
+export function effectivePreferences(
+  records: readonly MemoryRecordResponse[],
+  courseId: string,
+): EffectiveMemoryPreference[] {
+  const byId = new Map(records.map((record) => [record.id, record]))
+  const parsed = records.map((record) => ({
+    ...record,
+    expiresAt: record.expiresAt ? new Date(record.expiresAt) : null,
+    createdAt: new Date(record.createdAt),
+    updatedAt: new Date(record.updatedAt),
+  }))
+  return resolveEffectivePreferences(parsed, { userId: records[0]?.userId ?? '', courseId }).map(
+    ({ topicKey, content, source, record }) => ({
+      topicKey,
+      content,
+      source: source === 'course' ? 'course' : 'learner',
+      record: byId.get(record!.id)!,
+    }),
+  )
+}
+
+/** The API's `reason` for a refused memory write (conflict, paused, sensitive…), if any. */
+export function memoryRejection(error: unknown): string | undefined {
+  const reason = (error as { params?: { reason?: unknown } } | null)?.params?.reason
+  return typeof reason === 'string' ? reason : undefined
 }
 
 export const memorySettingsQuery = () =>

@@ -5,11 +5,16 @@ import {
   clearCourseMemories,
   createMemory,
   editMemory,
+  effectivePreferences,
   forgetMemory,
+  MEMORY_TOPICS,
   memoriesQuery,
+  memoryRejection,
   memorySettingsQuery,
+  NOTE_TOPIC,
   undoMemory,
   updateMemorySettings,
+  type MemoryRecordResponse,
 } from './memory.queries'
 
 vi.mock('#/shared/api/client', () => ({
@@ -89,6 +94,73 @@ it('edits and undoes a memory with its expected revision', async () => {
   })
   await undoMemory(client, 'm/1', { expectedRevision: 3 })
   expect(api.post).toHaveBeenCalledWith('/memory/m%2F1/undo', { expectedRevision: 3 })
+})
+
+const row = (overrides: Partial<MemoryRecordResponse>): MemoryRecordResponse => ({
+  id: 'm1',
+  userId: 'u1',
+  scope: 'learner',
+  courseId: null,
+  lessonId: null,
+  kind: 'preference',
+  topicKey: 'learning/style',
+  content: 'Short answers.',
+  captureMode: 'manual',
+  status: 'active',
+  sourceEventId: null,
+  revision: 1,
+  expiresAt: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  ...overrides,
+})
+
+it('offers the six stable semantic topics and one content-free note key', () => {
+  expect(MEMORY_TOPICS).toEqual([
+    'learning/language',
+    'learning/style',
+    'learning/pace',
+    'learning/method',
+    'learning/examples',
+    'learning/goal',
+  ])
+  expect(NOTE_TOPIC).toBe('learning/note')
+})
+
+it('resolves a course override over the learner-wide preference and restores it once removed', () => {
+  const learner = row({})
+  const course = row({
+    id: 'm2',
+    scope: 'course',
+    courseId: 'c1',
+    content: 'Long worked examples.',
+  })
+  const other = row({ id: 'm3', scope: 'course', courseId: 'c2', content: 'Other course.' })
+  const note = row({ id: 'm4', kind: 'observation', topicKey: NOTE_TOPIC, content: 'Likes maps.' })
+
+  expect(effectivePreferences([learner, course, other, note], 'c1')).toEqual([
+    {
+      topicKey: 'learning/style',
+      content: 'Long worked examples.',
+      source: 'course',
+      record: course,
+    },
+  ])
+  expect(effectivePreferences([learner, other, note], 'c1')).toEqual([
+    { topicKey: 'learning/style', content: 'Short answers.', source: 'learner', record: learner },
+  ])
+  const expired = row({ ...course, expiresAt: '2000-01-01T00:00:00.000Z' })
+  expect(effectivePreferences([learner, expired], 'c1')[0]?.source).toBe('learner')
+  expect(effectivePreferences([], 'c1')).toEqual([])
+})
+
+it('reads the server rejection reason without trusting other shapes', () => {
+  expect(memoryRejection({ params: { reason: 'revision_conflict', currentRevision: 3 } })).toBe(
+    'revision_conflict',
+  )
+  expect(memoryRejection({ params: { reason: 7 } })).toBeUndefined()
+  expect(memoryRejection(new Error('boom'))).toBeUndefined()
+  expect(memoryRejection(null)).toBeUndefined()
 })
 
 it('forgets one memory and clears only one course', async () => {
