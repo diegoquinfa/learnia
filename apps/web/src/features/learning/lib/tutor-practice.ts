@@ -1,4 +1,4 @@
-import { exerciseSchema, type Exercise } from '@learnia/domain'
+import { parseExercisePayload, type Exercise } from '@learnia/domain'
 
 export type PracticeSegment =
   | { kind: 'text'; text: string }
@@ -26,6 +26,44 @@ export function practiceSourceEventId(messageId: string, index: number): string 
 
 const EXERCISE_BLOCK = /```practice-exercise\s*\n?([\s\S]*?)```/g
 const EXERCISE_OPENING = /```practice-exercise(?![\w-])/g
+/** Any fenced block, so a `json` or unlabelled fence can also carry an exercise. */
+const FENCED_BLOCK = /```([\w-]*)[^\S\n]*\n?([\s\S]*?)```/g
+const CANDIDATE_LANGUAGES = new Set(['practice-exercise', 'json', ''])
+
+/** Keys only an exercise payload carries, so ordinary JSON blocks stay plain text. */
+const EXERCISE_KEYS = [
+  'prompt',
+  'question',
+  'statement',
+  'instruction',
+  'front',
+  'back',
+  'options',
+  'acceptedAnswers',
+  'correctIndex',
+  'correctAnswer',
+  'answers',
+]
+
+function looksLikeExercise(raw: unknown): boolean {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return false
+  const record = raw as Record<string, unknown>
+  if (typeof record.type !== 'string') return false
+  return EXERCISE_KEYS.some((key) => key in record)
+}
+
+/** The exercise a fenced block carries, or undefined when it is not one. */
+function readExercise(body: string, fallbackId: string, labelled: boolean): Exercise | undefined {
+  let raw: unknown
+  try {
+    raw = JSON.parse(body)
+  } catch {
+    return undefined
+  }
+  // An unlabelled fence must look like an exercise before we claim it.
+  if (!labelled && !looksLikeExercise(raw)) return undefined
+  return parseExercisePayload(raw, fallbackId).data
+}
 
 /** Index of an opening fence with no closing fence (streaming or stopped mid-block), else -1. */
 function pendingExerciseStart(text: string): number {
@@ -42,11 +80,14 @@ export function hasPendingExercise(text: string): boolean {
 }
 
 /**
- * Splits an assistant message around fenced `practice-exercise` JSON blocks.
- * A block that is not valid JSON or fails the domain exercise schema stays as
- * plain text, so a malformed exercise degrades to the raw answer. An unclosed
+ * Splits an assistant message around fenced exercise JSON blocks. A
+ * `practice-exercise` fence is always an exercise: when its JSON is malformed
+ * or fails the domain schema even after normalization, the block is dropped so
+ * hint/answer keys never render as raw text. A `json` or unlabelled fence
+ * becomes an exercise only when its payload looks like one and validates;
+ * every other code block keeps its exact form. An unclosed `practice-exercise`
  * block (still streaming, or cut by Stop/failure) is dropped from its opening
- * fence to the end, so hint/answer keys in its raw JSON never render as text.
+ * fence to the end.
  */
 export function parsePracticeExercises(text: string, messageId: string): PracticeSegment[] {
   const pending = pendingExerciseStart(text)
@@ -54,27 +95,29 @@ export function parsePracticeExercises(text: string, messageId: string): Practic
   const segments: PracticeSegment[] = []
   let cursor = 0
   let exerciseIndex = 0
-  for (const match of source.matchAll(EXERCISE_BLOCK)) {
-    let exercise: Exercise | undefined
-    try {
-      exercise = exerciseSchema.safeParse(JSON.parse(match[1]!)).data
-    } catch {
-      exercise = undefined
-    }
-    if (!exercise) continue
+  let consumed = false
+  for (const match of source.matchAll(FENCED_BLOCK)) {
+    const language = match[1]!
+    if (!CANDIDATE_LANGUAGES.has(language)) continue
+    const labelled = language === 'practice-exercise'
+    const exercise = readExercise(match[2]!, `ex-${exerciseIndex + 1}`, labelled)
+    if (!exercise && !labelled) continue
     const before = source.slice(cursor, match.index).trim()
     if (before) segments.push({ kind: 'text', text: before })
-    segments.push({
-      kind: 'exercise',
-      exercise,
-      sourceEventId: practiceSourceEventId(messageId, exerciseIndex),
-    })
-    exerciseIndex += 1
+    if (exercise) {
+      segments.push({
+        kind: 'exercise',
+        exercise,
+        sourceEventId: practiceSourceEventId(messageId, exerciseIndex),
+      })
+      exerciseIndex += 1
+    }
+    consumed = true
     cursor = match.index + match[0].length
   }
-  const rest = source.slice(cursor).trim()
   // Trimming only the seams of real blocks: untouched text keeps its exact form.
-  if (segments.length === 0) return source ? [{ kind: 'text', text: source }] : []
+  if (!consumed) return source ? [{ kind: 'text', text: source }] : []
+  const rest = source.slice(cursor).trim()
   if (rest) segments.push({ kind: 'text', text: rest })
   return segments
 }

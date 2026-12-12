@@ -12,7 +12,9 @@ import {
   flashcardExerciseSchema,
   gapFillExerciseSchema,
   multipleChoiceExerciseSchema,
+  normalizeExerciseInput,
   openResponseExerciseSchema,
+  parseExercisePayload,
   practiceEvidenceSchema,
   trueFalseExerciseSchema,
   type PracticeEvidence,
@@ -279,5 +281,156 @@ describe('deriveReviewState', () => {
       ['lesson1', 'third-person agreement'],
       ['lesson2', 'third-person agreement'],
     ])
+  })
+})
+
+describe('parseExercisePayload', () => {
+  it('accepts the canonical multiple-choice payload a tutor emits', () => {
+    const result = parseExercisePayload({
+      id: 'diagnostico-to-be-1',
+      type: 'multiple_choice',
+      concept: 'El verbo to be en presente',
+      question: 'She ___ a teacher.',
+      options: ['am', 'is', 'are'],
+      correctIndex: 1,
+    })
+    expect(result.success).toBe(true)
+    expect(result.data).toEqual({
+      id: 'diagnostico-to-be-1',
+      type: 'multiple_choice',
+      concept: 'El verbo to be en presente',
+      prompt: 'She ___ a teacher.',
+      options: ['am', 'is', 'are'],
+      correctIndex: 1,
+    })
+  })
+
+  it('normalizes type aliases for all six exercise types', () => {
+    const cases: [unknown, string][] = [
+      [{ type: 'multiple-choice', options: ['a', 'b'], prompt: 'p', correctIndex: 0 }, 'multiple_choice'],
+      [{ type: 'mcq', options: ['a', 'b'], prompt: 'p', correctIndex: 1 }, 'multiple_choice'],
+      [{ type: 'gap-fill', prompt: 'p', acceptedAnswers: ['is'] }, 'gap_fill'],
+      [{ type: 'fill_in_the_blank', prompt: 'p', acceptedAnswers: ['is'] }, 'gap_fill'],
+      [{ type: 'true-false', prompt: 'p', correctAnswer: true }, 'true_false'],
+      [{ type: 'boolean', prompt: 'p', correctAnswer: false }, 'true_false'],
+      [{ type: 'flashcard', front: 'f', back: 'b' }, 'flashcard'],
+      [{ type: 'open', prompt: 'p' }, 'open_response'],
+      [{ type: 'open-response', prompt: 'p' }, 'open_response'],
+      [{ type: 'code', prompt: 'p' }, 'code_exercise'],
+      [{ type: 'code-exercise', prompt: 'p' }, 'code_exercise'],
+    ]
+    for (const [raw, type] of cases) {
+      const result = parseExercisePayload(raw, 'ex-1')
+      expect(result.success, JSON.stringify(raw)).toBe(true)
+      expect(result.data?.type).toBe(type)
+    }
+  })
+
+  it('fills id and concept from fallbacks and alternate keys', () => {
+    const fromFallback = parseExercisePayload({ type: 'open_response', prompt: 'Why?' }, 'ex-1')
+    expect(fromFallback.data).toEqual({
+      id: 'ex-1',
+      type: 'open_response',
+      concept: 'General',
+      prompt: 'Why?',
+    })
+    const fromTopic = parseExercisePayload(
+      { id: 'o1', type: 'open_response', topic: 'be verb', statement: 'Explain.' },
+      'ex-1',
+    )
+    expect(fromTopic.data).toMatchObject({ id: 'o1', concept: 'be verb', prompt: 'Explain.' })
+    expect(
+      parseExercisePayload({ id: 'o2', type: 'open_response', skill: 'reading', text: 'Go.' }).data,
+    ).toMatchObject({ concept: 'reading', prompt: 'Go.' })
+    expect(
+      parseExercisePayload({ id: 'o3', type: 'open_response', instruction: 'Do it.' }).data,
+    ).toMatchObject({ prompt: 'Do it.' })
+  })
+
+  it('recovers multiple-choice answers from alternate answer keys', () => {
+    const options = ['am', 'is', 'are']
+    const base = { id: 'm1', type: 'multiple_choice', concept: 'be', prompt: 'She ___.', options }
+    expect(parseExercisePayload({ ...base, answerIndex: 2 }).data).toMatchObject({ correctIndex: 2 })
+    expect(parseExercisePayload({ ...base, correctOption: 'is' }).data).toMatchObject({
+      correctIndex: 1,
+    })
+    expect(parseExercisePayload({ ...base, correctAnswer: ' IS ' }).data).toMatchObject({
+      correctIndex: 1,
+    })
+    expect(parseExercisePayload({ ...base, correctAnswer: 0 }).data).toMatchObject({
+      correctIndex: 0,
+    })
+  })
+
+  it('recovers gap-fill, true/false, flashcard and code fields', () => {
+    expect(
+      parseExercisePayload({ id: 'g', type: 'gap_fill', concept: 'be', prompt: 'p', answers: ['is'] })
+        .data,
+    ).toMatchObject({ acceptedAnswers: ['is'] })
+    expect(
+      parseExercisePayload({ id: 'g', type: 'gap_fill', concept: 'be', prompt: 'p', answer: 'is' })
+        .data,
+    ).toMatchObject({ acceptedAnswers: ['is'] })
+    expect(
+      parseExercisePayload({
+        id: 'g',
+        type: 'gap_fill',
+        concept: 'be',
+        prompt: 'p',
+        correctAnswer: 'is',
+      }).data,
+    ).toMatchObject({ acceptedAnswers: ['is'] })
+    expect(
+      parseExercisePayload({ id: 't', type: 'true_false', prompt: 'p', correctAnswer: 'false' }).data,
+    ).toMatchObject({ correctAnswer: false })
+    expect(
+      parseExercisePayload({ id: 't', type: 'true_false', prompt: 'p', answer: true }).data,
+    ).toMatchObject({ correctAnswer: true })
+    expect(
+      parseExercisePayload({ id: 'f', type: 'flashcard', question: 'She ___.', answer: 'is' }).data,
+    ).toMatchObject({ front: 'She ___.', back: 'is' })
+    expect(parseExercisePayload({ id: 'c', type: 'code_exercise', prompt: 'p' }).data).toMatchObject({
+      language: 'text',
+      starterCode: '',
+    })
+  })
+
+  it('strips harmless extra metadata instead of failing strict validation', () => {
+    const result = parseExercisePayload({
+      id: 'm1',
+      type: 'multiple_choice',
+      concept: 'be',
+      prompt: 'She ___.',
+      options: ['am', 'is'],
+      correctIndex: 1,
+      difficulty: 'easy',
+      notes: 'generated',
+    })
+    expect(result.success).toBe(true)
+    expect(result.data).not.toHaveProperty('difficulty')
+    expect(result.data).not.toHaveProperty('notes')
+  })
+
+  it('rejects unrecoverable payloads', () => {
+    for (const raw of [
+      null,
+      'a string',
+      ['array'],
+      {},
+      { type: 'essay', prompt: 'p' },
+      { type: 'multiple_choice', concept: 'be', prompt: 'p', options: ['a', 'b'] },
+      { type: 'multiple_choice', concept: 'be', prompt: 'p', options: ['a', 'b'], correctIndex: 9 },
+      { type: 'multiple_choice', concept: 'be', options: ['a', 'b'], correctIndex: 0 },
+      { type: 'gap_fill', prompt: 'p' },
+      { type: 'true_false', prompt: 'p', correctAnswer: 'maybe' },
+      { type: 'flashcard', front: 'f' },
+    ]) {
+      expect(parseExercisePayload(raw, 'ex-1').success, JSON.stringify(raw)).toBe(false)
+    }
+  })
+
+  it('returns non-object input untouched so validation fails on it', () => {
+    expect(normalizeExerciseInput('nope')).toBe('nope')
+    expect(normalizeExerciseInput(null)).toBe(null)
   })
 })

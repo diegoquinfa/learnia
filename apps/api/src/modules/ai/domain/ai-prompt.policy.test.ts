@@ -102,6 +102,39 @@ describe('ai-prompt.policy', () => {
     expect(text).not.toContain('Never reveal hints')
   })
 
+  it('names the exact exercise JSON fields and the practice-exercise fence', () => {
+    const text = buildAiSystemPrompts({ mode: 'tutor', activityMode: 'practice' }).join('\n')
+    for (const field of [
+      '"id"',
+      '"concept"',
+      '"hint"',
+      '"prompt"',
+      '"options"',
+      '"correctIndex"',
+      '"explanation"',
+      '"acceptedAnswers"',
+      '"correctAnswer"',
+      '"front"',
+      '"back"',
+      '"language"',
+      '"starterCode"',
+    ]) {
+      expect(text, field).toContain(field)
+    }
+    for (const type of [
+      'multiple_choice',
+      'gap_fill',
+      'true_false',
+      'flashcard',
+      'open_response',
+      'code_exercise',
+    ]) {
+      expect(text, type).toContain(type)
+    }
+    expect(text).toContain('```practice-exercise')
+    expect(text).toContain('never a plain ```json block')
+  })
+
   it('assess forbids hints/answers before submission; review targets recall', () => {
     const assess = buildAiSystemPrompts({ mode: 'tutor', activityMode: 'assess' }).join('\n')
     expect(assess).toContain('Activity mode: assess')

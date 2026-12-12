@@ -46,11 +46,18 @@ it('gives each exercise in a message a stable, distinct source event', () => {
   expect(practiceSourceEventId('msg-9', 0)).toBe(practiceSourceEventId('msg-9', 0))
 })
 
-it('falls back to plain text for malformed or schema-invalid blocks', () => {
+it('drops malformed exercise blocks instead of leaking their raw answer keys', () => {
   const brokenJson = '```practice-exercise\n{not json}\n```'
   const invalid = block({ ...multipleChoice, correctIndex: 9 })
   const segments = parsePracticeExercises(`Before ${brokenJson} ${invalid} after`, 'a1')
-  expect(segments).toEqual([{ kind: 'text', text: `Before ${brokenJson} ${invalid} after` }])
+  expect(segments).toEqual([
+    { kind: 'text', text: 'Before' },
+    { kind: 'text', text: 'after' },
+  ])
+  const rendered = JSON.stringify(segments)
+  for (const key of ['hint', 'correctIndex', 'correctAnswer', 'acceptedAnswers', 'Singular']) {
+    expect(rendered, key).not.toContain(key)
+  }
 })
 
 it('leaves text without exercise blocks untouched', () => {
@@ -60,6 +67,57 @@ it('leaves text without exercise blocks untouched', () => {
   expect(parsePracticeExercises('```js\nconst x = 1\n```', 'a1')).toEqual([
     { kind: 'text', text: '```js\nconst x = 1\n```' },
   ])
+})
+
+const emitted = {
+  id: 'diagnostico-to-be-1',
+  type: 'multiple_choice',
+  concept: 'El verbo to be en presente',
+  question: 'She ___ a teacher.',
+  options: ['am', 'is', 'are'],
+  correctIndex: 1,
+}
+const normalizedEmitted = {
+  id: 'diagnostico-to-be-1',
+  type: 'multiple_choice',
+  concept: 'El verbo to be en presente',
+  prompt: 'She ___ a teacher.',
+  options: ['am', 'is', 'are'],
+  correctIndex: 1,
+}
+
+it('normalizes a tutor payload that uses "question" instead of "prompt"', () => {
+  expect(parsePracticeExercises(block(emitted), 'a1')).toEqual([
+    { kind: 'exercise', exercise: normalizedEmitted, sourceEventId: practiceSourceEventId('a1', 0) },
+  ])
+})
+
+it('renders an exercise emitted in a json or bare fence instead of raw JSON', () => {
+  for (const fence of ['json', '']) {
+    const segments = parsePracticeExercises(
+      `Here:\n\n\`\`\`${fence}\n${JSON.stringify(emitted)}\n\`\`\``,
+      'a1',
+    )
+    expect(segments, fence).toEqual([
+      { kind: 'text', text: 'Here:' },
+      {
+        kind: 'exercise',
+        exercise: normalizedEmitted,
+        sourceEventId: practiceSourceEventId('a1', 0),
+      },
+    ])
+  }
+})
+
+it('leaves non-exercise json code blocks as plain text', () => {
+  for (const payload of [
+    { name: 'learnia', version: 2 },
+    { type: 'module', main: 'index.js' },
+    ['a', 'b'],
+  ]) {
+    const text = `\`\`\`json\n${JSON.stringify(payload)}\n\`\`\``
+    expect(parsePracticeExercises(text, 'a1'), text).toEqual([{ kind: 'text', text }])
+  }
 })
 
 it('strips an unclosed exercise block so hint and answer keys never leak while streaming', () => {

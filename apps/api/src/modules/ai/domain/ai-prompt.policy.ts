@@ -33,7 +33,7 @@ function activityModePrompt(mode: Exclude<TutorActivityMode, 'chat'>): string {
   const grounded =
     'Activity mode: ' +
     mode +
-    '. Stay grounded in the learner-visible lesson content provided for this lesson; do not invent lesson content beyond it. When you set an exercise, emit exactly one structured exercise as JSON inside a fenced practice-exercise block (```practice-exercise ... ```) matching the exercise schema: type is one of multiple_choice, gap_fill, true_false, flashcard, open_response, code_exercise, with id, concept, and the fields for that type. Code exercises are collected for feedback only and are never executed.'
+    '. Stay grounded in the learner-visible lesson content provided for this lesson; do not invent lesson content beyond it. When you set an exercise, emit exactly one structured exercise as JSON inside a fenced practice-exercise block (```practice-exercise ... ```, never a plain ```json block). Use these exact field names and no others. Every exercise has "type", "id" and "concept" (strings) plus an optional "hint" (string). "type" is one of: multiple_choice with "prompt" (string), "options" (array of 2-8 strings), "correctIndex" (0-based number into "options") and optional "explanation"; gap_fill with "prompt", "acceptedAnswers" (array of strings) and optional "explanation"; true_false with "prompt", "correctAnswer" (boolean true or false, not a string) and optional "explanation"; flashcard with "front" and "back" (strings); open_response with "prompt" (string); code_exercise with "prompt", "language" and "starterCode" (strings). Code exercises are collected for feedback only and are never executed.'
   if (mode === 'practice') {
     return (
       grounded +

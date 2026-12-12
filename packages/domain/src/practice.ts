@@ -94,6 +94,139 @@ export type OpenResponseExercise = z.infer<typeof openResponseExerciseSchema>
 export type CodeExercise = z.infer<typeof codeExerciseSchema>
 export type Exercise = z.infer<typeof exerciseSchema>
 
+/**
+ * Alias -> canonical type, keyed by the alias stripped to letters, so
+ * `multiple-choice`, `multiple_choice` and `MultipleChoice` all collapse.
+ */
+const EXERCISE_TYPE_ALIASES: Record<string, ExerciseType> = {
+  multiplechoice: 'multiple_choice',
+  mcq: 'multiple_choice',
+  choice: 'multiple_choice',
+  gapfill: 'gap_fill',
+  fillintheblank: 'gap_fill',
+  fillblank: 'gap_fill',
+  cloze: 'gap_fill',
+  truefalse: 'true_false',
+  boolean: 'true_false',
+  flashcard: 'flashcard',
+  card: 'flashcard',
+  open: 'open_response',
+  openresponse: 'open_response',
+  openended: 'open_response',
+  shortanswer: 'open_response',
+  code: 'code_exercise',
+  codeexercise: 'code_exercise',
+  coding: 'code_exercise',
+}
+
+const PROMPT_KEYS = ['prompt', 'question', 'statement', 'text', 'instruction'] as const
+
+type Raw = Record<string, unknown>
+
+const asRecord = (raw: unknown): Raw | null =>
+  typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Raw) : null
+
+function firstText(raw: Raw, keys: readonly string[]): string | undefined {
+  for (const key of keys) {
+    const value = raw[key]
+    if (typeof value === 'string' && value.trim()) return value
+  }
+  return undefined
+}
+
+function textArray(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined
+  return value.every((item) => typeof item === 'string') ? (value as string[]) : undefined
+}
+
+function resolveType(value: unknown): ExerciseType | undefined {
+  if (typeof value !== 'string') return undefined
+  return EXERCISE_TYPE_ALIASES[value.toLowerCase().replace(/[^a-z]/g, '')]
+}
+
+/** An index, or the option an answer string names. */
+function resolveCorrectIndex(raw: Raw, options: string[] | undefined): number | undefined {
+  for (const key of ['correctIndex', 'answerIndex', 'correctOption', 'correctAnswer', 'answer']) {
+    const value = raw[key]
+    if (typeof value === 'number') return value
+    if (typeof value === 'string' && options) {
+      const normalized = value.trim().toLowerCase()
+      const index = options.findIndex((option) => option.trim().toLowerCase() === normalized)
+      if (index >= 0) return index
+    }
+  }
+  return undefined
+}
+
+function resolveBoolean(raw: Raw): boolean | undefined {
+  for (const key of ['correctAnswer', 'answer']) {
+    const value = raw[key]
+    if (typeof value === 'boolean') return value
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase()
+      if (normalized === 'true' || normalized === 'false') return normalized === 'true'
+    }
+  }
+  return undefined
+}
+
+function resolveAcceptedAnswers(raw: Raw): string[] | undefined {
+  const list = textArray(raw.acceptedAnswers) ?? textArray(raw.answers)
+  if (list) return list
+  const single = firstText(raw, ['answer', 'correctAnswer'])
+  return single ? [single] : undefined
+}
+
+/**
+ * Maps a model-authored exercise payload onto the canonical schema shape:
+ * type aliases, alternate field names and missing defaults are recovered, and
+ * unknown extra keys are dropped so harmless metadata cannot fail strict
+ * validation. Input that is not a recognizable exercise is returned untouched,
+ * so `exerciseSchema` still decides what is valid.
+ */
+export function normalizeExerciseInput(raw: unknown, fallbackId?: string): unknown {
+  const record = asRecord(raw)
+  if (!record) return raw
+  const type = resolveType(record.type)
+  if (!type) return raw
+
+  const normalized: Raw = {
+    type,
+    id: firstText(record, ['id']) ?? fallbackId,
+    concept: firstText(record, ['concept', 'topic', 'skill']) ?? 'General',
+  }
+  const hint = firstText(record, ['hint'])
+  if (hint) normalized.hint = hint
+  const explanation = firstText(record, ['explanation'])
+
+  if (type === 'flashcard') {
+    normalized.front = firstText(record, ['front', 'question', 'prompt'])
+    normalized.back = firstText(record, ['back', 'answer'])
+    return normalized
+  }
+
+  normalized.prompt = firstText(record, PROMPT_KEYS)
+  if (type === 'multiple_choice') {
+    const options = textArray(record.options)
+    normalized.options = options ?? record.options
+    normalized.correctIndex = resolveCorrectIndex(record, options)
+  } else if (type === 'gap_fill') {
+    normalized.acceptedAnswers = resolveAcceptedAnswers(record)
+  } else if (type === 'true_false') {
+    normalized.correctAnswer = resolveBoolean(record)
+  } else if (type === 'code_exercise') {
+    normalized.language = firstText(record, ['language']) ?? 'text'
+    normalized.starterCode = typeof record.starterCode === 'string' ? record.starterCode : ''
+  }
+  if (explanation && type !== 'open_response') normalized.explanation = explanation
+  return normalized
+}
+
+/** Canonical entry point for untrusted exercise payloads: normalize, then validate. */
+export function parseExercisePayload(raw: unknown, fallbackId?: string) {
+  return exerciseSchema.safeParse(normalizeExerciseInput(raw, fallbackId))
+}
+
 export const exerciseAnswerSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('multiple_choice'),
