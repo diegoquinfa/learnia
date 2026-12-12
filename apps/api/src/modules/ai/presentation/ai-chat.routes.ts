@@ -3,6 +3,7 @@ import {
   DomainError,
   ERROR_CODES,
   TUTOR_FOCUS_HEADER,
+  tutorActivityModeSchema,
   tutorFocusSchema,
 } from '@learnia/domain'
 import {
@@ -45,6 +46,7 @@ export const aiChatBodySchema = z
     messages: z.array(aiChatMessageSchema).min(1).max(100),
     mode: z.enum(['tutor', 'author']).default('tutor'),
     tutorStyle: z.enum(['socratic', 'qa']).default('socratic'),
+    activityMode: tutorActivityModeSchema.default('chat'),
     courseId: z.string().min(1).optional(),
     lessonId: z.string().min(1).optional(),
     threadId: z.string().min(1).optional(),
@@ -166,6 +168,7 @@ export const aiChatRoutes = createOpenApiApp().openapi(
       systemPrompts: buildAiSystemPrompts({
         mode: body.mode,
         tutorStyle: body.mode === 'tutor' ? body.tutorStyle : undefined,
+        activityMode: body.mode === 'tutor' ? body.activityMode : undefined,
         courseId: body.courseId,
         lessonId: body.lessonId,
         lessonReference: lessonTurns !== null,

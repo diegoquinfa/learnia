@@ -1,5 +1,8 @@
+import type { TutorActivityMode } from '@learnia/domain'
+
 export type AiChatMode = 'tutor' | 'author'
 export type TutorStyle = 'socratic' | 'qa'
+export type { TutorActivityMode }
 
 export const IN_APP_CHAT_TOOL_NAMES: Record<AiChatMode, ReadonlySet<string>> = {
   author: new Set([
@@ -24,9 +27,33 @@ export function selectInAppChatTools<T extends { name: string }>(
   return tools.filter((tool) => allowed.has(tool.name))
 }
 
+function activityModePrompt(mode: Exclude<TutorActivityMode, 'chat'>): string {
+  const grounded =
+    'Activity mode: ' +
+    mode +
+    '. Stay grounded in the learner-visible lesson content provided for this lesson; do not invent lesson content beyond it. When you set an exercise, emit exactly one structured exercise as JSON inside a fenced practice-exercise block (```practice-exercise ... ```) matching the exercise schema: type is one of multiple_choice, gap_fill, true_false, flashcard, open_response, code_exercise, with id, concept, and the fields for that type. Code exercises are collected for feedback only and are never executed.'
+  if (mode === 'practice') {
+    return (
+      grounded +
+      ' Hints are available in practice: you may offer a hint when the learner asks or is stuck.'
+    )
+  }
+  if (mode === 'assess') {
+    return (
+      grounded +
+      ' Never reveal hints or answers before the learner submits an attempt; assess without hints, answers, or explanations until after submission.'
+    )
+  }
+  return (
+    grounded +
+    ' Review targets recall of lesson concepts: ask the learner to recall and apply them unaided first, then explain.'
+  )
+}
+
 export function buildAiSystemPrompts(params: {
   mode: AiChatMode
   tutorStyle?: TutorStyle
+  activityMode?: TutorActivityMode
   courseId?: string
   lessonId?: string
   /** The latest learner turn carries a <lesson_reference> block. */
@@ -48,6 +75,10 @@ export function buildAiSystemPrompts(params: {
     prompts.push(
       'Mode: Socratic Tutor. Help the learner understand concepts step by step using guiding questions and clear explanations. Use read tools (get_course_outline, get_lesson_content, get_my_progress) when context is needed. Never reveal quiz answer keys directly before the learner submits an attempt.',
     )
+  }
+
+  if (params.mode === 'tutor' && params.activityMode && params.activityMode !== 'chat') {
+    prompts.push(activityModePrompt(params.activityMode))
   }
 
   if (params.courseId) {

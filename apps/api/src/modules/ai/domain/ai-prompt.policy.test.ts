@@ -45,4 +45,39 @@ describe('ai-prompt.policy', () => {
     expect(qaPrompts.join('\n')).toContain('Direct Q&A')
     expect(qaPrompts.join('\n')).not.toContain('Socratic Tutor')
   })
+
+  it('keeps chat/omitted activityMode identical to Phase 1 tutor prompts', () => {
+    const baseline = buildAiSystemPrompts({ mode: 'tutor', tutorStyle: 'qa' })
+    expect(buildAiSystemPrompts({ mode: 'tutor', tutorStyle: 'qa', activityMode: 'chat' })).toEqual(
+      baseline,
+    )
+    expect(baseline.join('\n')).not.toContain('practice-exercise')
+    // Author mode ignores activityMode entirely.
+    expect(
+      buildAiSystemPrompts({ mode: 'author', activityMode: 'practice' }).join('\n'),
+    ).not.toContain('practice-exercise')
+  })
+
+  it('practice mode stays grounded, emits fenced exercise JSON, and allows hints', () => {
+    const text = buildAiSystemPrompts({ mode: 'tutor', activityMode: 'practice' }).join('\n')
+    expect(text).toContain('Activity mode: practice')
+    expect(text).toContain('learner-visible lesson content')
+    expect(text).toContain('practice-exercise')
+    expect(text).toContain('multiple_choice')
+    expect(text).toContain('code_exercise')
+    expect(text).toContain('Hints are available in practice')
+    expect(text).not.toContain('Never reveal hints')
+  })
+
+  it('assess forbids hints/answers before submission; review targets recall', () => {
+    const assess = buildAiSystemPrompts({ mode: 'tutor', activityMode: 'assess' }).join('\n')
+    expect(assess).toContain('Activity mode: assess')
+    expect(assess).toContain('Never reveal hints or answers before the learner submits')
+    expect(assess).toContain('practice-exercise')
+
+    const review = buildAiSystemPrompts({ mode: 'tutor', activityMode: 'review' }).join('\n')
+    expect(review).toContain('Activity mode: review')
+    expect(review).toContain('recall of lesson concepts')
+    expect(review).toContain('practice-exercise')
+  })
 })

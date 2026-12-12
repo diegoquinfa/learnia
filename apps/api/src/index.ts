@@ -8,6 +8,7 @@ import { courseMembersRoutes } from './modules/courses/presentation/course-membe
 import { courseRoutes } from './modules/courses/presentation/course.routes'
 import { inviteRoutes } from './modules/invites/presentation/invite.routes'
 import { learningRoutes } from './modules/learning/presentation/learning.routes'
+import { practiceRoutes } from './modules/learning/presentation/practice.routes'
 import { mcpRoutes } from './modules/mcp/presentation/mcp.routes'
 import { handleWellKnownRequest } from './modules/mcp/presentation/well-known.handler'
 import { programRoutes } from './modules/programs/presentation/program.routes'
@@ -27,6 +28,7 @@ export const api = createOpenApiApp()
   .route('/', courseContentRoutes)
   .route('/', programRoutes)
   .route('/', learningRoutes)
+  .route('/', practiceRoutes)
   .route('/', aiConfigRoutes)
   .route('/', aiChatRoutes)
   .route('/', mcpRoutes)
