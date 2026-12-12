@@ -114,5 +114,8 @@
   "learning_tutor_start_guide": "Guide me with a question",
   "learning_tutor_prompt_explain": "Explain the key ideas of the lesson “{title}”.",
   "learning_tutor_prompt_example": "Give me an example that applies the lesson “{title}”.",
-  "learning_tutor_prompt_guide": "Guide me through the lesson “{title}” one question at a time."
+  "learning_tutor_prompt_guide": "Guide me through the lesson “{title}” one question at a time.",
+  "learning_tutor_partial": "Partial answer",
+  "learning_tutor_stopped": "Stopped before the answer finished.",
+  "learning_tutor_latest": "Jump to latest"
 }
