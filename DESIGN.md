@@ -102,7 +102,8 @@ What each route holds; routes follow `docs/architecture.md`.
 ### Lesson reader
 
 - Breadcrumb ("Course / Module / Lesson N / M", see Shell: Reading mode), title in `type-title`, prose. "Mark as completed" and previous/next close the text.
-- The margin (from `xl`), top to bottom: the full course outline (current lesson in `signal`, done items `✓`), the tutor (Q&A / Socratic) and "Edit in Studio", then personal notes. The outline appears once per screen: the margin from `xl`, the breadcrumb lists below it.
+- The margin (from `xl`), top to bottom: the full course outline (current lesson in `signal`, done items `✓`), the tutor (Guide / Direct) and "Edit in Studio", then personal notes. The outline appears once per screen: the margin from `xl`, the breadcrumb lists below it.
+- The tutor opens locally with the lesson title and three starters. The composer keeps the learner's chosen style and draft when a starter sends its own prompt.
 
 ### Quiz
 

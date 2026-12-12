@@ -19,10 +19,13 @@ import {
   requestTutor,
   type TutorStyle,
 } from '../lib/tutor-request'
+import type { TutorStarter } from '../lib/tutor-starters'
+import { TutorWelcome } from './tutor-welcome'
 
 type TutorProps = {
   courseId: string
   lessonId: string
+  lessonTitle: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -48,7 +51,7 @@ export function TutorPanel({ available, ...props }: TutorProps & { available: bo
   )
 }
 
-function Tutor({ courseId, lessonId, open, onOpenChange }: TutorProps) {
+function Tutor({ courseId, lessonId, lessonTitle, open, onOpenChange }: TutorProps) {
   const queryClient = useQueryClient()
   // Beside the text on large screens (the lesson stays usable), a modal sheet below.
   const [modal, setModal] = useState(false)
@@ -79,6 +82,11 @@ function Tutor({ courseId, lessonId, open, onOpenChange }: TutorProps) {
     setInput('')
     void sendMessage(question)
   }
+  // A starter picks its style for this one turn and leaves any draft in the composer.
+  const start = (starter: TutorStarter) => {
+    if (isLoading) return
+    void sendMessage(starter.prompt, { body: { tutorStyle: starter.style } })
+  }
 
   return (
     <Sheet
@@ -97,16 +105,18 @@ function Tutor({ courseId, lessonId, open, onOpenChange }: TutorProps) {
       </SheetTrigger>
       <SheetContent
         title={m.learning_tutor()}
-        description={m.learning_tutor_intro()}
+        description={lessonTitle}
         className="max-w-none sm:max-w-sm lg:top-16"
         onInteractOutside={(event) => {
           if (!modal) event.preventDefault()
         }}
       >
-        <StyleToggle value={tutorStyle} onChange={setTutorStyle} />
         {/* Reversed column: the browser keeps the newest text in view unless the user scrolls up. */}
         <div className="flex min-h-40 flex-1 flex-col-reverse overflow-y-auto overscroll-contain">
           <div className="mb-auto flex flex-col gap-6">
+            {messages.length === 0 && !isLoading ? (
+              <TutorWelcome lessonTitle={lessonTitle} onStart={start} />
+            ) : null}
             <div aria-live="polite" aria-busy={isLoading} className="flex flex-col gap-8">
               {messages.map((message) => {
                 const text = messageText(message)
@@ -169,15 +179,18 @@ function Tutor({ courseId, lessonId, open, onOpenChange }: TutorProps) {
               />
             )}
           </Field>
-          {isLoading ? (
-            <Button variant="outline" onClick={() => stop()}>
-              {m.learning_tutor_stop()}
-            </Button>
-          ) : (
-            <Button type="submit" disabled={!input.trim()}>
-              {m.learning_tutor_send()}
-            </Button>
-          )}
+          <div className="flex items-center justify-between gap-3">
+            <StyleToggle value={tutorStyle} onChange={setTutorStyle} />
+            {isLoading ? (
+              <Button variant="outline" onClick={() => stop()}>
+                {m.learning_tutor_stop()}
+              </Button>
+            ) : (
+              <Button type="submit" disabled={!input.trim()}>
+                {m.learning_tutor_send()}
+              </Button>
+            )}
+          </div>
         </form>
       </SheetContent>
     </Sheet>
@@ -196,18 +209,19 @@ function StyleToggle({
     { id: 'qa', label: m.learning_tutor_qa() },
   ] as const
   return (
-    <fieldset className="flex flex-col gap-3">
+    <fieldset>
       <legend className="sr-only">{m.learning_tutor_style()}</legend>
-      <div className="grid grid-cols-2 border border-line-strong">
+      <div className="flex border border-line-strong">
         {options.map(({ id, label }) => (
           <label
             key={id}
-            className="flex h-11 cursor-pointer items-center justify-center text-sm text-muted-foreground transition-colors hover:text-ink has-checked:bg-surface has-checked:text-ink has-focus-visible:outline has-focus-visible:outline-signal"
+            className="flex h-9 cursor-pointer items-center px-3 text-sm text-muted-foreground transition-colors hover:text-ink has-checked:bg-surface has-checked:text-ink has-focus-visible:outline has-focus-visible:outline-signal"
           >
             <input
               type="radio"
               name="tutor-style"
               className="sr-only"
+              value={id}
               checked={value === id}
               onChange={() => onChange(id)}
             />
@@ -215,9 +229,6 @@ function StyleToggle({
           </label>
         ))}
       </div>
-      <p className="text-sm text-muted-foreground">
-        {value === 'qa' ? m.learning_tutor_qa_hint() : m.learning_tutor_socratic_hint()}
-      </p>
     </fieldset>
   )
 }

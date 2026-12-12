@@ -71,7 +71,6 @@
   "learning_notes_unsaved": "Cambios sin guardar",
   "learning_notes_leave": "No se pudo guardar tu nota. ¿Salir y perder los cambios?",
   "learning_tutor": "Tutor de IA",
-  "learning_tutor_intro": "Pregunta sobre esta lección. El tutor puede equivocarse.",
   "learning_tutor_unavailable": "El tutor integrado necesita una clave de IA.",
   "learning_tutor_connect": "Conecta tu asistente por MCP",
   "learning_tutor_input": "Tu pregunta",
@@ -106,8 +105,14 @@
   "learning_attempts_cell_correct": "Correcto",
   "learning_attempts_cell_incorrect": "Incorrecto",
   "learning_tutor_style": "Estilo del tutor",
-  "learning_tutor_socratic": "Socrático",
-  "learning_tutor_qa": "Preguntas",
-  "learning_tutor_socratic_hint": "Te guía con preguntas.",
-  "learning_tutor_qa_hint": "Responde directamente a tus preguntas."
+  "learning_tutor_socratic": "Guía",
+  "learning_tutor_qa": "Directo",
+  "learning_tutor_welcome": "¿Qué te ayudaría ahora?",
+  "learning_tutor_accuracy": "El tutor puede equivocarse.",
+  "learning_tutor_start_explain": "Explica esta lección",
+  "learning_tutor_start_example": "Dame un ejemplo",
+  "learning_tutor_start_guide": "Guíame con una pregunta",
+  "learning_tutor_prompt_explain": "Explica las ideas clave de la lección “{title}”.",
+  "learning_tutor_prompt_example": "Dame un ejemplo que aplique la lección “{title}”.",
+  "learning_tutor_prompt_guide": "Guíame por la lección “{title}” con una pregunta a la vez."
 }

@@ -81,6 +81,7 @@ function LessonPage({ courseId, lessonId }: { courseId: string; lessonId: string
               <TutorPanel
                 courseId={courseId}
                 lessonId={lessonId}
+                lessonTitle={lesson.title}
                 available={me.capabilities.hasInAppAi}
                 open={tutorOpen}
                 onOpenChange={setTutorOpen}
