@@ -43,7 +43,7 @@ const TOPIC_LABELS = new Map<string, () => string>([
 ])
 
 // Legacy records keep their raw key so nothing saved earlier becomes unreadable.
-const topicLabel = (topicKey: string) => TOPIC_LABELS.get(topicKey)?.() ?? topicKey
+export const topicLabel = (topicKey: string) => TOPIC_LABELS.get(topicKey)?.() ?? topicKey
 
 const REJECTIONS = new Map<string, () => string>([
   ['revision_conflict', m.learning_memory_error_conflict],

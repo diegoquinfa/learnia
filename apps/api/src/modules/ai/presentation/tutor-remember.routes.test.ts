@@ -74,7 +74,12 @@ const toolResult = () =>
 async function tutor() {
   const s = await setup()
   // Memory starts paused for new learners; this learner turned it on, like the user's account.
-  await s.send('/api/memory/settings', { memoryEnabled: true }, s.studentCookie, 'PATCH')
+  await s.send(
+    '/api/memory/settings',
+    { memoryEnabled: true, automaticCaptureEnabled: true },
+    s.studentCookie,
+    'PATCH',
+  )
   const ask = (content: string, threadId = crypto.randomUUID()) =>
     s.chat({
       courseId: s.course.id,
@@ -122,8 +127,6 @@ it('saves the name the learner asks it to remember, and a new conversation knows
 
 it('keeps free notes as observations and a detected preference as automatic capture', async () => {
   const t = await tutor()
-  // A preference the tutor detects on its own needs automatic capture switched on.
-  await t.send('/api/memory/settings', { automaticCaptureEnabled: true }, t.studentCookie, 'PATCH')
   const preference = 'Me gusta aprender con videojuegos'
   toolArgs = { topic: 'learning/method', content: preference, explicit: false }
   const response = await t.ask(preference)
@@ -160,12 +163,6 @@ it('respects the memory switches and the sensitive-data filter, telling the mode
   await t.ask('guardalo')
   expect(toolResult()).toContain('sensitive')
 
-  await t.send('/api/memory/settings', { automaticCaptureEnabled: false }, t.studentCookie, 'PATCH')
-  calls.length = 0
-  toolArgs = { topic: 'learning/pace', content: 'Slow and steady', explicit: false }
-  await t.ask('Prefiero aprender despacio')
-  expect(toolResult()).toContain('automatic_capture_disabled')
-
   await t.send('/api/memory/settings', { memoryEnabled: false }, t.studentCookie, 'PATCH')
   calls.length = 0
   toolArgs = { topic: 'profile/name', content: 'Diego', explicit: true }
@@ -173,6 +170,30 @@ it('respects the memory switches and the sensitive-data filter, telling the mode
   expect(toolResult()).toContain('memory_disabled')
   expect(await t.learnerMemories()).toEqual([])
 })
+
+it.each([true, false])(
+  'only proposes a memory while automatic capture is off (explicit: %s)',
+  async (explicit) => {
+    const t = await tutor()
+    await t.send(
+      '/api/memory/settings',
+      { automaticCaptureEnabled: false },
+      t.studentCookie,
+      'PATCH',
+    )
+    toolArgs = { topic: 'learning/pace', content: 'Slow and steady', explicit }
+    await t.ask('Prefiero aprender despacio')
+    expect(toolResult()).toContain('confirmation_required')
+    expect(toolResult()).toContain('Slow and steady')
+    expect(await t.learnerMemories()).toEqual([])
+
+    calls.length = 0
+    toolArgs = { topic: 'learning/note', content: 'my password is hunter2', explicit }
+    await t.ask('guardalo')
+    expect(toolResult()).toContain('sensitive')
+    expect(toolResult()).not.toContain('proposal')
+  },
+)
 
 it('offers the tool to the lesson tutor only: never to author mode or the MCP catalog', async () => {
   const t = await tutor()

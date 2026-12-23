@@ -203,6 +203,8 @@
   "learning_memory_paused": "La memoria está pausada. La tutoría sigue funcionando y las memorias guardadas permanecen visibles abajo.",
   "learning_memory_automatic_capture": "Guardar automáticamente",
   "learning_memory_automatic_hint": "Guarda las preferencias duraderas que mencionas al conversar. Si está apagado, el tutor pregunta antes de guardar.",
+  "learning_memory_proposal_save": "Guardar",
+  "learning_memory_proposal_saved": "Guardado en tu memoria.",
   "learning_memory_recall": "Usar memorias al responder",
   "learning_memory_scope": "Alcance de la memoria",
   "learning_memory_this_course": "Este curso",

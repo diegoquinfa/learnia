@@ -16,6 +16,7 @@ import { Button } from '#/shared/ui/button'
 import { Sheet, SheetContent, SheetTrigger } from '#/shared/ui/dialog'
 import { Markdown } from '#/shared/ui/markdown'
 import { learningKeys } from '../api/learning.keys'
+import { memoryProposals } from '../lib/memory-proposal'
 import { messageText, requestTutor, tutorSource, type TutorStyle } from '../lib/tutor-request'
 import { focusLabel, sameFocus } from '../lib/tutor-focus'
 import { buildPracticeEventId, parsePracticeExercises, segmentsText } from '../lib/tutor-practice'
@@ -31,6 +32,7 @@ import {
   TutorPracticeExercise,
   TutorSavedFlashcards,
 } from './tutor-practice-exercise'
+import { TutorMemoryProposal } from './tutor-memory-proposal'
 import { focusText, isFocusError, PassageUsed } from './tutor-source'
 import type { TutorHistoryItem } from '../api/tutor-thread.queries'
 import { ContinuedConversation } from './tutor-history-sheet'
@@ -314,7 +316,8 @@ function Tutor({
             <div aria-live="polite" aria-busy={isLoading} className="flex flex-col gap-6">
               {messages.map((message, index) => {
                 const text = messageText(message)
-                if (!text) return null
+                const proposals = memoryProposals(message.parts)
+                if (!text && proposals.length === 0) return null
                 if (message.role === 'user') {
                   const focus = turnFocus.get(message.id)
                   return (
@@ -380,6 +383,9 @@ function Tutor({
                         />
                       ),
                     )}
+                    {proposals.map((proposal) => (
+                      <TutorMemoryProposal key={proposal.id} proposal={proposal} />
+                    ))}
                     {plain ? (
                       <SaveToNotesButton
                         courseId={courseId}

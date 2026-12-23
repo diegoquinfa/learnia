@@ -15,7 +15,7 @@ Out of scope: AI/memory module reorganization, sensitive-data filter, unused sta
 ## Tasks
 - [x] T0 (S1): compacted prompts — inline — da67fc0; native review approved (review-f1d784dffc8fc570), 4 informational findings
 - [x] T1 (S2): capture switch — inline — RED 2 vs 3 toggles, GREEN web learning 227/227
-- [ ] T2 (S3): proposal with save button — inline
+- [x] T2 (S3): proposal with save button — inline — RED 2 API tests, GREEN 522/522; Risk item 2
 - [ ] T3 (S4): complete forget — inline
 - [ ] T4 (S5): expiry and event key — inline
 - [ ] T5 (S6): races — inline

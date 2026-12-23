@@ -1,4 +1,5 @@
 import type { D1Binding } from '@learnia/db'
+import { evaluateMemoryCandidate } from '@learnia/domain'
 import { toolDefinition } from '@tanstack/ai'
 import { z } from 'zod'
 import { createMemoryService, type MemoryActor } from '../../memory/application/memory.service'
@@ -27,6 +28,8 @@ const rememberInputSchema = z.object({
 /**
  * The in-app tutor's only write: the learner's own memory, through the same service, settings
  * and sensitive-data policy as the memory panel. Refusals return a reason instead of throwing.
+ * With automatic capture off nothing is written: the model's `explicit` is not consent, so the
+ * learner gets a proposal to confirm in the chat.
  */
 export function createRememberTool(params: {
   binding: D1Binding
@@ -42,12 +45,26 @@ export function createRememberTool(params: {
     const parsed = rememberInputSchema.safeParse(rawInput)
     if (!parsed.success) return { saved: false, reason: 'invalid_memory' }
     const { topic, content, explicit } = parsed.data
+    const memory = createMemoryService(params.binding)
+    const candidate = {
+      scope: 'learner',
+      kind: topic === NOTE_TOPIC ? 'observation' : 'preference',
+      topicKey: topic,
+      content,
+    } as const
     try {
-      const { record } = await createMemoryService(params.binding).remember(params.actor, {
-        scope: 'learner',
-        kind: topic === NOTE_TOPIC ? 'observation' : 'preference',
-        topicKey: topic,
-        content,
+      const settings = await memory.getSettings(params.actor)
+      if (settings.memoryEnabled && !settings.automaticCaptureEnabled) {
+        const decision = evaluateMemoryCandidate(
+          { ...candidate, userId: params.actor.id, captureMode: 'confirmed' },
+          settings,
+        )
+        return decision.action === 'reject'
+          ? { saved: false, reason: decision.reason }
+          : { saved: false, reason: 'confirmation_required', proposal: { topic, content } }
+      }
+      const { record } = await memory.remember(params.actor, {
+        ...candidate,
         captureMode: explicit ? 'confirmed' : 'automatic',
         // A retried turn saves once.
         sourceEventId: `tutor:${params.threadId}:${topic}:${content}`.slice(0, 256),
