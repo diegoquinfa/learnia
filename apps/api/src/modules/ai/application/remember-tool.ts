@@ -25,6 +25,13 @@ const rememberInputSchema = z.object({
   explicit: z.boolean(),
 })
 
+/** Hashed, so long or colon-bearing parts never collide inside the 256-character key. */
+async function eventKey(...parts: string[]) {
+  const bytes = new TextEncoder().encode(JSON.stringify(parts))
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  return `tutor:${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')}`
+}
+
 /**
  * The in-app tutor's only write: the learner's own memory, through the same service, settings
  * and sensitive-data policy as the memory panel. Refusals return a reason instead of throwing.
@@ -67,7 +74,7 @@ export function createRememberTool(params: {
         ...candidate,
         captureMode: explicit ? 'confirmed' : 'automatic',
         // A retried turn saves once.
-        sourceEventId: `tutor:${params.threadId}:${topic}:${content}`.slice(0, 256),
+        sourceEventId: await eventKey(params.threadId, topic, content),
       })
       return { saved: true, topic: record.topicKey, content: record.content }
     } catch (error) {

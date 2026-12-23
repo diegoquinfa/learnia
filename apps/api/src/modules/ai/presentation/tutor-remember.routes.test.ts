@@ -221,6 +221,31 @@ it('drops conversation summaries when a memory is forgotten', async () => {
   expect(left.results).toEqual([{ summary: null }])
 })
 
+it('saves two long notes that only differ at the end', async () => {
+  const t = await tutor()
+  const prefix = 'likes long explanations '.repeat(12)
+  const threadId = crypto.randomUUID()
+  for (const ending of ['about verbs', 'about nouns']) {
+    toolArgs = { topic: 'learning/note', content: prefix + ending, explicit: true }
+    await t.ask('guardalo', threadId)
+  }
+  expect(await t.learnerMemories()).toHaveLength(2)
+})
+
+it.each(['Fast', 'Slow'])('never revives a past expiry when saving %s again', async (content) => {
+  const t = await tutor()
+  const save = async (body: object) =>
+    (await (
+      await t.send(
+        '/api/memory',
+        { scope: 'learner', kind: 'preference', topicKey: 'learning/pace', ...body },
+        t.studentCookie,
+      )
+    ).json()) as { expiresAt: string | null }
+  await save({ content: 'Slow', expiresAt: '2000-01-01T00:00:00.000Z' })
+  expect((await save({ content })).expiresAt).toBeNull()
+})
+
 it('offers the tool to the lesson tutor only: never to author mode or the MCP catalog', async () => {
   const t = await tutor()
   await t.ask('Hola')

@@ -140,10 +140,11 @@ export function createMemoryService(binding: D1Binding) {
           candidate.topicKey,
         )
         if (existing) {
+          const expired = existing.expiresAt !== null && existing.expiresAt <= now
           if (candidate.expectedRevision !== undefined) {
             checkRevision(existing, candidate.expectedRevision)
           }
-          if (existing.content === candidate.content) {
+          if (existing.content === candidate.content && !expired) {
             if (
               candidate.sourceEventId &&
               !(await repo.acknowledge(existing, candidate.sourceEventId))
@@ -163,7 +164,7 @@ export function createMemoryService(binding: D1Binding) {
                 content: candidate.content,
                 lessonId,
                 captureMode: candidate.captureMode,
-                expiresAt: candidate.expiresAt ?? existing.expiresAt,
+                expiresAt: candidate.expiresAt ?? (expired ? null : existing.expiresAt),
                 status: 'active',
               },
               action: 'updated',
