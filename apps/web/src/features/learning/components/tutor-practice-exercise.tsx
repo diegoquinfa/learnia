@@ -7,6 +7,7 @@ import {
 } from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { BookmarkPlusIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import {
   appendLessonNote,
@@ -77,12 +78,14 @@ export function SaveToNotesButton({
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button
-        variant="outline"
+        variant="ghost"
         size="sm"
+        className="-ml-2 px-2 text-muted-foreground hover:text-ink"
         disabled={pending || saved}
         aria-busy={pending}
         onClick={save}
       >
+        <BookmarkPlusIcon aria-hidden />
         {m.learning_tutor_practice_save_note()}
       </Button>
       {saved ? (

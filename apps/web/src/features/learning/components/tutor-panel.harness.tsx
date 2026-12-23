@@ -89,7 +89,12 @@ afterEach(() => {
 export function nodes(children: ReactNode): Node[] {
   return Children.toArray(children).flatMap((node) =>
     isValidElement<Node['props']>(node)
-      ? [node, ...nodes(node.props.children), ...nodes(node.props.actions as ReactNode)]
+      ? [
+          node,
+          ...nodes(node.props.children),
+          ...nodes(node.props.actions as ReactNode),
+          ...nodes(node.props.footer as ReactNode),
+        ]
       : [],
   )
 }
@@ -119,6 +124,9 @@ const OWN = new Set([
   'TutorTurnStatus',
 ])
 
+const offers = (node: Node, id: string) =>
+  (node.props.options as { value: string }[] | undefined)?.some(({ value }) => value === id)
+
 type PanelProps = Parameters<typeof TutorPanel>[0]
 
 /** Renders the available tutor, expanding its own child components, then runs effects. */
@@ -141,7 +149,12 @@ export function render(props: Partial<PanelProps> = {}) {
     }
     const { children: nested, actions } = node.props
     // Panel header controls (SheetContent `actions`) are part of the panel too.
-    const header = actions === undefined ? {} : { actions: expand(actions as ReactNode) }
+    const header = {
+      ...(actions === undefined ? {} : { actions: expand(actions as ReactNode) }),
+      ...(node.props.footer === undefined
+        ? {}
+        : { footer: expand(node.props.footer as ReactNode) }),
+    }
     // Leave render-prop children (Field) callable.
     if (typeof nested === 'function' || nested === undefined) {
       return { ...node, props: { ...node.props, ...header } } as Node
@@ -181,8 +194,19 @@ export function render(props: Partial<PanelProps> = {}) {
             (node.props.copy as { confirm: string }).confirm === label,
         )!.props.onConfirm as () => Promise<unknown>
       )(),
-    style: (id: string) =>
-      all.find((node) => node.props.type === 'radio' && node.props.value === id)!,
+    // A mode or style choice, read from the select that offers it.
+    style: (id: string) => {
+      const select = all.find((node) => offers(node, id))!.props
+      return {
+        props: {
+          checked: select.value === id,
+          onChange: () => (select.onValueChange as (value: string) => void)(id),
+        },
+      }
+    },
+    choices: all.flatMap((node) =>
+      ((node.props.options as { label: string }[] | undefined) ?? []).map(({ label }) => label),
+    ),
     scroll: (element: object) =>
       (
         all.find((node) => typeof node.props.onScroll === 'function')!.props.onScroll as (

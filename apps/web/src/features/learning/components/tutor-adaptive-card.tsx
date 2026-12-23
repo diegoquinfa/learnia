@@ -6,15 +6,11 @@ import type {
 } from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckIcon } from 'lucide-react'
+import { CheckIcon, ChevronRightIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '#/shared/ui/button'
 import { InlineError } from '#/shared/ui/feedback'
-import {
-  adaptPlanQuery,
-  restoreAdaptConcept,
-  skipAdaptConcept,
-} from '../api/adapt.queries'
+import { adaptPlanQuery, restoreAdaptConcept, skipAdaptConcept } from '../api/adapt.queries'
 
 const DIFFICULTY: Record<DifficultyTier, () => string> = {
   foundational: () => m.learning_tutor_adapt_difficulty_foundational(),
@@ -59,31 +55,40 @@ export function TutorAdaptiveCardView({
     <div className="flex flex-col gap-3">
       {error ? <InlineError error={error} onRetry={onRetry} /> : null}
       {started ? null : plan && next ? (
-        <section aria-label={m.learning_tutor_adapt_title()} className="flex flex-col gap-2 border border-line px-3 py-2.5">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h3 className="label-mono text-muted-foreground">{m.learning_tutor_adapt_title()}</h3>
+        // Folded to one line: the conversation keeps the room until the learner wants it.
+        <details className="group border-y border-line">
+          <summary className="flex cursor-pointer list-none items-center gap-2 py-2 outline-none focus-visible:outline focus-visible:outline-signal">
+            <ChevronRightIcon
+              aria-hidden
+              className="size-3 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
+            />
+            <h3 className="label-mono shrink-0 text-muted-foreground">
+              {m.learning_tutor_adapt_title()}
+            </h3>
+            <span className="min-w-0 truncate text-sm text-soft">{next.concept}</span>
+          </summary>
+          <div className="flex flex-col items-start gap-2 pb-3">
             <span className="label-mono border border-line-strong px-2 py-0.5 text-muted-foreground">
               {DIFFICULTY[next.difficulty]()}
             </span>
+            <p className="text-sm text-muted-foreground">{REASONS[next.reasonCode]()}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" disabled={disabled} onClick={() => handlers.onStart(next)}>
+                {next.kind === 'diagnostic'
+                  ? m.learning_tutor_adapt_start_diagnostic()
+                  : m.learning_tutor_adapt_start_review()}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={disabled}
+                onClick={() => handlers.onSkip(next.concept)}
+              >
+                {m.learning_tutor_adapt_skip()}
+              </Button>
+            </div>
           </div>
-          <p className="text-base text-ink">{next.concept}</p>
-          <p className="text-sm text-muted-foreground">{REASONS[next.reasonCode]()}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={disabled} onClick={() => handlers.onStart(next)}>
-              {next.kind === 'diagnostic'
-                ? m.learning_tutor_adapt_start_diagnostic()
-                : m.learning_tutor_adapt_start_review()}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              onClick={() => handlers.onSkip(next.concept)}
-            >
-              {m.learning_tutor_adapt_skip()}
-            </Button>
-          </div>
-        </section>
+        </details>
       ) : plan && plan.hasSufficientEvidence ? (
         <section
           aria-label={m.learning_tutor_adapt_caught_up()}
@@ -91,14 +96,14 @@ export function TutorAdaptiveCardView({
         >
           <CheckIcon aria-hidden className="size-4 shrink-0 text-correct" />
           <h3 className="text-soft">{m.learning_tutor_adapt_caught_up()}</h3>
-          <p className="truncate text-muted-foreground">{m.learning_tutor_adapt_caught_up_note()}</p>
+          <p className="truncate text-muted-foreground">
+            {m.learning_tutor_adapt_caught_up_note()}
+          </p>
         </section>
       ) : plan ? (
         <section aria-label={m.learning_tutor_adapt_title()} className="flex flex-col gap-1">
           <h3 className="label-mono text-muted-foreground">{m.learning_tutor_adapt_title()}</h3>
-          <p className="text-sm text-muted-foreground">
-            {REASONS.insufficient_evidence()}
-          </p>
+          <p className="text-sm text-muted-foreground">{REASONS.insufficient_evidence()}</p>
         </section>
       ) : null}
       {plan && plan.skippedItems.length > 0 ? (
@@ -168,7 +173,9 @@ export function TutorAdaptiveCard({
             : m.learning_tutor_adapt_prompt_review({ concept: next.concept }),
         )
       }}
-      onSkip={(concept) => void run(() => skipAdaptConcept(queryClient, courseId, { concept, lessonId }))}
+      onSkip={(concept) =>
+        void run(() => skipAdaptConcept(queryClient, courseId, { concept, lessonId }))
+      }
       onRestore={(concept) =>
         void run(() => restoreAdaptConcept(queryClient, courseId, { concept, lessonId }))
       }

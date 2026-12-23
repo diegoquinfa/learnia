@@ -42,7 +42,8 @@ beforeEach(() => {
 
 it('offers Chat, Practice, Assess and Review, forwarding the chosen mode', () => {
   const view = render()
-  for (const label of ['Chat', 'Practice', 'Assess', 'Review']) expect(view.copy).toContain(label)
+  for (const label of ['Chat', 'Practice', 'Assess', 'Review'])
+    expect(view.choices).toContain(label)
   expect(view.style('chat').props.checked).toBe(true)
   ;(view.style('practice').props.onChange as () => void)()
   const after = render()
