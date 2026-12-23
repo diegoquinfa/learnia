@@ -272,3 +272,70 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* The lesson editor (Milkdown Crepe), painted with our tokens. */
+.lesson-editor .milkdown {
+  --crepe-color-background: var(--color-raised);
+  --crepe-color-on-background: var(--color-ink);
+  --crepe-color-surface: var(--color-raised);
+  --crepe-color-surface-low: var(--color-surface);
+  --crepe-color-on-surface: var(--color-ink);
+  --crepe-color-on-surface-variant: var(--color-muted-foreground);
+  --crepe-color-outline: var(--color-muted-foreground);
+  --crepe-color-primary: var(--color-signal);
+  --crepe-color-secondary: var(--color-surface);
+  --crepe-color-on-secondary: var(--color-ink);
+  --crepe-color-inverse: var(--color-ink);
+  --crepe-color-on-inverse: var(--color-canvas);
+  --crepe-color-inline-code: var(--color-ink);
+  --crepe-color-error: var(--color-destructive);
+  --crepe-color-hover: var(--color-surface);
+  --crepe-color-selected: var(--color-line-strong);
+  --crepe-color-inline-area: var(--color-surface);
+  --crepe-font-title: var(--font-sans);
+  --crepe-font-default: var(--font-sans);
+  --crepe-font-code: var(--font-mono);
+  --crepe-shadow-1: none;
+  --crepe-shadow-2: none;
+  position: relative;
+  border: 1px solid var(--color-line-strong);
+}
+
+.lesson-editor .milkdown:focus-within {
+  border-color: var(--color-signal);
+}
+
+/* Room on the left for the add and drag handles. */
+.lesson-editor .milkdown .ProseMirror {
+  box-sizing: content-box;
+  min-height: 24rem;
+  padding: 1.5rem 1rem 1.5rem 6rem;
+  outline: none;
+}
+
+/* One row per item, spaced like the reader's lists. */
+.lesson-editor .milkdown .milkdown-list-item-block p {
+  margin-block: 0.25em;
+}
+
+/* Square corners (DESIGN.md) on every menu and control Crepe draws. */
+.lesson-editor .milkdown * {
+  border-radius: 0;
+}
+
+/* Floating menus go over the sticky top bar (z-30). */
+.lesson-editor .milkdown-toolbar,
+.lesson-editor .milkdown-slash-menu {
+  z-index: 40;
+}
+
+/* Phones: no add/drag handles (they need a pointer), so the text gets the width back. */
+@media (width < 48rem) {
+  .lesson-editor .milkdown .ProseMirror {
+    padding-inline: 1rem;
+  }
+
+  .lesson-editor .milkdown-block-handle {
+    display: none;
+  }
+}
