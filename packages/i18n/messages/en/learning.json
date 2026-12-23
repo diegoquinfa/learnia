@@ -205,6 +205,8 @@
   "learning_memory_automatic_hint": "Saves lasting preferences you mention while chatting. When off, the tutor asks before saving.",
   "learning_memory_proposal_save": "Save memory",
   "learning_memory_proposal_saved": "Saved to your memory.",
+  "learning_memory_forgotten_history": "Forgotten. Past conversations may still mention it.",
+  "learning_memory_history_deleted": "This lesson's history was deleted.",
   "learning_memory_recall": "Use memories when answering",
   "learning_memory_scope": "Memory scope",
   "learning_memory_this_course": "This course",

@@ -28,6 +28,7 @@ import {
   type MemorySettingsResponse,
   type UpdateMemorySettingsInput,
 } from '../api/memory.queries'
+import { TutorMemoryForgotten } from './tutor-memory-forgotten'
 
 export type MemoryScopeView = 'course' | 'learner'
 
@@ -344,10 +345,17 @@ export function TutorMemoryControls({
   )
 }
 
-export function TutorMemorySheet({ courseId }: { courseId: string }) {
+export function TutorMemorySheet({
+  courseId,
+  onDeleteHistory,
+}: {
+  courseId: string
+  onDeleteHistory: () => Promise<void>
+}) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<unknown>(undefined)
+  const [forgot, setForgot] = useState(false)
   const settings = useQuery({ ...memorySettingsQuery(), enabled: open })
   const course = useQuery({ ...memoriesQuery({ scope: 'course', courseId }), enabled: open })
   const learner = useQuery({ ...memoriesQuery({ scope: 'learner' }), enabled: open })
@@ -378,6 +386,7 @@ export function TutorMemorySheet({ courseId }: { courseId: string }) {
         </Button>
       </SheetTrigger>
       <SheetContent title={m.learning_tutor_memory()} description={m.learning_memory_description()}>
+        {forgot ? <TutorMemoryForgotten onDeleteHistory={onDeleteHistory} /> : null}
         <TutorMemoryControls
           courseId={courseId}
           settings={settings.data}
@@ -399,8 +408,18 @@ export function TutorMemorySheet({ courseId }: { courseId: string }) {
               undoMemory(queryClient, record.id, { expectedRevision: record.revision }),
             )
           }
-          onForget={(record) => void run(() => forgetMemory(queryClient, record.id))}
-          onClearCourse={() => void run(() => clearCourseMemories(queryClient, courseId))}
+          onForget={(record) =>
+            void run(async () => {
+              await forgetMemory(queryClient, record.id)
+              setForgot(true)
+            })
+          }
+          onClearCourse={() =>
+            void run(async () => {
+              await clearCourseMemories(queryClient, courseId)
+              setForgot(true)
+            })
+          }
         />
       </SheetContent>
     </Sheet>

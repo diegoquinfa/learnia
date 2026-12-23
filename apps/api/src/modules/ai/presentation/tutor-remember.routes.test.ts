@@ -98,6 +98,7 @@ async function tutor() {
           kind: string
           scope: string
           captureMode: string
+          id: string
         }[]
       }
     ).memories
@@ -194,6 +195,31 @@ it.each([true, false])(
     expect(toolResult()).not.toContain('proposal')
   },
 )
+
+it('drops conversation summaries when a memory is forgotten', async () => {
+  const t = await tutor()
+  toolArgs = { topic: 'profile/name', content: 'Diego', explicit: true }
+  await t.ask('guardalo')
+  const [memory] = await t.learnerMemories()
+  const db = t.env.DB!
+  const { id: userId } = (await db
+    .prepare('SELECT user_id AS id FROM memories')
+    .first<{ id: string }>())!
+  await db
+    .prepare(
+      `INSERT INTO tutor_threads (id, user_id, course_id, lesson_id, status, title, summary, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'archived', 't', 'Learner is Diego', 0, 0)`,
+    )
+    .bind(crypto.randomUUID(), userId, t.course.id, t.lesson.id)
+    .run()
+
+  await t.send(`/api/memory/${memory!.id}`, undefined, t.studentCookie, 'DELETE')
+
+  const left = await db
+    .prepare('SELECT summary FROM tutor_threads')
+    .all<{ summary: string | null }>()
+  expect(left.results).toEqual([{ summary: null }])
+})
 
 it('offers the tool to the lesson tutor only: never to author mode or the MCP catalog', async () => {
   const t = await tutor()

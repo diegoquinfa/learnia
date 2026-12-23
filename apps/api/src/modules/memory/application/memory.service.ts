@@ -16,6 +16,7 @@ import { assertCanReadCourse } from '../../courses/domain/course.policy'
 import { createCourseRepository } from '../../courses/infrastructure/course.repository'
 import { createLearningRepository } from '../../learning/infrastructure/learning.repository'
 import { createMemoryRepository } from '../infrastructure/memory.repository'
+import { createTutorThreadRepository } from '../infrastructure/tutor-thread.repository'
 
 export type MemoryActor = { id: string; instanceRole: InstanceRole }
 
@@ -40,6 +41,7 @@ function checkRevision(record: MemoryRecord, expectedRevision: number) {
 export function createMemoryService(binding: D1Binding) {
   const repo = createMemoryRepository(binding)
   const courseRepo = createCourseRepository(binding)
+  const threadRepo = createTutorThreadRepository(binding)
   const learningRepo = createLearningRepository(binding)
 
   async function assertCourseAccess(actor: MemoryActor, courseId: string) {
@@ -282,12 +284,16 @@ export function createMemoryService(binding: D1Binding) {
 
     async forget(actor: MemoryActor, id: string): Promise<boolean> {
       await ownedRecord(actor, id)
-      return repo.deleteById(actor.id, id)
+      const deleted = await repo.deleteById(actor.id, id)
+      await threadRepo.clearSummaries(actor.id)
+      return deleted
     },
 
     async clearCourse(actor: MemoryActor, courseId: string): Promise<number> {
       await assertCourseAccess(actor, courseId)
-      return repo.clearCourse(actor.id, courseId)
+      const cleared = await repo.clearCourse(actor.id, courseId)
+      await threadRepo.clearSummaries(actor.id)
+      return cleared
     },
 
     async recall(params: {

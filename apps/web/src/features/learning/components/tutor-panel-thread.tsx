@@ -79,7 +79,7 @@ export function TutorThreadControls({
           onContinue(item)
         }}
       />
-      <TutorMemorySheet courseId={courseId} />
+      <TutorMemorySheet courseId={courseId} onDeleteHistory={thread.deleteHistory} />
       <ConfirmDialog
         destructive
         trigger={

@@ -318,6 +318,14 @@ export function createTutorThreadRepository(binding: D1Binding) {
     },
 
     /**
+     * Drops every summary of this learner after a memory is forgotten, so none carries it on.
+     * Threads with messages summarize again; inherited summaries have nothing to rebuild from.
+     */
+    async clearSummaries(userId: string) {
+      await db.update(T).set({ summary: null }).where(eq(T.userId, userId))
+    },
+
+    /**
      * Earlier conversations in this lesson, latest archived first, each with its opening
      * question. Empty retired rows (resets with no turns, deleted history) are not listed.
      */

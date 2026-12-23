@@ -16,7 +16,7 @@ Out of scope: AI/memory module reorganization, sensitive-data filter, unused sta
 - [x] T0 (S1): compacted prompts — inline — da67fc0; native review approved (review-f1d784dffc8fc570), 4 informational findings
 - [x] T1 (S2): capture switch — inline — RED 2 vs 3 toggles, GREEN web learning 227/227
 - [x] T2 (S3): proposal with save button — inline — RED 2 API tests, GREEN 522/522; Risk item 2
-- [ ] T3 (S4): complete forget — inline
+- [x] T3 (S4): forget drops summaries and offers history deletion — inline — RED then GREEN 524/524; Risk item 1
 - [ ] T4 (S5): expiry and event key — inline
 - [ ] T5 (S6): races — inline
 - [ ] T6 (S7): note limit — inline

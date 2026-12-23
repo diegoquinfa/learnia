@@ -205,6 +205,8 @@
   "learning_memory_automatic_hint": "Guarda las preferencias duraderas que mencionas al conversar. Si está apagado, el tutor pregunta antes de guardar.",
   "learning_memory_proposal_save": "Guardar",
   "learning_memory_proposal_saved": "Guardado en tu memoria.",
+  "learning_memory_forgotten_history": "Olvidado. Las conversaciones anteriores aún pueden mencionarlo.",
+  "learning_memory_history_deleted": "El historial de esta lección se borró.",
   "learning_memory_recall": "Usar memorias al responder",
   "learning_memory_scope": "Alcance de la memoria",
   "learning_memory_this_course": "Este curso",
