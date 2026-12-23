@@ -53,6 +53,8 @@ export function LessonForm({
         await api.patch(`/courses/${courseId}/lessons/${lessonId}`, clean)
         await refresh()
         form.reset(clean)
+        // Saved over it: a draft still on offer is older than the lesson now.
+        draft.dismiss()
         setSaved(true)
       } catch (caught) {
         setError(caught)
@@ -106,7 +108,7 @@ export function LessonForm({
         onKeyDown={(event) => {
           if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
             event.preventDefault()
-            void form.handleSubmit()
+            if (!form.state.isSubmitting) void form.handleSubmit()
           }
         }}
       >

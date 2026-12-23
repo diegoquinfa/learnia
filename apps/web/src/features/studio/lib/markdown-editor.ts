@@ -12,9 +12,9 @@ import { table } from '@milkdown/crepe/feature/table'
 import { toolbar } from '@milkdown/crepe/feature/toolbar'
 import { editorViewOptionsCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/core'
 import { listenerConfigCtx } from '@milkdown/kit/plugin/listener'
-import { codeBlockSchema } from '@milkdown/kit/preset/commonmark'
+import { codeBlockSchema, remarkPreserveEmptyLinePlugin } from '@milkdown/kit/preset/commonmark'
+import { $remark } from '@milkdown/kit/utils'
 import { tags } from '@lezer/highlight'
-import { defaultHandlers } from 'mdast-util-to-markdown'
 import '@milkdown/crepe/theme/common/prosemirror.css'
 import '@milkdown/crepe/theme/common/block-edit.css'
 import '@milkdown/crepe/theme/common/code-mirror.css'
@@ -91,21 +91,38 @@ const codeBlockWithMeta = codeBlockSchema.extendSchema((previous) => (ctx) => {
   }
 })
 
-// A bare URL or email would be written as `<…>`, and the reader shows those brackets.
-const link: typeof defaultHandlers.link = Object.assign(
-  (...args: Parameters<typeof defaultHandlers.link>) => {
-    const { url, title, children } = args[0]
-    const [child] = children
-    if (!title && children.length === 1 && child?.type === 'text') {
-      const { value } = child
-      if ((/^https?:/.test(url) && url === value) || url === `mailto:${value}`) {
-        return value
-      }
-    }
-    return defaultHandlers.link(...args)
-  },
-  { peek: defaultHandlers.link.peek },
-)
+type MdNode = {
+  type: string
+  value?: string
+  children?: MdNode[]
+  position?: { start: { offset?: number } }
+}
+
+// The reader has no GFM autolink literals, so a bare URL or email stays text here too:
+// as a link it would be written in a form the reader shows differently.
+function unlinkLiterals(node: MdNode, source: string) {
+  node.children = node.children?.map((child) => {
+    unlinkLiterals(child, source)
+    if (child.type !== 'link') return child
+    const start = child.position?.start.offset
+    // Email literals carry no position; written links start with `[` or `<`.
+    const written = start !== undefined && '[<'.includes(source[start]!)
+    return written ? child : { type: 'text', value: child.children?.[0]?.value ?? '' }
+  })
+}
+
+const plainLiterals = $remark('plainLiterals', () => () => (tree, file) => {
+  unlinkLiterals(tree as MdNode, String(file.value))
+})
+
+/** Drops escapes the reader would print: it reads these URLs, emails and bold as they are. */
+const readerText = (markdown: string) =>
+  markdown
+    .replace(/(?:https?\\?:\/\/|www\\?\.)\S+|[\w.+\\-]+\\?@[\w\\.-]+/gi, (literal) =>
+      literal.replace(/\\([!-/:-@[-`{-~])/g, '$1'),
+    )
+    // `**Note:**text` is bold to the reader, though not to CommonMark.
+    .replace(/\\\*\\\*(?=\S)(.+?)(?<=\S)\\\*\\\*/g, '**$1**')
 
 export type LessonEditorConfig = Pick<CrepeBuilderConfig, 'root' | 'locale' | 'ariaLabelledBy'> & {
   markdown: string
@@ -155,20 +172,19 @@ export function createLessonEditor({
         return {
           ...options,
           rule: '-' as const,
+          // Never `<url>`: the reader would show the brackets.
+          resourceLink: true,
           handlers: {
             ...options.handlers,
-            link,
-            // The reader has no such autolinks, so it would show the backslash.
-            text: (...args: Parameters<typeof text>) =>
-              text(...args)
-                .replace(/(https?)\\:(?=\/\/)/gi, '$1:')
-                .replace(/(www)\\\./gi, '$1.')
-                .replace(/([\w+.-])\\@/g, '$1@'),
+            text: (...args: Parameters<typeof text>) => readerText(text(...args)),
           },
         }
       })
     })
     .use(codeBlockWithMeta)
+    .use(plainLiterals)
+  // It writes empty lines as `<br />`, which the reader prints.
+  void builder.editor.remove(remarkPreserveEmptyLinePlugin)
 
   // What the editor already holds is not news: echoed back as typed text, a value the form
   // pushed for one render (as it does around a save) would stick.

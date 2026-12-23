@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { editorViewCtx } from '@milkdown/kit/core'
+import { splitBlock } from '@milkdown/kit/prose/commands'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { Markdown } from '#/shared/ui/markdown'
@@ -99,5 +100,48 @@ it('does not report a value set from outside as something the author typed', asy
   editor.replace('New text\n')
   expect(editor.getMarkdown()).toBe('New text\n')
   expect(onChange).not.toHaveBeenCalled()
+  await editor.destroy()
+})
+
+it.each([
+  'https://www.youtube.com/watch?v=abc&t=10',
+  'https://x.dev/_next/a',
+  'https://es.wikipedia.org/wiki/A_(b)',
+  'https://x.dev/~me',
+])('keeps the typed URL %s whole', async (url) => {
+  const { editor } = await open('')
+  editor.editor.action((ctx) => {
+    const view = ctx.get(editorViewCtx)
+    view.dispatch(view.state.tr.insertText(`See ${url} now`))
+  })
+  expect(render(editor.getMarkdown())).toBe(render(`See ${url} now`))
+  await editor.destroy()
+})
+
+it('never shows a placeholder for an empty line', async () => {
+  const { editor } = await open('')
+  editor.editor.action((ctx) => {
+    const view = ctx.get(editorViewCtx)
+    view.dispatch(view.state.tr.insertText('one'))
+    splitBlock(view.state, view.dispatch)
+    splitBlock(view.state, view.dispatch)
+    view.dispatch(view.state.tr.insertText('two'))
+  })
+  expect(render(editor.getMarkdown())).not.toContain('&lt;br')
+  await editor.destroy()
+})
+
+it.each([
+  '[hi@x.dev](mailto:hi@x.dev) ok',
+  'pre[https://x.dev](https://x.dev)post',
+  'write to hi@x.dev or https://x.dev/a?b=1&c=2',
+  '**Nota:**texto',
+])('renders %s the same after an edit', async (source) => {
+  const { editor } = await open(`${source}\n`)
+  editor.editor.action((ctx) => {
+    const view = ctx.get(editorViewCtx)
+    view.dispatch(view.state.tr.insertText(' z', view.state.doc.content.size - 1))
+  })
+  expect(render(editor.getMarkdown())).toBe(render(`${source} z\n`))
   await editor.destroy()
 })
