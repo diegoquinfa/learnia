@@ -145,3 +145,17 @@ it.each([
   expect(render(editor.getMarkdown())).toBe(render(`${source} z\n`))
   await editor.destroy()
 })
+
+it.each([
+  '2\\*\\*3 y 4\\*\\*5',
+  'Escribe \\*\\*hola\\*\\* para negrita',
+  '**Nota:**texto, mail hi@x.dev',
+])('keeps the asterisks and bold of %s after an edit', async (source) => {
+  const { editor } = await open(`${source}\n`)
+  editor.editor.action((ctx) => {
+    const view = ctx.get(editorViewCtx)
+    view.dispatch(view.state.tr.insertText(' z', view.state.doc.content.size - 1))
+  })
+  expect(render(editor.getMarkdown())).toBe(render(`${source} z\n`))
+  await editor.destroy()
+})

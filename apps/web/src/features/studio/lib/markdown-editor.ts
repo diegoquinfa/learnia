@@ -95,34 +95,55 @@ type MdNode = {
   type: string
   value?: string
   children?: MdNode[]
-  position?: { start: { offset?: number } }
+  position?: { start: { offset?: number }; end: { offset?: number } }
 }
 
-// The reader has no GFM autolink literals, so a bare URL or email stays text here too:
-// as a link it would be written in a form the reader shows differently.
-function unlinkLiterals(node: MdNode, source: string) {
-  node.children = node.children?.map((child) => {
-    unlinkLiterals(child, source)
-    if (child.type !== 'link') return child
-    const start = child.position?.start.offset
+// Unescaped `**…**`; an escaped or literal one must stay as the author wrote it.
+const LENIENT_BOLD = /(?<!\\)\*\*(?=\S)([^\\&]+?)(?<=[^\s\\])\*\*/g
+
+/** `**Note:**text` is bold to the reader, though not to CommonMark, which leaves it as text. */
+function embolden(text: MdNode, written: string[]): MdNode[] {
+  let rest = text.value!
+  const nodes: MdNode[] = []
+  for (const literal of written) {
+    const at = rest.indexOf(literal)
+    if (at < 0) continue
+    nodes.push(
+      { type: 'text', value: rest.slice(0, at) },
+      { type: 'strong', children: [{ type: 'text', value: literal.slice(2, -2) }] },
+    )
+    rest = rest.slice(at + literal.length)
+  }
+  if (!nodes.length) return [text]
+  return [...nodes, { type: 'text', value: rest }].filter((node) => node.value !== '')
+}
+
+/** Makes the parsed tree say what the reader shows, where the two parsers differ. */
+function matchReader(node: MdNode, source: string) {
+  const { start, end } = node.position ?? {}
+  const written = source.slice(start?.offset, end?.offset).match(LENIENT_BOLD) ?? []
+  node.children = node.children?.flatMap((child) => {
+    matchReader(child, source)
+    if (child.type === 'text') return embolden(child, written)
+    // The reader has no GFM autolink literals, so a bare URL or email stays text here too:
+    // as a link it would be written in a form the reader shows differently.
+    if (child.type !== 'link') return [child]
+    const from = child.position?.start.offset
     // Email literals carry no position; written links start with `[` or `<`.
-    const written = start !== undefined && '[<'.includes(source[start]!)
-    return written ? child : { type: 'text', value: child.children?.[0]?.value ?? '' }
+    if (from !== undefined && '[<'.includes(source[from]!)) return [child]
+    return embolden({ type: 'text', value: child.children?.[0]?.value ?? '' }, written)
   })
 }
 
-const plainLiterals = $remark('plainLiterals', () => () => (tree, file) => {
-  unlinkLiterals(tree as MdNode, String(file.value))
+const readerSyntax = $remark('readerSyntax', () => () => (tree, file) => {
+  matchReader(tree as MdNode, String(file.value))
 })
 
-/** Drops escapes the reader would print: it reads these URLs, emails and bold as they are. */
+/** Drops escapes the reader would print: it reads these URLs and emails as they are. */
 const readerText = (markdown: string) =>
-  markdown
-    .replace(/(?:https?\\?:\/\/|www\\?\.)\S+|[\w.+\\-]+\\?@[\w\\.-]+/gi, (literal) =>
-      literal.replace(/\\([!-/:-@[-`{-~])/g, '$1'),
-    )
-    // `**Note:**text` is bold to the reader, though not to CommonMark.
-    .replace(/\\\*\\\*(?=\S)(.+?)(?<=\S)\\\*\\\*/g, '**$1**')
+  markdown.replace(/(?:https?\\?:\/\/|www\\?\.)\S+|[\w.+\\-]+\\?@[\w\\.-]+/gi, (literal) =>
+    literal.replace(/\\([!-/:-@[-`{-~])/g, '$1'),
+  )
 
 export type LessonEditorConfig = Pick<CrepeBuilderConfig, 'root' | 'locale' | 'ariaLabelledBy'> & {
   markdown: string
@@ -182,7 +203,7 @@ export function createLessonEditor({
       })
     })
     .use(codeBlockWithMeta)
-    .use(plainLiterals)
+    .use(readerSyntax)
   // It writes empty lines as `<br />`, which the reader prints.
   void builder.editor.remove(remarkPreserveEmptyLinePlugin)
 

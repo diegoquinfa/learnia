@@ -20,3 +20,4 @@ Delivery: ask-on-risk
 - L5 (2026-12-23): 608 tests, check-types and build pass. Editor chunk 362 kB gzip, client only. Not exercised: AI draft "use" (no key tried), block drag, screen reader. Known limit: while the restore banner is unanswered, new typing is not backed up.
 - Route: inline (one behavior, no parallel units). Risk: item 5 (new workspace dependencies).
 - L6 (2026-12-23): independent verification found B1-B5; fixed in 8dce097 and confirmed by recheck (617 tests with a 30s timeout). Status partial: the B4 fix added R1, literal `**` pairs turn bold after an edit (lib/markdown-editor.ts, readerText). Native review not started.
+- L7 (2026-12-23): user asked to fix R1. Fixed: lenient bold is now read as bold on load instead of unescaped on save. RED 2 tests, GREEN 620, types and build pass.
