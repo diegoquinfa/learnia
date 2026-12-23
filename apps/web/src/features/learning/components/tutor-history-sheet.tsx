@@ -9,7 +9,7 @@ import {
   PlayIcon,
   SparklesIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button } from '#/shared/ui/button'
 import { Sheet, SheetContent, SheetTrigger } from '#/shared/ui/dialog'
 import { InlineError, Skeleton } from '#/shared/ui/feedback'
@@ -36,9 +36,12 @@ export function TutorHistorySheet({
   courseId,
   lessonId,
   onContinue,
+  footer,
 }: {
   courseId: string
   lessonId: string
+  /** Actions over the whole history, below the list. */
+  footer?: ReactNode
   /** Continues an earlier conversation in the panel; rejects when it could not. */
   onContinue: (item: TutorHistoryItem) => Promise<void>
 }) {
@@ -123,6 +126,7 @@ export function TutorHistorySheet({
             ))}
           </ul>
         )}
+        {selected ? null : footer}
       </SheetContent>
     </Sheet>
   )

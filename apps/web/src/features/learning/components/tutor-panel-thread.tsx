@@ -32,7 +32,7 @@ export function TutorEarlierMessages({ thread }: { thread: Thread }) {
 // Compact header actions: the name stays for assistive tech, the title shows it on hover.
 const iconAction = 'size-8 text-muted-foreground hover:bg-surface hover:text-ink'
 
-/** New conversation, earlier conversations, memory and history deletion, as header icons. */
+/** New conversation, earlier conversations, and memory as header icons; history deletion sits inside the history. */
 export function TutorThreadControls({
   courseId,
   lessonId,
@@ -78,28 +78,25 @@ export function TutorThreadControls({
           await thread.continueFrom(item.id)
           onContinue(item)
         }}
+        footer={
+          <ConfirmDialog
+            destructive
+            trigger={
+              <Button variant="ghost" size="sm" className="mt-4 self-start text-muted-foreground">
+                <Trash2Icon aria-hidden />
+                {m.learning_tutor_history_delete()}
+              </Button>
+            }
+            copy={{
+              title: m.learning_tutor_history_delete_title(),
+              description: m.learning_tutor_history_delete_description(),
+              confirm: m.learning_tutor_history_delete_confirm(),
+            }}
+            onConfirm={thread.deleteHistory}
+          />
+        }
       />
       <TutorMemorySheet courseId={courseId} onDeleteHistory={thread.deleteHistory} />
-      <ConfirmDialog
-        destructive
-        trigger={
-          <Button
-            variant="ghost"
-            size="icon"
-            className={iconAction}
-            title={m.learning_tutor_history_delete()}
-          >
-            <Trash2Icon aria-hidden />
-            <span className="sr-only">{m.learning_tutor_history_delete()}</span>
-          </Button>
-        }
-        copy={{
-          title: m.learning_tutor_history_delete_title(),
-          description: m.learning_tutor_history_delete_description(),
-          confirm: m.learning_tutor_history_delete_confirm(),
-        }}
-        onConfirm={thread.deleteHistory}
-      />
     </div>
   )
 }

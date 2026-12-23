@@ -81,7 +81,6 @@ export function TutorComposer({
           </Button>
         </div>
       ) : null}
-      <TutorActivityBar value={activityMode} onChange={onActivityMode} />
       {attached ? (
         <FocusChip text={focusText(projection, attached)} onRemove={onDetach} />
       ) : viewport && focusText(projection, viewport) ? (
@@ -95,7 +94,7 @@ export function TutorComposer({
           {focusText(projection, viewport)}
         </p>
       ) : null}
-      {/* One composer box: the question, then its style and Send on a quiet footer. */}
+      {/* One composer box: the question, then its mode, style and Send on a quiet footer. */}
       <div className="flex flex-col border border-line-strong bg-surface transition-colors focus-within:border-signal hover:border-faint">
         <Field label={m.learning_tutor_input()} hideLabel>
           {(control) => (
@@ -118,7 +117,10 @@ export function TutorComposer({
           )}
         </Field>
         <div className="flex items-center justify-between gap-3 px-2 pb-2">
-          <StyleToggle value={tutorStyle} onChange={onStyle} />
+          <div className="flex min-w-0 gap-1.5">
+            <TutorActivityBar value={activityMode} onChange={onActivityMode} />
+            <StyleToggle value={tutorStyle} onChange={onStyle} />
+          </div>
           {isLoading ? (
             <Button
               variant="outline"
