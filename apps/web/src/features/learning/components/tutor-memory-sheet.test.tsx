@@ -121,14 +121,18 @@ function render(
   const buttons = all.filter((node) => node.type === Button)
   const button = (label: string) =>
     buttons.find((node) => textOf(node.props.children).startsWith(label))
-  const tabs = all.filter((node) => node.props.role === 'tab')
   return {
     all,
-    select: all.find((node) => node.type === Select),
+    select: (option: string) =>
+      all.find(
+        (node) =>
+          node.type === Select &&
+          (node.props.options as { value: string }[]).some(({ value }) => value === option),
+      ),
+    rows: all.filter((node) => node.type === 'li').map((node) => textOf(node.props.children)),
     copy: textOf(tree),
     button,
     click: (label: string) => (button(label)!.props.onClick as () => void)(),
-    tabs,
     checkboxes: all.filter((node) => node.props.type === 'checkbox'),
     textarea: all.find((node) => node.type === Textarea),
     input: all.find((node) => node.type === Input),
@@ -138,10 +142,13 @@ function render(
 const change = (node: Node, value: string) =>
   (node.props.onChange as (event: object) => void)({ target: { value } })
 
+const off = {
+  settings: { memoryEnabled: false, automaticCaptureEnabled: false, recallEnabled: true },
+}
+
 it('shows the memory, automatic capture and recall toggles with a hint, and sends each patch', () => {
   const h = handlers()
   const view = render(h)
-  expect(view.checkboxes).toHaveLength(3)
   expect(view.checkboxes.map((node) => node.props.checked)).toEqual([true, true, true])
   expect(view.copy).toContain('When off, the tutor asks before saving.')
   const patches = [
@@ -150,54 +157,48 @@ it('shows the memory, automatic capture and recall toggles with a hint, and send
     { recallEnabled: false },
   ]
   for (const [index, patch] of patches.entries()) {
-    const nodesList = render(h).checkboxes
-    ;(nodesList[index]!.props.onChange as (event: object) => void)({
+    ;(render(h).checkboxes[index]!.props.onChange as (event: object) => void)({
       target: { checked: false },
     })
     expect(h.onSettings).toHaveBeenCalledWith(patch)
   }
 })
 
-it('keeps the list visible when paused and says tutoring still works', () => {
-  const view = render(handlers(), {
-    settings: { memoryEnabled: false, automaticCaptureEnabled: false, recallEnabled: false },
-  })
-  expect(view.copy).toContain('Memory is paused. Tutoring still works')
+it('shows only the memory switch while off, says nothing is used or saved, and keeps the list', () => {
+  const view = render(handlers(), off)
+  expect(view.checkboxes).toHaveLength(1)
+  expect(view.copy).toContain('Off: the tutor does not use or save anything.')
   expect(view.copy).toContain('Use football examples.')
 })
 
-it('switches between this course and all my courses without mixing them', () => {
+it('lists every memory once, each saying where it applies', () => {
   const view = render()
-  const rows = view.all
-    .filter((node) => node.type === 'li' && textOf(node.props.children).includes('Forget'))
-    .map((node) => textOf(node.props.children))
-  expect(rows).toHaveLength(1)
-  expect(rows[0]).toContain('Use football examples.')
-  // The all-courses value appears only as the resolved preference, labelled by its source.
-  expect(view.copy).toContain(
-    'Explanation style: Explain in Spanish everywhere. — From all my courses',
-  )
-  expect(view.tabs.map((node) => textOf(node.props.children))).toEqual([
-    'This course',
-    'All my courses',
-  ])
-  expect(view.tabs[0]!.props['aria-selected']).toBe(true)
-  ;(view.tabs[1]!.props.onClick as () => void)()
-  const learner = render()
-  expect(learner.tabs[1]!.props['aria-selected']).toBe(true)
-  expect(learner.copy).toContain('Explain in Spanish everywhere.')
-  expect(learner.copy).not.toContain('Use football examples.')
+  expect(view.rows).toHaveLength(2)
+  expect(view.rows[0]).toContain('Use football examples.Study method · This course only')
+  expect(view.rows[1]).toContain('Explain in Spanish everywhere.Explanation style · All courses')
 })
 
-it('shows an empty state for an empty scope', () => {
+it('shows an empty state when nothing is saved', () => {
   const view = render(handlers(), { courseMemories: [], learnerMemories: [] })
   expect(view.copy).toContain('No memories here yet.')
 })
 
+const pick = (h: ReturnType<typeof handlers>, option: string, value = option) =>
+  (render(h).select(option)!.props.onValueChange as (value: string) => void)(value)
+
+it('keeps the add form closed until asked for', () => {
+  expect(render().input).toBeUndefined()
+  render().click('Add memory')
+  expect(render().input).toBeDefined()
+  render().click('Cancel')
+  expect(render().input).toBeUndefined()
+})
+
 it('adds a free note as an independent observation whose key never carries its content', () => {
   const h = handlers()
-  change(render(h).input!, '  Prefer exercises first.  ')
   render(h).click('Add memory')
+  change(render(h).input!, '  Prefer exercises first.  ')
+  render(h).click('Save')
   expect(h.onAdd).toHaveBeenCalledWith({
     scope: 'course',
     courseId: 'course',
@@ -207,15 +208,14 @@ it('adds a free note as an independent observation whose key never carries its c
     captureMode: 'manual',
   })
 
-  const learnerHandlers = handlers()
-  const view = render(learnerHandlers)
-  ;(view.tabs[1]!.props.onClick as () => void)()
-  change(render(learnerHandlers).input!, 'Always explain simply.')
-  render(learnerHandlers).click('Add memory')
-  expect(learnerHandlers.onAdd).toHaveBeenCalledWith(
+  render(h).click('Add memory')
+  pick(h, 'learner')
+  change(render(h).input!, 'Always explain simply.')
+  render(h).click('Save')
+  expect(h.onAdd).toHaveBeenLastCalledWith(
     expect.objectContaining({ scope: 'learner', content: 'Always explain simply.' }),
   )
-  expect(learnerHandlers.onAdd.mock.calls[0]![0]).not.toHaveProperty('courseId')
+  expect(h.onAdd.mock.lastCall![0]).not.toHaveProperty('courseId')
 })
 
 it('edits a memory inline with its current content as the draft', () => {
@@ -228,39 +228,44 @@ it('edits a memory inline with its current content as the draft', () => {
   expect(h.onEdit).toHaveBeenCalledWith(courseRecord, 'Use sport examples.')
 })
 
-it('undoes and forgets a memory with the whole record (revision lives on it)', () => {
+it('forgets a memory with the whole record', () => {
   const h = handlers()
-  render(h).click('Undo')
-  expect(h.onUndo).toHaveBeenCalledWith(courseRecord)
   render(h).click('Forget')
   expect(h.onForget).toHaveBeenCalledWith(courseRecord)
-  expect(courseRecord.revision).toBe(2)
 })
 
-it('clears this course only from the course view, leaving learner-wide memories intact', () => {
+it('goes back to the previous version from the editor, only when there is one', () => {
+  const h = handlers()
+  expect(render(h).button('Previous version')).toBeUndefined()
+  render(h).click('Edit')
+  render(h).click('Previous version')
+  expect(h.onUndo).toHaveBeenCalledWith(courseRecord)
+  expect(render(h).textarea).toBeUndefined()
+
+  const first = { courseMemories: [record({ revision: 1 })] }
+  render(h, first).click('Edit')
+  expect(render(h, first).button('Previous version')).toBeUndefined()
+})
+
+it('clears this course only when it has its own memories', () => {
   const h = handlers()
   const view = render(h)
-  expect(view.copy).toContain('Learner-wide memories stay intact.')
-  view.click('Clear this course')
+  expect(view.copy).toContain('Memories for all courses are kept.')
+  view.click('Delete this course')
   expect(h.onClearCourse).toHaveBeenCalledTimes(1)
   expect(h.onForget).not.toHaveBeenCalled()
-
-  ;(view.tabs[1]!.props.onClick as () => void)()
-  expect(render(h).button('Clear this course')).toBeUndefined()
+  expect(render(h, { courseMemories: [] }).button('Delete this course')).toBeUndefined()
 })
 
 it('exports Toggle for labelled checkboxes', () => {
   expect(typeof Toggle).toBe('function')
 })
 
-const pick = (h: ReturnType<typeof handlers>, value: string) =>
-  (render(h).select!.props.onValueChange as (value: string) => void)(value)
-
 it('saves a semantic preference under its stable key, revision-checked against the same scope', () => {
   const h = handlers()
-  const view = render(h)
+  render(h).click('Add memory')
   expect(
-    (view.select!.props.options as { value: string; label: string }[]).map((o) => o.label),
+    (render(h).select('learning/note')!.props.options as { label: string }[]).map((o) => o.label),
   ).toEqual([
     'Free note',
     'Name',
@@ -273,7 +278,7 @@ it('saves a semantic preference under its stable key, revision-checked against t
   ])
   pick(h, 'learning/pace')
   change(render(h).input!, 'One step at a time.')
-  render(h).click('Add memory')
+  render(h).click('Save')
   expect(h.onAdd).toHaveBeenLastCalledWith({
     scope: 'course',
     courseId: 'course',
@@ -283,9 +288,10 @@ it('saves a semantic preference under its stable key, revision-checked against t
     captureMode: 'manual',
   })
 
-  pick(h, 'learning/method')
-  change(render(h).input!, 'Quiz me first.')
   render(h).click('Add memory')
+  pick(h, 'learning/note', 'learning/method')
+  change(render(h).input!, 'Quiz me first.')
+  render(h).click('Save')
   expect(h.onAdd).toHaveBeenLastCalledWith(
     expect.objectContaining({ topicKey: 'learning/method', expectedRevision: 2 }),
   )
@@ -297,9 +303,8 @@ it('labels semantic topics and capture source, and keeps legacy keys visible and
   const h = handlers()
   const memories = { courseMemories: [legacy, courseRecord, automatic] }
   const view = render(h, memories)
-  expect(view.copy).toContain('Study method · Added by you')
-  expect(view.copy).toContain('Pace · Saved automatically')
-  expect(view.copy).toContain('manual-use-maps · Added by you')
+  expect(view.copy).toContain('Pace · This course only · Saved automatically')
+  expect(view.copy).toContain('manual-use-maps · This course only')
   expect(view.copy).toContain('Use maps.')
   view.click('Edit')
   const editing = render(h, memories)
@@ -309,54 +314,64 @@ it('labels semantic topics and capture source, and keeps legacy keys visible and
   expect(h.onEdit).toHaveBeenCalledWith(legacy, 'Use city maps.')
 })
 
-it('shows the course override in effect and restores the all-courses setting by forgetting it', () => {
-  const learnerStyle = record({
+it('replaces Forget on a course override with going back to the all-courses one', () => {
+  const learnerMethod = record({
     ...learnerRecord,
     topicKey: 'learning/method',
     content: 'Theory first.',
   })
   const h = handlers()
-  const view = render(h, { learnerMemories: [learnerStyle] })
-  expect(view.copy).toContain('In effect in this course')
-  expect(view.copy).toContain('Study method: Use football examples. — Set for this course')
-  view.click('Use my all-courses setting')
+  const view = render(h, { learnerMemories: [learnerMethod] })
+  expect(view.rows[1]).toContain('Study method · All courses · Replaced in this course')
+  expect(view.rows[0]).not.toContain('Forget')
+  view.click('Use the all-courses one')
   expect(h.onForget).toHaveBeenCalledWith(courseRecord)
-
-  const restored = render(handlers(), { courseMemories: [], learnerMemories: [learnerStyle] })
-  expect(restored.copy).toContain('Study method: Theory first. — From all my courses')
-  expect(restored.button('Use my all-courses setting')).toBeUndefined()
 })
 
-it('starts a course-only override from an all-courses preference', () => {
+it('changes an all-courses preference for this course only, from its own editor', () => {
   const h = handlers()
-  const view = render(h, { courseMemories: [], learnerMemories: [learnerRecord] })
-  view.click('Change for this course')
-  expect(
-    render(h, { courseMemories: [], learnerMemories: [learnerRecord] }).select!.props.value,
-  ).toBe('learning/style')
+  const memories = { courseMemories: [], learnerMemories: [learnerRecord] }
+  render(h, memories).click('Edit')
+  ;(render(h, memories).select('course')!.props.onValueChange as (value: string) => void)('course')
+  change(render(h, memories).textarea!, 'Explain in English here.')
+  render(h, memories).click('Save')
+  expect(h.onEdit).not.toHaveBeenCalled()
+  expect(h.onAdd).toHaveBeenCalledWith({
+    scope: 'course',
+    courseId: 'course',
+    kind: 'preference',
+    topicKey: 'learning/style',
+    content: 'Explain in English here.',
+    captureMode: 'manual',
+  })
+
+  render(h, memories).click('Edit')
+  change(render(h, memories).textarea!, 'Explain in Spanish.')
+  render(h, memories).click('Save')
+  expect(h.onEdit).toHaveBeenCalledWith(learnerRecord, 'Explain in Spanish.')
 })
 
-it('marks an all-courses preference overridden in this course', () => {
-  const learnerMethod = record({ ...learnerRecord, topicKey: 'learning/method' })
-  const view = render(handlers(), { learnerMemories: [learnerMethod] })
-  ;(view.tabs[1]!.props.onClick as () => void)()
-  expect(render(handlers(), { learnerMemories: [learnerMethod] }).copy).toContain(
-    'Overridden in this course',
-  )
+it('offers no course choice for notes, course memories or while memory is off', () => {
+  for (const memories of [
+    { courseMemories: [courseRecord], learnerMemories: [] },
+    {
+      courseMemories: [],
+      learnerMemories: [record({ ...learnerRecord, topicKey: 'learning/note' })],
+    },
+    { courseMemories: [], learnerMemories: [learnerRecord], ...off },
+  ]) {
+    states = []
+    render(handlers(), memories).click('Edit')
+    expect(render(handlers(), memories).select('course')).toBeUndefined()
+  }
 })
 
-it('blocks new saves while paused but keeps edit, undo, forget and clear available', () => {
-  const view = render(handlers(), {
-    settings: { memoryEnabled: false, automaticCaptureEnabled: false, recallEnabled: false },
-  })
-  change(view.input!, 'Something new.')
-  const paused = render(handlers(), {
-    settings: { memoryEnabled: false, automaticCaptureEnabled: false, recallEnabled: false },
-  })
-  expect(paused.button('Add memory')!.props.disabled).toBe(true)
-  expect(paused.copy).toContain('Turn memory on to add new memories')
-  for (const label of ['Edit', 'Undo', 'Forget', 'Clear this course']) {
-    expect(paused.button(label)!.props.disabled).toBeFalsy()
+it('blocks new saves while off but keeps edit, forget and clear available', () => {
+  const view = render(handlers(), off)
+  expect(view.button('Add memory')!.props.disabled).toBe(true)
+  expect(view.copy).toContain('Turn memory on to add new memories')
+  for (const label of ['Edit', 'Forget', 'Delete this course']) {
+    expect(view.button(label)!.props.disabled).toBeFalsy()
   }
 })
 

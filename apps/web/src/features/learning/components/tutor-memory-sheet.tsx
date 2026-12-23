@@ -1,4 +1,5 @@
 import { m } from '@learnia/i18n/messages'
+import type { MemoryScope } from '@learnia/domain'
 import { BrainIcon } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -29,8 +30,6 @@ import {
   type UpdateMemorySettingsInput,
 } from '../api/memory.queries'
 import { TutorMemoryForgotten } from './tutor-memory-forgotten'
-
-export type MemoryScopeView = 'course' | 'learner'
 
 const TOPIC_LABELS = new Map<string, () => string>([
   [NOTE_TOPIC, m.learning_memory_topic_note],
@@ -93,7 +92,7 @@ export function Toggle({
   )
 }
 
-/** Controls only (no fetching): lists stay visible even when memory is paused. */
+/** Controls only (no fetching): the list stays visible even when memory is off. */
 export function TutorMemoryControls({
   courseId,
   settings,
@@ -108,18 +107,36 @@ export function TutorMemoryControls({
   learnerMemories: readonly MemoryRecordResponse[]
   error?: unknown
 }) {
-  const [view, setView] = useState<MemoryScopeView>('course')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
-  const [newContent, setNewContent] = useState('')
+  const [editScope, setEditScope] = useState<MemoryScope>('learner')
+  const [adding, setAdding] = useState(false)
+  const [addScope, setAddScope] = useState<MemoryScope>('course')
   const [topic, setTopic] = useState<string>(NOTE_TOPIC)
-  const memories = view === 'course' ? courseMemories : learnerMemories
-  const paused = settings !== undefined && !settings.memoryEnabled
-  const effective = effectivePreferences([...courseMemories, ...learnerMemories], courseId)
-  const overridden = new Set(effective.filter((e) => e.source === 'course').map((e) => e.topicKey))
+  const [newContent, setNewContent] = useState('')
+  const memories = [...courseMemories, ...learnerMemories]
+  const enabled = settings?.memoryEnabled ?? false
+  const paused = settings !== undefined && !enabled
+  const overridden = new Set(
+    effectivePreferences(memories, courseId)
+      .filter((entry) => entry.source === 'course')
+      .map((entry) => entry.topicKey),
+  )
   const learnerTopics = new Set(
     learnerMemories.filter((r) => r.kind === 'preference').map((r) => r.topicKey),
   )
+  const scopes = [
+    { value: 'course' as const, label: m.learning_memory_this_course() },
+    { value: 'learner' as const, label: m.learning_memory_all_courses() },
+  ]
+
+  // An all-courses preference can be changed for this course alone, leaving the original.
+  const canNarrow = (record: MemoryRecordResponse) =>
+    !paused &&
+    record.scope === 'learner' &&
+    record.kind === 'preference' &&
+    (MEMORY_TOPICS as readonly string[]).includes(record.topicKey) &&
+    !overridden.has(record.topicKey)
 
   const add = () => {
     const content = newContent.trim()
@@ -127,10 +144,12 @@ export function TutorMemoryControls({
     // Same scope + topic replaces the active preference; the revision guards a concurrent change.
     const current = note
       ? undefined
-      : memories.find((r) => r.kind === 'preference' && r.topicKey === topic)
+      : (addScope === 'course' ? courseMemories : learnerMemories).find(
+          (r) => r.kind === 'preference' && r.topicKey === topic,
+        )
     handlers.onAdd({
-      scope: view,
-      ...(view === 'course' ? { courseId } : {}),
+      scope: addScope,
+      ...(addScope === 'course' ? { courseId } : {}),
       kind: note ? 'observation' : 'preference',
       topicKey: topic,
       content,
@@ -138,12 +157,22 @@ export function TutorMemoryControls({
       ...(current ? { expectedRevision: current.revision } : {}),
     })
     setNewContent('')
+    setAdding(false)
   }
 
   const saveEdit = (record: MemoryRecordResponse) => {
     const content = draft.trim()
     if (!content) return
-    handlers.onEdit(record, content)
+    if (editScope === 'course' && canNarrow(record)) {
+      handlers.onAdd({
+        scope: 'course',
+        courseId,
+        kind: 'preference',
+        topicKey: record.topicKey,
+        content,
+        captureMode: 'manual',
+      })
+    } else handlers.onEdit(record, content)
     setEditingId(null)
   }
 
@@ -152,189 +181,186 @@ export function TutorMemoryControls({
       <div className="flex flex-col gap-3">
         <Toggle
           label={m.learning_memory_enabled()}
-          checked={settings?.memoryEnabled ?? false}
+          checked={enabled}
           onChange={(memoryEnabled) => handlers.onSettings({ memoryEnabled })}
         />
-        <Toggle
-          label={m.learning_memory_automatic_capture()}
-          checked={settings?.automaticCaptureEnabled ?? false}
-          onChange={(automaticCaptureEnabled) => handlers.onSettings({ automaticCaptureEnabled })}
-        />
-        <p className="text-sm text-muted-foreground">{m.learning_memory_automatic_hint()}</p>
-        <Toggle
-          label={m.learning_memory_recall()}
-          checked={settings?.recallEnabled ?? false}
-          onChange={(recallEnabled) => handlers.onSettings({ recallEnabled })}
-        />
-        {paused ? (
-          <p className="text-sm text-muted-foreground">{m.learning_memory_paused()}</p>
+        {paused ? <p className="text-sm text-muted-foreground">{m.learning_memory_off()}</p> : null}
+        {enabled ? (
+          <div className="flex flex-col gap-3 border-l border-line pl-3">
+            <Toggle
+              label={m.learning_memory_automatic_capture()}
+              checked={settings?.automaticCaptureEnabled ?? false}
+              onChange={(automaticCaptureEnabled) =>
+                handlers.onSettings({ automaticCaptureEnabled })
+              }
+            />
+            <p className="text-sm text-muted-foreground">{m.learning_memory_automatic_hint()}</p>
+            <Toggle
+              label={m.learning_memory_recall()}
+              checked={settings?.recallEnabled ?? false}
+              onChange={(recallEnabled) => handlers.onSettings({ recallEnabled })}
+            />
+          </div>
         ) : null}
-        <p className="text-sm text-muted-foreground">{m.learning_memory_disclosure()}</p>
       </div>
       {error ? <MemoryError error={error} /> : null}
-      {view === 'course' && effective.length > 0 ? (
-        <section className="flex flex-col gap-2">
-          <h3 className="label-mono text-muted-foreground">{m.learning_memory_effective()}</h3>
+      <section className="flex flex-col gap-2">
+        <h3 className="label-mono text-muted-foreground">{m.learning_memory_list()}</h3>
+        {memories.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{m.learning_memory_empty()}</p>
+        ) : (
           <ul className={rowsClass}>
-            {effective.map((entry) => (
-              <li key={entry.topicKey} className="flex flex-col items-start gap-2 py-3">
-                <p className="text-sm break-words text-soft">
-                  {`${topicLabel(entry.topicKey)}: ${entry.content} — ${
-                    entry.source === 'course'
-                      ? m.learning_memory_from_course()
-                      : m.learning_memory_from_learner()
-                  }`}
-                </p>
-                {entry.source === 'course' && learnerTopics.has(entry.topicKey) ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlers.onForget(entry.record)}
-                  >
-                    {m.learning_memory_restore()}
-                  </Button>
-                ) : entry.source === 'learner' &&
-                  (MEMORY_TOPICS as readonly string[]).includes(entry.topicKey) ? (
-                  <Button variant="outline" size="sm" onClick={() => setTopic(entry.topicKey)}>
-                    {m.learning_memory_override()}
-                  </Button>
-                ) : null}
-              </li>
-            ))}
+            {memories.map((record) => {
+              const preference = record.kind === 'preference'
+              const override =
+                preference && record.scope === 'course' && learnerTopics.has(record.topicKey)
+              return (
+                <li key={record.id} className="flex flex-col gap-2 py-3">
+                  {editingId === record.id ? (
+                    <>
+                      <Field label={m.learning_memory_edit_label()}>
+                        {(control) => (
+                          <Textarea
+                            {...control}
+                            value={draft}
+                            maxLength={400}
+                            onChange={(event) => setDraft(event.target.value)}
+                          />
+                        )}
+                      </Field>
+                      {canNarrow(record) ? (
+                        <Field label={m.learning_memory_scope()}>
+                          {(control) => (
+                            <Select
+                              {...control}
+                              options={scopes}
+                              value={editScope}
+                              onValueChange={setEditScope}
+                            />
+                          )}
+                        </Field>
+                      ) : null}
+                      <div className="flex flex-wrap gap-2">
+                        <Button size="sm" onClick={() => saveEdit(record)} disabled={!draft.trim()}>
+                          {m.common_save()}
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => setEditingId(null)}>
+                          {m.common_cancel()}
+                        </Button>
+                        {record.revision > 1 ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              handlers.onUndo(record)
+                              setEditingId(null)
+                            }}
+                          >
+                            {m.learning_memory_undo()}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-base break-words text-soft">{record.content}</p>
+                      <p className="label-mono text-muted-foreground">
+                        {[
+                          topicLabel(record.topicKey),
+                          record.scope === 'course'
+                            ? m.learning_memory_this_course()
+                            : m.learning_memory_all_courses(),
+                          ...(record.captureMode === 'automatic'
+                            ? [m.learning_memory_source_automatic()]
+                            : []),
+                          ...(record.scope === 'learner' &&
+                          preference &&
+                          overridden.has(record.topicKey)
+                            ? [m.learning_memory_overridden()]
+                            : []),
+                        ].join(' · ')}
+                      </p>
+                      <div className="-ml-3 flex flex-wrap gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setEditingId(record.id)
+                            setDraft(record.content)
+                            setEditScope(record.scope)
+                          }}
+                        >
+                          {m.learning_edit()}
+                        </Button>
+                        {/* Forgetting a course override is what brings the general one back. */}
+                        <Button variant="ghost" size="sm" onClick={() => handlers.onForget(record)}>
+                          {override ? m.learning_memory_restore() : m.learning_memory_forget()}
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </li>
+              )
+            })}
           </ul>
-        </section>
-      ) : null}
-      <fieldset>
-        <legend className="sr-only">{m.learning_memory_scope()}</legend>
-        <div
-          className="flex border border-line-strong"
-          role="tablist"
-          aria-label={m.learning_memory_scope()}
-        >
-          {(
-            [
-              ['course', m.learning_memory_this_course()],
-              ['learner', m.learning_memory_all_courses()],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={view === id}
-              onClick={() => setView(id)}
-              className={
-                view === id
-                  ? 'h-9 flex-1 bg-surface px-3 text-sm text-ink'
-                  : 'h-9 flex-1 px-3 text-sm text-muted-foreground hover:text-ink'
-              }
-            >
-              {label}
-            </button>
-          ))}
+        )}
+      </section>
+      {adding && !paused ? (
+        <div className="flex flex-col gap-3 border-t border-line pt-6">
+          <Field label={m.learning_memory_kind()}>
+            {(control) => (
+              <Select
+                {...control}
+                options={[NOTE_TOPIC, ...MEMORY_TOPICS].map((value) => ({
+                  value,
+                  label: topicLabel(value),
+                }))}
+                value={topic}
+                onValueChange={setTopic}
+              />
+            )}
+          </Field>
+          <Field label={m.learning_memory_add_label()}>
+            {(control) => (
+              <Input
+                {...control}
+                value={newContent}
+                maxLength={400}
+                onChange={(event) => setNewContent(event.target.value)}
+              />
+            )}
+          </Field>
+          <Field label={m.learning_memory_scope()}>
+            {(control) => (
+              <Select {...control} options={scopes} value={addScope} onValueChange={setAddScope} />
+            )}
+          </Field>
+          <div className="flex gap-2">
+            <Button size="sm" disabled={!newContent.trim()} onClick={add}>
+              {m.common_save()}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setAdding(false)}>
+              {m.common_cancel()}
+            </Button>
+          </div>
         </div>
-      </fieldset>
-      {memories.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{m.learning_memory_empty()}</p>
       ) : (
-        <ul className={rowsClass}>
-          {memories.map((record) => (
-            <li key={record.id} className="flex flex-col gap-2 py-3">
-              {editingId === record.id ? (
-                <>
-                  <Field label={m.learning_memory_edit_label()}>
-                    {(control) => (
-                      <Textarea
-                        {...control}
-                        value={draft}
-                        maxLength={400}
-                        onChange={(event) => setDraft(event.target.value)}
-                      />
-                    )}
-                  </Field>
-                  <div className="flex gap-2">
-                    <Button size="sm" onClick={() => saveEdit(record)} disabled={!draft.trim()}>
-                      {m.common_save()}
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => setEditingId(null)}>
-                      {m.common_cancel()}
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="text-base break-words text-soft">{record.content}</p>
-                  <p className="label-mono text-muted-foreground">
-                    {[
-                      topicLabel(record.topicKey),
-                      record.captureMode === 'automatic'
-                        ? m.learning_memory_source_automatic()
-                        : m.learning_memory_source_manual(),
-                      ...(view === 'learner' &&
-                      record.kind === 'preference' &&
-                      overridden.has(record.topicKey)
-                        ? [m.learning_memory_overridden()]
-                        : []),
-                    ].join(' · ')}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setEditingId(record.id)
-                        setDraft(record.content)
-                      }}
-                    >
-                      {m.learning_edit()}
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => handlers.onUndo(record)}>
-                      {m.learning_memory_undo()}
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => handlers.onForget(record)}>
-                      {m.learning_memory_forget()}
-                    </Button>
-                  </div>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex flex-col gap-3 border-t border-line pt-6">
-        <Field label={m.learning_memory_kind()}>
-          {(control) => (
-            <Select
-              {...control}
-              options={[NOTE_TOPIC, ...MEMORY_TOPICS].map((value) => ({
-                value,
-                label: topicLabel(value),
-              }))}
-              value={topic}
-              onValueChange={setTopic}
-            />
-          )}
-        </Field>
-        <Field label={m.learning_memory_add_label()}>
-          {(control) => (
-            <Input
-              {...control}
-              value={newContent}
-              maxLength={400}
-              onChange={(event) => setNewContent(event.target.value)}
-            />
-          )}
-        </Field>
-        {paused ? (
-          <p className="text-sm text-muted-foreground">{m.learning_memory_paused_add()}</p>
-        ) : null}
-        <div>
-          <Button size="sm" disabled={paused || !newContent.trim()} onClick={add}>
+        <div className="flex flex-col items-start gap-2">
+          <Button variant="outline" size="sm" disabled={paused} onClick={() => setAdding(true)}>
             {m.learning_memory_add()}
           </Button>
+          {paused ? (
+            <p className="text-sm text-muted-foreground">{m.learning_memory_paused_add()}</p>
+          ) : null}
         </div>
-      </div>
-      {view === 'course' ? (
+      )}
+      <details className="text-sm text-muted-foreground">
+        <summary className="cursor-pointer outline-none hover:text-ink focus-visible:outline focus-visible:outline-signal">
+          {m.learning_memory_disclosure_title()}
+        </summary>
+        <p className="pt-2">{m.learning_memory_disclosure()}</p>
+      </details>
+      {courseMemories.length > 0 ? (
         <div className="flex flex-col items-start gap-2 border-t border-line pt-6">
           <Button variant="destructive" size="sm" onClick={() => handlers.onClearCourse()}>
             {m.learning_memory_clear_course()}
