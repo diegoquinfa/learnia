@@ -3,8 +3,8 @@ import { createLearniaTools } from '../../mcp/presentation/learnia-tools'
 import { setup, systemText, type ModelRequest } from './tutor-context.fixture'
 
 const calls: ModelRequest[] = []
-/** The arguments the fake model passes to save_learner_memory when asked to remember. */
-let toolArgs: Record<string, unknown> = {}
+/** Queue one model tool call independently of how the learner phrases the message. */
+let toolArgs: Record<string, unknown> | undefined
 
 const sse = (chunks: unknown[]) =>
   new Response(
@@ -21,13 +21,16 @@ const text = (content: string) => ({
 
 beforeEach(() => {
   calls.length = 0
+  toolArgs = undefined
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const body = (await new Request(input, init).json()) as ModelRequest
     calls.push(body)
     const last = body.messages.at(-1)
     // After the tool ran, the model answers in words.
     if (last?.role === 'tool') return sse([text('Saved reply')])
-    if (String(last?.content).includes('guardalo')) {
+    if (toolArgs) {
+      const args = toolArgs
+      toolArgs = undefined
       return sse([
         {
           id: 'c',
@@ -41,7 +44,7 @@ beforeEach(() => {
                     index: 0,
                     id: 'call_1',
                     type: 'function',
-                    function: { name: 'save_learner_memory', arguments: JSON.stringify(toolArgs) },
+                    function: { name: 'save_learner_memory', arguments: JSON.stringify(args) },
                   },
                 ],
               },
@@ -121,12 +124,13 @@ it('keeps free notes as observations and a detected preference as automatic capt
   const t = await tutor()
   // A preference the tutor detects on its own needs automatic capture switched on.
   await t.send('/api/memory/settings', { automaticCaptureEnabled: true }, t.studentCookie, 'PATCH')
-  toolArgs = {
-    topic: 'learning/method',
-    content: 'Learns best with video game examples',
-    explicit: false,
-  }
-  await t.ask('me gusta aprender con videojuegos, guardalo')
+  const preference = 'Me gusta aprender con videojuegos'
+  toolArgs = { topic: 'learning/method', content: preference, explicit: false }
+  const response = await t.ask(preference)
+  expect(response.status).toBe(200)
+  const prompt = systemText(calls[0])
+  expect(prompt).toContain('call save_learner_memory with explicit: false')
+  expect(prompt).toContain('without waiting for a request to remember')
   toolArgs = { topic: 'learning/note', content: 'Plays the guitar', explicit: true }
   await t.ask('toco guitarra, guardalo')
   const memories = await t.learnerMemories()
@@ -134,6 +138,7 @@ it('keeps free notes as observations and a detected preference as automatic capt
     expect.arrayContaining([
       expect.objectContaining({
         topicKey: 'learning/method',
+        content: preference,
         kind: 'preference',
         captureMode: 'automatic',
       }),
@@ -144,6 +149,9 @@ it('keeps free notes as observations and a detected preference as automatic capt
       }),
     ]),
   )
+  calls.length = 0
+  await t.ask('¿Cómo puedes explicarme esta lección?')
+  expect(systemText(calls[0])).toContain(`learning/method: ${preference}`)
 })
 
 it('respects the memory switches and the sensitive-data filter, telling the model why', async () => {
@@ -155,7 +163,7 @@ it('respects the memory switches and the sensitive-data filter, telling the mode
   await t.send('/api/memory/settings', { automaticCaptureEnabled: false }, t.studentCookie, 'PATCH')
   calls.length = 0
   toolArgs = { topic: 'learning/pace', content: 'Slow and steady', explicit: false }
-  await t.ask('voy despacio, guardalo')
+  await t.ask('Prefiero aprender despacio')
   expect(toolResult()).toContain('automatic_capture_disabled')
 
   await t.send('/api/memory/settings', { memoryEnabled: false }, t.studentCookie, 'PATCH')

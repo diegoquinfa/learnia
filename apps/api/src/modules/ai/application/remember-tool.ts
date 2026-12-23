@@ -36,7 +36,7 @@ export function createRememberTool(params: {
   return toolDefinition({
     name: 'save_learner_memory',
     description:
-      'Save something about the learner to their own memory so future conversations know it: their name (profile/name), how they like to learn (learning/*), or a short free note (learning/note). Set explicit to true only when the learner asked you to remember it. Never save lesson content, answers, secrets, health data or facts about other people.',
+      "Save one fact to the learner's memory across conversations: their name, a learning preference, or a short note.",
     inputSchema: rememberInputSchema,
   }).server(async (rawInput) => {
     const parsed = rememberInputSchema.safeParse(rawInput)
