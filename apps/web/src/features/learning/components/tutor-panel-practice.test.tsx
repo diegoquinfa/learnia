@@ -188,6 +188,29 @@ it('persists a completed turn best-effort, once restore settles, without sending
   expect(chat.sendMessage).not.toHaveBeenCalled()
 })
 
+it('persists the whole reply when the tutor called a tool before answering', async () => {
+  chat.messages = [
+    say('u1', 'user', 'I learn by doing'),
+    say('a1', 'assistant', ''),
+    say('a2', 'assistant', 'Noted.'),
+  ]
+  render()
+  await settle()
+  render()
+  await settle()
+  expect(appendTutorThreadMessages).toHaveBeenCalledExactlyOnceWith(
+    expect.anything(),
+    'course',
+    'lesson',
+    expect.objectContaining({
+      messages: [
+        expect.objectContaining({ role: 'user', turnId: 'u1' }),
+        expect.objectContaining({ role: 'assistant', content: 'Noted.', turnId: 'u1' }),
+      ],
+    }),
+  )
+})
+
 it('a late restore keeps a turn the learner already started, and that turn joins the restored thread', async () => {
   let resolve!: (value: never) => void
   vi.mocked(fetchTutorThread).mockReturnValueOnce(new Promise((r) => (resolve = r)))

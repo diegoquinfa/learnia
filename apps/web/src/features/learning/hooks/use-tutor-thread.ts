@@ -130,14 +130,19 @@ export function useTutorThread<Message extends ChatLike>({
   // Persist each completed user+assistant pair once, without blocking tutoring.
   useEffect(() => {
     if (!persistEnabled || !ready || syncFailed) return
-    const fresh: { user: ChatLike; assistant: ChatLike }[] = []
-    for (let i = 1; i < messages.length; i++) {
-      const assistant = messages[i]!
-      const user = messages[i - 1]!
-      if (user.role !== 'user' || assistant.role !== 'assistant') continue
-      if (persisted.current.has(user.id) || partials.has(assistant.id)) continue
-      if (!textOf(user).trim() || !textOf(assistant).trim()) continue
-      fresh.push({ user, assistant })
+    const fresh: { user: ChatLike; answer: string }[] = []
+    for (const [i, user] of messages.entries()) {
+      if (user.role !== 'user' || persisted.current.has(user.id)) continue
+      // A tool call splits one reply into several assistant messages: keep them together.
+      const next = messages.findIndex((other, j) => j > i && other.role !== 'assistant')
+      const reply = messages.slice(i + 1, next === -1 ? undefined : next)
+      if (reply.some(({ id }) => partials.has(id))) continue
+      const answer = reply
+        .map(textOf)
+        .filter((text) => text.trim())
+        .join('\n\n')
+      if (!textOf(user).trim() || !answer) continue
+      fresh.push({ user, answer })
     }
     if (fresh.length === 0) return
     for (const { user } of fresh) persisted.current.add(user.id)
@@ -147,9 +152,9 @@ export function useTutorThread<Message extends ChatLike>({
       ...(turnStyles.get(id) ? { style: turnStyles.get(id) } : {}),
       ...(turnModes.get(id) ? { activityMode: turnModes.get(id) } : {}),
     })
-    const turns = fresh.flatMap(({ user, assistant }) => [
+    const turns = fresh.flatMap(({ user, answer }) => [
       { role: 'user' as const, content: textOf(user), ...turn(user.id) },
-      { role: 'assistant' as const, content: textOf(assistant), ...turn(user.id) },
+      { role: 'assistant' as const, content: answer, ...turn(user.id) },
     ])
     const save = async (canJoin: boolean): Promise<void> => {
       const sent = threadId.current

@@ -246,6 +246,24 @@ it.each(['Fast', 'Slow'])('never revives a past expiry when saving %s again', as
   expect((await save({ content })).expiresAt).toBeNull()
 })
 
+it('saves a preference again after the learner changed it back', async () => {
+  const t = await tutor()
+  const threadId = crypto.randomUUID()
+  const history: { role: string; content: string }[] = []
+  for (const content of ['Slow', 'Fast', 'Slow']) {
+    toolArgs = { topic: 'learning/pace', content, explicit: true }
+    history.push({ role: 'user', content: `${content}, please` })
+    await t.chat({
+      courseId: t.course.id,
+      lessonId: t.lesson.id,
+      threadId,
+      messages: history,
+    })
+    history.push({ role: 'assistant', content: 'Saved reply' })
+  }
+  expect(await t.learnerMemories()).toMatchObject([{ content: 'Slow' }])
+})
+
 it('offers the tool to the lesson tutor only: never to author mode or the MCP catalog', async () => {
   const t = await tutor()
   await t.ask('Hola')

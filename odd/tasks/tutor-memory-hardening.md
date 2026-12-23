@@ -23,3 +23,4 @@ Out of scope: AI/memory module reorganization, sensitive-data filter, unused sta
 
 ## Log
 - L1 (2026-12-23): "Haz un analisis de la estructura, arquitectura del sistema de memoria. Busca fallos o falencias, que mejorarias y que mantendrias. Se estricto." → "Crea el plan para corregir esas." → "E implementa." (approves the plan with the proposal + "Guardar" button when capture is off).
+- L2 (2026-12-23): independent verifier: no blockers, S1-S7 met. Fixed afterwards (RED 2, GREEN 533/533): turns with a tool call were not stored; a preference changed back reported saved without saving; forgot banner; "Save below" wording. Open (non-blocking): undo can revive an expired preference as permanent (API only); saved proposal offers Save again after reopening; editing a note can duplicate another; append payload and re-summarize are unbounded; learners already over 50 notes.

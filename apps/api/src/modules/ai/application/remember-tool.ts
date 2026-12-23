@@ -42,6 +42,8 @@ export function createRememberTool(params: {
   binding: D1Binding
   actor: MemoryActor
   threadId: string
+  /** Identifies the learner turn: the same on a retry, different on a later one. */
+  turnKey: string
 }) {
   return toolDefinition({
     name: 'save_learner_memory',
@@ -74,7 +76,7 @@ export function createRememberTool(params: {
         ...candidate,
         captureMode: explicit ? 'confirmed' : 'automatic',
         // A retried turn saves once.
-        sourceEventId: await eventKey(params.threadId, topic, content),
+        sourceEventId: await eventKey(params.threadId, params.turnKey, topic, content),
       })
       return { saved: true, topic: record.topicKey, content: record.content }
     } catch (error) {

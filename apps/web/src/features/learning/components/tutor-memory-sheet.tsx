@@ -373,7 +373,13 @@ export function TutorMemorySheet({
   }
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        setForgot(false)
+      }}
+    >
       <SheetTrigger asChild>
         {/* An icon in the tutor header; the name stays for assistive tech and on hover. */}
         <Button
