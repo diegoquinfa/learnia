@@ -159,3 +159,17 @@ it.each([
   expect(render(editor.getMarkdown())).toBe(render(`${source} z\n`))
   await editor.destroy()
 })
+
+it.each([
+  '\\*\\*Note:\\*\\*text and **Note:**text',
+  '**Note:**text and \\*\\*Note:\\*\\*text',
+  '\\*\\*a\\*\\* then\n**a**b',
+])('bolds the written occurrence, not an escaped twin, in %s', async (source) => {
+  const { editor } = await open(`${source}\n`)
+  editor.editor.action((ctx) => {
+    const view = ctx.get(editorViewCtx)
+    view.dispatch(view.state.tr.insertText(' z', view.state.doc.content.size - 1))
+  })
+  expect(render(editor.getMarkdown())).toBe(render(`${source} z\n`))
+  await editor.destroy()
+})

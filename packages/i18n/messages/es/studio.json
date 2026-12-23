@@ -182,7 +182,7 @@
   "studio_editor_table_align_left": "Alinear a la izquierda",
   "studio_editor_table_align_center": "Centrar columna",
   "studio_editor_table_align_right": "Alinear a la derecha",
-  "studio_draft_found": "Hay cambios sin guardar de antes en este navegador.",
+  "studio_draft_found": "Hay cambios sin guardar de antes en este navegador. Restáuralos o descártalos para seguir editando.",
   "studio_draft_stale": "La lección cambió desde entonces: restaurar reemplaza el texto más reciente.",
   "studio_draft_restore": "Restaurar cambios",
   "studio_draft_discard": "Descartarlos"

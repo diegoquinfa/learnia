@@ -182,7 +182,7 @@
   "studio_editor_table_align_left": "Align column left",
   "studio_editor_table_align_center": "Center column",
   "studio_editor_table_align_right": "Align column right",
-  "studio_draft_found": "There are unsaved changes from earlier in this browser.",
+  "studio_draft_found": "There are unsaved changes from earlier in this browser. Restore or discard them to keep editing.",
   "studio_draft_stale": "The lesson has changed since then: restoring replaces the newer text.",
   "studio_draft_restore": "Restore changes",
   "studio_draft_discard": "Discard them"

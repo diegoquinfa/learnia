@@ -103,7 +103,11 @@ export function MarkdownEditor({
     return () => {
       cancelled = true
       editor.current = null
-      void created.then((next) => next?.destroy()).finally(() => host.remove())
+      // A load that failed was already handled: the textarea is showing.
+      void created
+        .then((next) => next?.destroy())
+        .catch(() => {})
+        .finally(() => host.remove())
     }
   }, [id])
 

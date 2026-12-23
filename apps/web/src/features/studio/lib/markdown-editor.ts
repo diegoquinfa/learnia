@@ -12,7 +12,11 @@ import { table } from '@milkdown/crepe/feature/table'
 import { toolbar } from '@milkdown/crepe/feature/toolbar'
 import { editorViewOptionsCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/core'
 import { listenerConfigCtx } from '@milkdown/kit/plugin/listener'
-import { codeBlockSchema, remarkPreserveEmptyLinePlugin } from '@milkdown/kit/preset/commonmark'
+import {
+  codeBlockSchema,
+  remarkLineBreak,
+  remarkPreserveEmptyLinePlugin,
+} from '@milkdown/kit/preset/commonmark'
 import { $remark } from '@milkdown/kit/utils'
 import { tags } from '@lezer/highlight'
 import '@milkdown/crepe/theme/common/prosemirror.css'
@@ -101,37 +105,59 @@ type MdNode = {
 // Unescaped `**…**`; an escaped or literal one must stay as the author wrote it.
 const LENIENT_BOLD = /(?<!\\)\*\*(?=\S)([^\\&]+?)(?<=[^\s\\])\*\*/g
 
-/** `**Note:**text` is bold to the reader, though not to CommonMark, which leaves it as text. */
-function embolden(text: MdNode, written: string[]): MdNode[] {
-  let rest = text.value!
+const unescaped = (markdown: string) => markdown.replace(/\\([!-/:-@[-`{-~])/g, '$1')
+
+/**
+ * `**Note:**text` is bold to the reader, though not to CommonMark, which leaves it as text.
+ * `source` is where the text was written: an escaped twin of a bold literal reads the same
+ * once parsed, so each one is found by counting the copies written before it.
+ */
+function embolden(text: MdNode, source: string, exact: boolean): MdNode[] {
+  const value = text.value!
+  // Without the text's own source, an escape nearby makes the copies impossible to count.
+  if (!exact && source.includes('\\*')) return [text]
   const nodes: MdNode[] = []
-  for (const literal of written) {
-    const at = rest.indexOf(literal)
-    if (at < 0) continue
+  let done = 0
+  for (const { 0: literal, index } of source.matchAll(LENIENT_BOLD)) {
+    let at = value.indexOf(literal, done)
+    if (exact) {
+      const before = unescaped(source.slice(0, index)).split(literal).length - 1
+      at = -1
+      for (let n = 0; n <= before; n++) {
+        at = value.indexOf(literal, at < 0 ? 0 : at + literal.length)
+        if (at < 0) break
+      }
+    }
+    if (at < done) continue
     nodes.push(
-      { type: 'text', value: rest.slice(0, at) },
+      { type: 'text', value: value.slice(done, at) },
       { type: 'strong', children: [{ type: 'text', value: literal.slice(2, -2) }] },
     )
-    rest = rest.slice(at + literal.length)
+    done = at + literal.length
   }
   if (!nodes.length) return [text]
-  return [...nodes, { type: 'text', value: rest }].filter((node) => node.value !== '')
+  nodes.push({ type: 'text', value: value.slice(done) })
+  return nodes.filter((node) => node.value !== '')
 }
 
 /** Makes the parsed tree say what the reader shows, where the two parsers differ. */
 function matchReader(node: MdNode, source: string) {
-  const { start, end } = node.position ?? {}
-  const written = source.slice(start?.offset, end?.offset).match(LENIENT_BOLD) ?? []
+  const written = ({ position }: MdNode) =>
+    position && source.slice(position.start.offset, position.end.offset)
+  const around = written(node) ?? ''
   node.children = node.children?.flatMap((child) => {
     matchReader(child, source)
-    if (child.type === 'text') return embolden(child, written)
+    const own = written(child)
+    if (child.type === 'text') {
+      return embolden(child, own ?? around, own !== undefined)
+    }
     // The reader has no GFM autolink literals, so a bare URL or email stays text here too:
     // as a link it would be written in a form the reader shows differently.
     if (child.type !== 'link') return [child]
-    const from = child.position?.start.offset
     // Email literals carry no position; written links start with `[` or `<`.
-    if (from !== undefined && '[<'.includes(source[from]!)) return [child]
-    return embolden({ type: 'text', value: child.children?.[0]?.value ?? '' }, written)
+    if (own && '[<'.includes(own[0]!)) return [child]
+    const literal = { type: 'text', value: child.children?.[0]?.value ?? '' }
+    return embolden(literal, around, false)
   })
 }
 
@@ -203,7 +229,10 @@ export function createLessonEditor({
       })
     })
     .use(codeBlockWithMeta)
-    .use(readerSyntax)
+  // Line breaks split text into pieces with no position: compare with the source first.
+  // `remove` drops the plugin at once, so it can be queued again behind ours.
+  void builder.editor.remove(remarkLineBreak)
+  builder.editor.use(readerSyntax).use(remarkLineBreak)
   // It writes empty lines as `<br />`, which the reader prints.
   void builder.editor.remove(remarkPreserveEmptyLinePlugin)
 
