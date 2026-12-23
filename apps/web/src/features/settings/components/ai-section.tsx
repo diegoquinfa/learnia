@@ -19,6 +19,7 @@ import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { InlineError } from '#/shared/ui/feedback'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
 import { aiConfigQuery, type AiConfig } from '../api/settings.queries'
+import { InstanceModelForm } from './instance-model-form'
 
 const [openai, anthropic, ...otherProviders] = PROVIDERS
 const settingsProviders = [anthropic, openai, ...otherProviders]
@@ -26,6 +27,7 @@ const settingsProviders = [anthropic, openai, ...otherProviders]
 export function AiSection() {
   const queryClient = useQueryClient()
   const { data: config } = useSuspenseQuery(aiConfigQuery)
+  const { data: me } = useSuspenseQuery(meQuery)
   const [deleted, setDeleted] = useState(false)
   const stored = config.source === 'user'
   const storedAi = stored ? { provider: config.provider, baseUrl: config.baseUrl } : null
@@ -64,9 +66,7 @@ export function AiSection() {
       {stored ? (
         <div className="flex flex-wrap items-center justify-between gap-4 border-y border-line py-4">
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="label-mono text-muted-foreground">
-              {m.settings_ai_stored()}
-            </span>
+            <span className="label-mono text-muted-foreground">{m.settings_ai_stored()}</span>
             <span className="break-words">
               {providerLabel(config.provider)}
               {config.baseUrl ? ` (${config.baseUrl})` : ''} / {config.model}{' '}
@@ -105,6 +105,10 @@ export function AiSection() {
             : m.settings_ai_none()}
         </p>
       )}
+      {config.source === 'instance' && me.user.instanceRole === 'super_admin' ? (
+        // Remounted when the shared config changes, so the field shows the saved model.
+        <InstanceModelForm key={`${config.provider} ${config.model}`} config={config} />
+      ) : null}
       <form
         method="post"
         noValidate
@@ -175,16 +179,10 @@ export function AiSection() {
         {save.isError ? <InlineError error={save.error} /> : null}
         <div className="flex flex-wrap items-center gap-4">
           <form.AppForm>
-            <form.SubmitButton>
-              {stored ? m.common_save() : m.settings_ai_save()}
-            </form.SubmitButton>
+            <form.SubmitButton>{stored ? m.common_save() : m.settings_ai_save()}</form.SubmitButton>
           </form.AppForm>
           <p role="status" className="text-sm text-soft">
-            {save.isSuccess
-              ? m.settings_saved()
-              : deleted
-                ? m.settings_ai_deleted()
-                : null}
+            {save.isSuccess ? m.settings_saved() : deleted ? m.settings_ai_deleted() : null}
           </p>
         </div>
       </form>

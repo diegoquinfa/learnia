@@ -14,6 +14,8 @@
   "settings_language_label": "Idioma de la interfaz",
   "settings_language_hint": "Los cursos siguen en el idioma en que se escribieron.",
   "settings_ai_intro": "Usa la clave de tu proveedor para el tutor y la generación de cursos. Se guarda cifrada y no se vuelve a mostrar.",
+  "settings_ai_shared_model": "Modelo compartido ({provider}), para todos",
+  "settings_ai_shared_save": "Cambiar modelo para todos",
   "settings_ai_using_instance": "Usas la clave compartida de esta instancia: {provider}, {model}.",
   "settings_ai_none": "No hay ninguna clave de IA disponible, así que la IA integrada está desactivada. Agrega la tuya aquí o conecta un asistente más abajo sin coste adicional de API.",
   "settings_ai_provider": "Proveedor",
