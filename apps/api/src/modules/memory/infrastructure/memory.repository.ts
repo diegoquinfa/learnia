@@ -83,27 +83,15 @@ export function createMemoryRepository(binding: D1Binding) {
       patch: Partial<Omit<MemorySettings, 'userId' | 'updatedAt'>>,
       now: Date,
     ): Promise<MemorySettings> {
-      const current = await this.getSettings(userId)
-      const next = { ...current, ...patch, userId, updatedAt: now }
+      // Only the patched columns are written, so concurrent changes to others survive.
       await db
         .insert(schema.memorySettings)
-        .values({
-          userId,
-          memoryEnabled: next.memoryEnabled,
-          automaticCaptureEnabled: next.automaticCaptureEnabled,
-          recallEnabled: next.recallEnabled,
-          updatedAt: now,
-        })
+        .values({ ...DEFAULT_MEMORY_SETTINGS, ...patch, userId, updatedAt: now })
         .onConflictDoUpdate({
           target: schema.memorySettings.userId,
-          set: {
-            memoryEnabled: next.memoryEnabled,
-            automaticCaptureEnabled: next.automaticCaptureEnabled,
-            recallEnabled: next.recallEnabled,
-            updatedAt: now,
-          },
+          set: { ...patch, updatedAt: now },
         })
-      return next
+      return this.getSettings(userId)
     },
 
     async listByOwner(

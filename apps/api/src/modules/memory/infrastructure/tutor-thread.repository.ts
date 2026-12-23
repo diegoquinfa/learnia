@@ -87,6 +87,14 @@ const APPEND_SQL = `INSERT INTO tutor_thread_messages
 SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?,
   COALESCE((SELECT MAX(position) FROM tutor_thread_messages WHERE thread_id = ?), -1) + 1, ?
 WHERE EXISTS (SELECT 1 FROM tutor_threads WHERE id = ? AND status = 'active')
+  AND NOT EXISTS (SELECT 1 FROM tutor_thread_messages AS stored
+    JOIN json_each(?) AS sent
+      ON stored.turn_id = sent.value ->> 'turnId' AND stored.role = sent.value ->> 'role'
+    WHERE stored.thread_id = ?
+      AND (stored.content IS NOT sent.value ->> 'content'
+        OR stored.style IS NOT sent.value ->> 'style'
+        OR stored.activity_mode IS NOT sent.value ->> 'activityMode'
+        OR stored.metadata_json IS NOT sent.value ->> 'metadataJson'))
 ON CONFLICT DO NOTHING`
 
 export function createTutorThreadRepository(binding: D1Binding) {
@@ -240,6 +248,8 @@ export function createTutorThreadRepository(binding: D1Binding) {
       const at = now.getTime()
       // Native D1 batch (one transaction): drizzle 0.45 cannot batch raw SQL on D1.
       const insert = binding.prepare(APPEND_SQL)
+      // One parameter for the whole request: any turn taken meanwhile blocks every insert.
+      const sent = JSON.stringify(messages)
       const results = await binding.batch([
         ...messages.map((m) =>
           insert.bind(
@@ -255,6 +265,8 @@ export function createTutorThreadRepository(binding: D1Binding) {
             thread.id, // MAX(position) lookup
             at,
             thread.id, // still-active guard
+            sent,
+            thread.id, // turn-conflict guard
           ),
         ),
         binding
