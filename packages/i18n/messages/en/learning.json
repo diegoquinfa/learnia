@@ -202,6 +202,7 @@
   "learning_memory_enabled": "Enable memory",
   "learning_memory_paused": "Memory is paused. Tutoring still works and saved memories stay visible below.",
   "learning_memory_automatic_capture": "Save automatically",
+  "learning_memory_automatic_hint": "Saves lasting preferences you mention while chatting. When off, the tutor asks before saving.",
   "learning_memory_recall": "Use memories when answering",
   "learning_memory_scope": "Memory scope",
   "learning_memory_this_course": "This course",

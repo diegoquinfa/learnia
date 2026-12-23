@@ -153,7 +153,12 @@ export function TutorMemoryControls({
           checked={settings?.memoryEnabled ?? false}
           onChange={(memoryEnabled) => handlers.onSettings({ memoryEnabled })}
         />
-        {/* The automatic-capture switch stays hidden until automatic extraction exists and is verified. */}
+        <Toggle
+          label={m.learning_memory_automatic_capture()}
+          checked={settings?.automaticCaptureEnabled ?? false}
+          onChange={(automaticCaptureEnabled) => handlers.onSettings({ automaticCaptureEnabled })}
+        />
+        <p className="text-sm text-muted-foreground">{m.learning_memory_automatic_hint()}</p>
         <Toggle
           label={m.learning_memory_recall()}
           checked={settings?.recallEnabled ?? false}

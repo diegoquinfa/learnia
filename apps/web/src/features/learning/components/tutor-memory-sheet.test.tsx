@@ -138,13 +138,18 @@ function render(
 const change = (node: Node, value: string) =>
   (node.props.onChange as (event: object) => void)({ target: { value } })
 
-it('shows memory and recall toggles, hides the unverified automatic switch, and sends each patch', () => {
+it('shows the memory, automatic capture and recall toggles with a hint, and sends each patch', () => {
   const h = handlers()
   const view = render(h)
-  expect(view.checkboxes).toHaveLength(2)
-  expect(view.checkboxes.map((node) => node.props.checked)).toEqual([true, true])
-  expect(view.copy).not.toContain('Save automatically')
-  for (const [index, patch] of [{ memoryEnabled: false }, { recallEnabled: false }].entries()) {
+  expect(view.checkboxes).toHaveLength(3)
+  expect(view.checkboxes.map((node) => node.props.checked)).toEqual([true, true, true])
+  expect(view.copy).toContain('When off, the tutor asks before saving.')
+  const patches = [
+    { memoryEnabled: false },
+    { automaticCaptureEnabled: false },
+    { recallEnabled: false },
+  ]
+  for (const [index, patch] of patches.entries()) {
     const nodesList = render(h).checkboxes
     ;(nodesList[index]!.props.onChange as (event: object) => void)({
       target: { checked: false },
