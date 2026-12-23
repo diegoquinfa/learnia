@@ -78,7 +78,7 @@ export function LessonPassages({
     onViewport(focus)
   })
 
-  // Maps the rendered children to the projection once Streamdown commits them.
+  // Maps the rendered children to the projection once they are committed.
   const remap = useEffectEvent(() => {
     const root = wrapRef.current?.firstElementChild
     if (!root) return undefined
