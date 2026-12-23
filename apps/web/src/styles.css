@@ -211,20 +211,54 @@
     padding: 0.15em 0.35em;
   }
 
-  & :is(.hljs-comment, .hljs-quote, .hljs-meta) {
+  & :is(.th-comment, .th-meta) {
     color: var(--color-muted-foreground);
   }
 
-  & :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-tag, .hljs-name) {
+  & :is(.th-keyword, .th-literal, .th-tag, .th-selector) {
     color: var(--color-signal);
   }
 
-  & :is(.hljs-string, .hljs-regexp, .hljs-addition) {
+  & :is(.th-string, .th-inserted) {
     color: var(--color-correct);
   }
 
-  & :is(.hljs-title, .hljs-type, .hljs-built_in, .hljs-number) {
+  & .th-deleted {
+    color: var(--color-destructive);
+  }
+
+  & :is(.th-function, .th-type, .th-number, .th-command, .th-property, .th-attr, .th-variable) {
     color: var(--color-ink);
+  }
+
+  & .tm-code-frame figcaption {
+    margin-bottom: 0.5em;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+
+  & pre[data-meta*='lineNumbers' i] .th-line::before {
+    content: attr(data-line);
+    display: inline-block;
+    width: 2ch;
+    margin-right: 2ch;
+    text-align: right;
+    color: var(--color-faint);
+  }
+
+  /* Marked lines from the fence metadata or `[!code ++]` comments. */
+  & .th-line[class*='th-line--'] {
+    display: inline-block;
+    min-width: 100%;
+    background: color-mix(in oklab, var(--tone, var(--color-signal)) 12%, transparent);
+  }
+
+  & .th-line--inserted {
+    --tone: var(--color-correct);
+  }
+
+  & :is(.th-line--deleted, .th-line--error) {
+    --tone: var(--color-destructive);
   }
 }
 

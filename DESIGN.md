@@ -37,7 +37,7 @@ Dark only, by token name (`bg-canvas`, `text-muted-foreground`, `border-line`). 
 | `correct` | Correct answers and completed marks |
 | `destructive` | Errors |
 
-Every text pair passes WCAG AA. **Course covers** are the one place raw colors appear: the API stores a name (`ink`, `signal`, `sand`, `moss`, `clay`, `ocean`) and `CourseCover` maps it once to a fixed dark palette. Lesson code highlighting uses one restrained theme mapped to `ink`, `soft`, `muted-foreground`, `signal` and `correct`.
+Every text pair passes WCAG AA. **Course covers** are the one place raw colors appear: the API stores a name (`ink`, `signal`, `sand`, `moss`, `clay`, `ocean`) and `CourseCover` maps it once to a fixed dark palette. Markdown is TanStack Markdown (`shared/ui/markdown.tsx`): raw HTML shows as text. It is a subset of CommonMark: no underlined (`===`, `---`) headings, two-space hard breaks or indented code, and write nested lists with the indentation of the parent's text. Code highlighting is TanStack Highlight, themed in `styles.css` through its `th-*` classes with `ink`, `soft`, `muted-foreground`, `signal`, `correct` and `destructive`. Languages are registered in `shared/lib/highlighter.ts` (HTML, CSS, JavaScript, shell); others show as plain text. A fence may carry `title="…"`, `lineNumbers`, `{2,4-6}`, `ins={}`, `del={}` or `error={}`. Fence metadata over 80 characters is ignored by the highlighter (the title still shows).
 
 ## Typography
 

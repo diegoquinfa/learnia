@@ -44,12 +44,11 @@ const visible = (node: MdNode): string =>
         : (node.children ?? []).map(visible).join('')
 
 /**
- * Links the reader surely keeps. Its sanitizer and link hardening replace other targets
- * with "label [blocked]", so a paragraph holding one is not mappable.
+ * Links the reader surely keeps. It may drop other targets, so a paragraph holding one is
+ * conservatively not mappable.
  */
 function keptLink(url = ''): boolean {
   if (/^(#|\/|\.\.?\/)/.test(url)) return true
-  // The sanitizer matches protocols case-sensitively: "HTTPS://" is blocked.
   if (!/^(https?|mailto):/.test(url)) return false
   try {
     return Boolean(new URL(url))
@@ -78,8 +77,9 @@ function fingerprint(text: string): string {
 }
 
 /**
- * Shared, versioned projection of lesson Markdown, parsed like the reader (CommonMark +
- * GFM). Browser and server use it to name a passage by section, block and range.
+ * Shared, versioned projection of lesson Markdown (CommonMark + GFM). Browser and server use
+ * it to name a passage by section, block and range. The reader parses a subset, so what it
+ * renders differently is matched by text and left unmapped.
  */
 export function projectLesson(markdown: string): LessonProjection {
   const tree = fromMarkdown(markdown, {
