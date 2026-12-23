@@ -2,10 +2,9 @@ import { m } from '@learnia/i18n/messages'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '#/shared/ui/button'
-import { InlineError } from '#/shared/ui/feedback'
 import { createMemory, NOTE_TOPIC } from '../api/memory.queries'
 import type { MemoryProposal } from '../lib/memory-proposal'
-import { topicLabel } from './tutor-memory-sheet'
+import { MemoryError, topicLabel } from './tutor-memory-sheet'
 
 /** A memory the tutor proposed: nothing is stored until the learner saves it. */
 export function TutorMemoryProposal({ proposal }: { proposal: MemoryProposal }) {
@@ -50,7 +49,7 @@ export function TutorMemoryProposal({ proposal }: { proposal: MemoryProposal }) 
           {m.learning_memory_proposal_save()}
         </Button>
       )}
-      {error ? <InlineError error={error} /> : null}
+      {error ? <MemoryError error={error} /> : null}
     </div>
   )
 }

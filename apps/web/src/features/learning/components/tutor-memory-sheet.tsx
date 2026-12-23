@@ -53,9 +53,10 @@ const REJECTIONS = new Map<string, () => string>([
   ['trivial', m.learning_memory_error_trivial],
   ['memory_not_found', m.learning_memory_error_not_found],
   ['invalid_memory', m.learning_memory_error_invalid],
+  ['note_limit', m.learning_memory_error_note_limit],
 ])
 
-function MemoryError({ error }: { error: unknown }) {
+export function MemoryError({ error }: { error: unknown }) {
   const reason = memoryRejection(error)
   const text = reason ? REJECTIONS.get(reason) : undefined
   return text ? <InlineError>{text()}</InlineError> : <InlineError error={error} />

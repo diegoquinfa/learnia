@@ -19,7 +19,7 @@ Out of scope: AI/memory module reorganization, sensitive-data filter, unused sta
 - [x] T3 (S4): forget drops summaries and offers history deletion — inline — RED then GREEN 524/524; Risk item 1
 - [x] T4 (S5): expiry and hashed event key — inline — RED 3, GREEN 527/527; Risk item 1
 - [x] T5 (S6): guarded append and column-only settings upsert — inline — RED 2, GREEN 529/529; Risk item 4
-- [ ] T6 (S7): note limit — inline
+- [x] T6 (S7): 50-note limit and identical-note dedupe — inline — RED 2, GREEN 531/531; Risk item 3
 
 ## Log
 - L1 (2026-12-23): "Haz un analisis de la estructura, arquitectura del sistema de memoria. Busca fallos o falencias, que mejorarias y que mantendrias. Se estricto." → "Crea el plan para corregir esas." → "E implementa." (approves the plan with the proposal + "Guardar" button when capture is off).

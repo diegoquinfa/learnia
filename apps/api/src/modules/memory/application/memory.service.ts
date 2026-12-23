@@ -38,6 +38,9 @@ function checkRevision(record: MemoryRecord, expectedRevision: number) {
   if (!check.ok) throw conflict(check.currentRevision)
 }
 
+/** Recall ranks at most this many notes, so every stored one stays reachable. */
+const NOTE_LIMIT = 50
+
 export function createMemoryService(binding: D1Binding) {
   const repo = createMemoryRepository(binding)
   const courseRepo = createCourseRepository(binding)
@@ -177,6 +180,22 @@ export function createMemoryService(binding: D1Binding) {
           if (raced) return { record: raced, created: false }
           throw await staleError(actor, existing.id)
         }
+      }
+
+      if (candidate.kind !== 'preference') {
+        const notes = (await repo.listByOwner(actor.id, {})).filter(
+          (note) => note.kind !== 'preference' && !(note.expiresAt && note.expiresAt <= now),
+        )
+        const same = notes.find(
+          (note) =>
+            note.scope === candidate.scope &&
+            note.courseId === courseId &&
+            note.topicKey === candidate.topicKey &&
+            note.content === candidate.content,
+        )
+        if (same) return { record: same, created: false }
+        // ponytail: checked before the insert, so parallel adds can overshoot by a few.
+        if (notes.length >= NOTE_LIMIT) throw rejected('note_limit')
       }
 
       const record: MemoryRecord = {

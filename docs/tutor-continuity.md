@@ -8,6 +8,6 @@ How the in-app tutor keeps a lesson conversation across turns, sessions and new 
 
 Forgetting a memory (or clearing a course's) drops all of the learner's conversation summaries; messages stay until history is deleted, per lesson.
 
-`/api/memory` keeps independent observations and topic preferences (20 undo revisions; event receipts survive pruning until forget; pausing blocks saves/recall only). Apply migrations `0009`–`0011` before deploying the API Worker. See [retrieval limits](tutor-memory-retrieval.md).
+`/api/memory` keeps independent observations and topic preferences (20 undo revisions; event receipts survive pruning until forget; pausing blocks saves/recall only). A learner holds at most 50 notes, all of which recall can rank; an identical note is not stored twice. Apply migrations `0009`–`0011` before deploying the API Worker. See [retrieval limits](tutor-memory-retrieval.md).
 
 The memory sheet has an automatic capture switch, off by default. With memory and automatic capture enabled, the tutor should save a stated preference like “I learn best by practicing” without a separate request. “Let’s practice today” is a one-off request, not a preference. Only a direct request to remember a fact counts as a confirmed save. With automatic capture off the tool writes nothing, whatever `explicit` says: it returns a proposal the learner saves from the chat (the button is not kept after a reload).
