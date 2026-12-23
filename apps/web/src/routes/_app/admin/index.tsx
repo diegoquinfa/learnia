@@ -128,6 +128,9 @@ function InstanceAi() {
       {config.configured ? (
         <dl className="grid w-full grid-cols-2 gap-6 border-y border-line py-6 md:grid-cols-4">
           <Detail label={m.admin_ai_provider()} value={providerLabel(config.provider ?? '')} />
+          {config.baseUrl ? (
+            <Detail label={m.admin_ai_base_url()} value={config.baseUrl} />
+          ) : null}
           <Detail label={m.admin_ai_model()} value={config.model} />
           <Detail label={m.admin_ai_key()} value="••••" />
           <Detail

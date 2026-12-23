@@ -7,7 +7,11 @@ import { courseContentRoutes } from './modules/courses/presentation/course-conte
 import { courseMembersRoutes } from './modules/courses/presentation/course-members.routes'
 import { courseRoutes } from './modules/courses/presentation/course.routes'
 import { inviteRoutes } from './modules/invites/presentation/invite.routes'
+import { adaptRoutes } from './modules/learning/presentation/adapt.routes'
 import { learningRoutes } from './modules/learning/presentation/learning.routes'
+import { memoryRoutes } from './modules/memory/presentation/memory.routes'
+import { tutorThreadRoutes } from './modules/memory/presentation/tutor-thread.routes'
+import { practiceRoutes } from './modules/learning/presentation/practice.routes'
 import { mcpRoutes } from './modules/mcp/presentation/mcp.routes'
 import { handleWellKnownRequest } from './modules/mcp/presentation/well-known.handler'
 import { programRoutes } from './modules/programs/presentation/program.routes'
@@ -27,8 +31,12 @@ export const api = createOpenApiApp()
   .route('/', courseContentRoutes)
   .route('/', programRoutes)
   .route('/', learningRoutes)
+  .route('/', practiceRoutes)
+  .route('/', adaptRoutes)
   .route('/', aiConfigRoutes)
   .route('/', aiChatRoutes)
+  .route('/', memoryRoutes)
+  .route('/', tutorThreadRoutes)
   .route('/', mcpRoutes)
 
 api.onError(handleApiError)

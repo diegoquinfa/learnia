@@ -6,6 +6,8 @@ import { createAiConfigRepository } from '../infrastructure/ai-config.repository
 export type ResolvedAiProvider = {
   source: 'user' | 'instance'
   provider: string
+  /** Custom endpoint for `provider`'s API; null for the provider itself. */
+  baseUrl: string | null
   model: string
   apiKey: string
 }
@@ -31,6 +33,7 @@ export async function resolveAiProviderConfig(
     return {
       source: 'user',
       provider: userConfig.provider,
+      baseUrl: userConfig.baseUrl,
       model: userConfig.model,
       apiKey,
     }
@@ -48,6 +51,7 @@ export async function resolveAiProviderConfig(
     return {
       source: 'instance',
       provider: instanceConfig.provider,
+      baseUrl: instanceConfig.baseUrl,
       model: instanceConfig.model,
       apiKey,
     }
