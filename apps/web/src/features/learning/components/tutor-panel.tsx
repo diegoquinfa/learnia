@@ -17,6 +17,7 @@ import { Sheet, SheetContent, SheetTrigger } from '#/shared/ui/dialog'
 import { Markdown } from '#/shared/ui/markdown'
 import { learningKeys } from '../api/learning.keys'
 import { memoryProposals } from '../lib/memory-proposal'
+import { mergeReplies } from '../lib/merge-replies'
 import { messageText, requestTutor, tutorSource, type TutorStyle } from '../lib/tutor-request'
 import { focusLabel, sameFocus } from '../lib/tutor-focus'
 import { buildPracticeEventId, parsePracticeExercises, segmentsText } from '../lib/tutor-practice'
@@ -255,7 +256,8 @@ function Tutor({
     setStopped(false)
     void reload()
   }
-  const last = messages.at(-1)
+  const replies = mergeReplies(messages)
+  const last = replies.at(-1)
   // Idempotent, so recording it while rendering is safe; the error or stop flag is gone later.
   if ((stopped || error) && !isLoading && last?.role === 'assistant') partials.add(last.id)
 
@@ -314,7 +316,7 @@ function Tutor({
             ) : null}
             <TutorEarlierMessages thread={thread} />
             <div aria-live="polite" aria-busy={isLoading} className="flex flex-col gap-6">
-              {messages.map((message, index) => {
+              {replies.map((message, index) => {
                 const text = messageText(message)
                 const proposals = memoryProposals(message.parts)
                 if (!text && proposals.length === 0) return null
@@ -342,7 +344,7 @@ function Tutor({
                   )
                 }
                 // The answer's own question: a passage belongs to its turn, not the latest one.
-                const turn = messages.findLast((other, i) => i < index && other.role === 'user')?.id
+                const turn = replies.findLast((other, i) => i < index && other.role === 'user')?.id
                 const source = turn ? sources.get(turn) : undefined
                 const segments = parsePracticeExercises(text, message.id)
                 const plain = segmentsText(segments)
@@ -358,7 +360,7 @@ function Tutor({
                         <Markdown
                           // oxlint-disable-next-line react/no-array-index-key
                           key={segmentIndex}
-                          streaming={isLoading && message === messages.at(-1)}
+                          streaming={isLoading && message === last}
                           className="md:prose-base"
                         >
                           {segment.text}
