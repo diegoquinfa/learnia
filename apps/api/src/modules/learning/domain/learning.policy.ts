@@ -159,3 +159,45 @@ export function sortLearningOverviewCourses<
     return b.updatedAt.getTime() - a.updatedAt.getTime()
   })
 }
+
+/** How far back the overview reports study activity: 12 weeks. */
+export const ACTIVITY_DAYS = 84
+
+export type QuizAttemptSummary = {
+  courseId: string
+  lessonId: string
+  title: string
+  score: number
+  maxScore: number
+  createdAt: Date
+}
+
+/** Completions and quiz attempts of the last weeks, one event each. */
+export function recentActivity(
+  completions: Array<{ completed: boolean; completedAt: Date | null }>,
+  attempts: Array<{ createdAt: Date }>,
+  now: Date,
+): Array<{ kind: 'lesson' | 'quiz'; at: Date }> {
+  // One spare day, so the first local day is whole in every time zone.
+  const since = now.getTime() - (ACTIVITY_DAYS + 1) * 24 * 60 * 60 * 1000
+  return [
+    ...completions.flatMap(({ completed, completedAt }) =>
+      completed && completedAt ? [{ kind: 'lesson' as const, at: completedAt }] : [],
+    ),
+    ...attempts.map(({ createdAt }) => ({ kind: 'quiz' as const, at: createdAt })),
+  ].filter(({ at }) => at.getTime() >= since)
+}
+
+/** Quizzes whose latest attempt still has a mistake, weakest first. */
+export function quizzesToReview(attempts: QuizAttemptSummary[]) {
+  // A lesson has one quiz.
+  const latest = new Map<string, QuizAttemptSummary>()
+  for (const attempt of attempts) {
+    const known = latest.get(attempt.lessonId)
+    if (!known || attempt.createdAt > known.createdAt) latest.set(attempt.lessonId, attempt)
+  }
+  return [...latest.values()]
+    .filter(({ score, maxScore }) => score < maxScore)
+    .toSorted((a, b) => a.score / a.maxScore - b.score / b.maxScore)
+    .map(({ createdAt: _createdAt, ...quiz }) => quiz)
+}

@@ -16,6 +16,8 @@ import {
   buildStoredAttemptResults,
   computeCourseProgress,
   gradeQuizSubmission,
+  quizzesToReview,
+  recentActivity,
   sortLearningOverviewCourses,
   type StoredGradedQuestionResult,
 } from '../domain/learning.policy'
@@ -159,9 +161,9 @@ export const learningRoutes = createOpenApiApp()
     }
 
     const learningRepo = createLearningRepository(c.env.DB)
-    const items = await learningRepo.getLearningOverviewData(authUser.id)
+    const overview = await learningRepo.getLearningOverviewData(authUser.id)
     const sorted = sortLearningOverviewCourses(
-      items.map((item) => {
+      overview.courses.map((item) => {
         const progress = computeCourseProgress({
           orderedLessons: item.orderedLessons,
           completedLessonIds: item.completedLessonIds,
@@ -178,6 +180,7 @@ export const learningRoutes = createOpenApiApp()
           myRole: item.myRole,
           completedCount: progress.completedCount,
           totalLessons: progress.totalLessons,
+          lessonsDone: item.orderedLessons.map(({ id }) => item.completedLessonIds.has(id)),
           next: progress.next,
           lastActivityAt: item.lastActivityAt,
           updatedAt: item.course.updatedAt,
@@ -191,6 +194,10 @@ export const learningRoutes = createOpenApiApp()
           ...rest,
           lastActivityAt: lastActivityAt ? lastActivityAt.toISOString() : null,
         })),
+        activity: recentActivity(overview.completions, overview.attempts, new Date()).map(
+          ({ kind, at }) => ({ kind, at: at.toISOString() }),
+        ),
+        review: quizzesToReview(overview.attempts),
       },
       200,
     )
