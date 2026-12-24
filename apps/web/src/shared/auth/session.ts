@@ -1,8 +1,4 @@
-import type {
-  InstanceRole,
-  RegistrationMode,
-  UserCapabilities,
-} from '@learnia/domain'
+import type { InstanceRole, RegistrationMode, UserCapabilities } from '@learnia/domain'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { redirect } from '@tanstack/react-router'
 import { ApiError, api } from '../api/client'
@@ -33,10 +29,6 @@ export const bootstrapQuery = queryOptions({
   staleTime: 0,
 })
 
-export function canAccessStudio({ capabilities }: Me): boolean {
-  return capabilities.canAccessStudio
-}
-
 type GuardArgs = {
   context: { queryClient: QueryClient }
   location: { href: string }
@@ -53,10 +45,7 @@ export async function loadMe(queryClient: QueryClient): Promise<Me | null> {
 }
 
 /** `beforeLoad` for `/setup` and `/login`: sends each visitor to the one that applies. */
-export async function requireBootstrap(
-  queryClient: QueryClient,
-  page: 'setup' | 'login',
-) {
+export async function requireBootstrap(queryClient: QueryClient, page: 'setup' | 'login') {
   const { requiresSetup } = await queryClient.fetchQuery(bootstrapQuery)
   if (requiresSetup && page !== 'setup') throw redirect({ to: '/setup' })
   if (!requiresSetup && page === 'setup') throw redirect({ to: '/' })
@@ -85,10 +74,6 @@ export async function requireUser({ context, location }: GuardArgs) {
   if (me) return { me }
   await requireBootstrap(context.queryClient, 'login')
   throw redirect({ to: '/login', search: { redirect: location.href } })
-}
-
-export function requireStudio({ context }: { context: { me: Me } }) {
-  if (!canAccessStudio(context.me)) throw redirect({ to: '/' })
 }
 
 export function requireAdmin({ context }: { context: { me: Me } }) {

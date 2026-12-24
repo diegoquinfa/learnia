@@ -7,7 +7,7 @@ import { ListPending, NoCourses } from '#/features/learning/components/states'
 import { programsQuery } from '#/features/studio/api/programs.queries'
 import { CreateProgram } from '#/features/studio/components/create-program'
 import { OtherCourses } from '#/features/studio/components/other-courses'
-import { canAccessStudio, meQuery } from '#/shared/auth/session'
+import { meQuery } from '#/shared/auth/session'
 import { pageTitle } from '#/shared/lib/page-title'
 import { Button } from '#/shared/ui/button'
 import { Page, PageHeader } from '#/shared/ui/page'
@@ -16,7 +16,7 @@ export const Route = createFileRoute('/_app/courses/')({
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData(overviewQuery),
-      canAccessStudio(context.me)
+      context.me.capabilities.canAccessStudio
         ? context.queryClient.ensureQueryData(programsQuery('mine'))
         : null,
     ]),
@@ -29,7 +29,10 @@ export const Route = createFileRoute('/_app/courses/')({
 function CoursesPage() {
   const { data: me } = useSuspenseQuery(meQuery)
   const { data } = useSuspenseQuery(overviewQuery)
-  const { data: mine } = useQuery({ ...programsQuery('mine'), enabled: canAccessStudio(me) })
+  const { data: mine } = useQuery({
+    ...programsQuery('mine'),
+    enabled: me.capabilities.canAccessStudio,
+  })
   const { canCreateCourses, canManageInstance } = me.capabilities
   const managed = mine?.programs.filter((program) => program.canManage) ?? []
   return (

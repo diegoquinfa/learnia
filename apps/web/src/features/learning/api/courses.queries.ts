@@ -1,7 +1,7 @@
 import type { CourseCoverColor, CourseRole } from '@learnia/domain'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { api } from '#/shared/api/client'
-import type { OutlineModule, Step } from '../lib/outline'
+import type { Step } from '../lib/outline'
 import type { QuizScore } from '../lib/syllabus'
 import type { StudyEvent } from '../lib/study-rhythm'
 import { learningKeys } from './learning.keys'
@@ -39,6 +39,18 @@ export type Overview = {
   }>
 }
 
+export type CourseModule = {
+  id: string
+  title: string
+  position: number
+  lessons: Array<{
+    id: string
+    title: string
+    position: number
+    quiz: { id: string; title: string; questionCount: number } | null
+  }>
+}
+
 export type CourseOutline = {
   course: {
     id: string
@@ -50,7 +62,7 @@ export type CourseOutline = {
   myRole: CourseRole | null
   canInvite: boolean
   viaProgram: boolean
-  modules: OutlineModule[]
+  modules: CourseModule[]
 }
 
 export type CourseProgress = {

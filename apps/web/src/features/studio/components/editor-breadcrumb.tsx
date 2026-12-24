@@ -1,6 +1,6 @@
 import { m } from '@learnia/i18n/messages'
 import { Link } from '@tanstack/react-router'
-import type { CourseOutline } from '../api/courses.queries'
+import type { CourseOutline } from '#/features/learning/api/courses.queries'
 
 const linkClass = 'break-words transition-colors hover:text-ink'
 

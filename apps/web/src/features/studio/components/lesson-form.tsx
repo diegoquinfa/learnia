@@ -10,7 +10,7 @@ import { submitThenChange, useAppForm } from '#/shared/ui/form'
 import { Markdown } from '#/shared/ui/markdown'
 import { cn } from '#/shared/lib/utils'
 import { useRefresh } from '../api/courses.queries'
-import type { LessonDetail } from '../api/lessons.queries'
+import type { Lesson } from '#/features/learning/api/lessons.queries'
 import { useAiDraft } from '../hooks/use-ai-draft'
 import { useLessonDraft } from '../hooks/use-lesson-draft'
 import { lessonPrompt, parseLessonDraft, type LessonContext } from '../lib/ai-draft'
@@ -24,7 +24,7 @@ import { AiUnavailable } from './status'
 export type LessonSectionProps = {
   courseId: string
   lessonId: string
-  lesson: LessonDetail
+  lesson: Lesson
   hasAi: boolean
   context: Omit<LessonContext, 'instructions'>
   onDirtyChange: (dirty: boolean) => void

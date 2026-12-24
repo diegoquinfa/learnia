@@ -138,7 +138,7 @@ function LessonPage({ courseId, lessonId }: { courseId: string; lessonId: string
             </footer>
           </article>
           {/* From xl a sticky desk: the tutor on top, outline and notes as tabs that scroll on
-              their own, Studio at the foot. Below xl the study dock opens the tutor and notes. */}
+              their own, editing at the foot. Below xl the study dock opens the tutor and notes. */}
           <aside
             aria-label={m.learning_margin_tools()}
             className="flex flex-col gap-8 xl:sticky xl:top-24 xl:h-[calc(100dvh-7rem)] xl:self-start"

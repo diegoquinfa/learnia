@@ -18,7 +18,6 @@ import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAdminRouteRouteImport } from './routes/_app/admin/route'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
-import { Route as AppStudioRouteRouteImport } from './routes/_app/studio/route'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AppAdminIndexRouteImport } from './routes/_app/admin/index'
@@ -26,17 +25,13 @@ import { Route as AppAdminInvitesRouteImport } from './routes/_app/admin/invites
 import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
 import { Route as AppCoursesIndexRouteImport } from './routes/_app/courses/index'
 import { Route as AppCoursesNewRouteImport } from './routes/_app/courses/new'
-import { Route as AppStudioIndexRouteImport } from './routes/_app/studio/index'
-import { Route as AppStudioNewRouteImport } from './routes/_app/studio/new'
+import { Route as AppStudioSplatRouteImport } from './routes/_app/studio.$'
 import { Route as AppCoursesCourseIdIndexRouteImport } from './routes/_app/courses/$courseId/index'
 import { Route as AppCoursesCourseIdEditRouteImport } from './routes/_app/courses/$courseId/edit'
 import { Route as AppCoursesCourseIdPeopleRouteImport } from './routes/_app/courses/$courseId/people'
 import { Route as AppProgramsProgramIdEditRouteImport } from './routes/_app/programs/$programId.edit'
-import { Route as AppStudioProgramsProgramIdRouteImport } from './routes/_app/studio/programs/$programId'
-import { Route as AppStudioCoursesCourseIdIndexRouteImport } from './routes/_app/studio/courses/$courseId/index'
 import { Route as AppCoursesCourseIdLessonsLessonIdIndexRouteImport } from './routes/_app/courses/$courseId/lessons/$lessonId/index'
 import { Route as AppCoursesCourseIdLessonsLessonIdEditRouteImport } from './routes/_app/courses/$courseId/lessons/$lessonId/edit'
-import { Route as AppStudioCoursesCourseIdLessonsLessonIdRouteImport } from './routes/_app/studio/courses/$courseId/lessons/$lessonId'
 import { Route as AppCoursesCourseIdLessonsLessonIdQuizIndexRouteImport } from './routes/_app/courses/$courseId/lessons/$lessonId/quiz/index'
 import { Route as AppCoursesCourseIdLessonsLessonIdQuizAttemptsRouteImport } from './routes/_app/courses/$courseId/lessons/$lessonId/quiz/attempts'
 import { Route as AppCoursesCourseIdLessonsLessonIdQuizEditRouteImport } from './routes/_app/courses/$courseId/lessons/$lessonId/quiz/edit'
@@ -85,11 +80,6 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
-const AppStudioRouteRoute = AppStudioRouteRouteImport.update({
-  id: '/studio',
-  path: '/studio',
-  getParentRoute: () => AppRoute,
-} as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
   id: '/api/$',
   path: '/api/$',
@@ -125,15 +115,10 @@ const AppCoursesNewRoute = AppCoursesNewRouteImport.update({
   path: '/courses/new',
   getParentRoute: () => AppRoute,
 } as any)
-const AppStudioIndexRoute = AppStudioIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AppStudioRouteRoute,
-} as any)
-const AppStudioNewRoute = AppStudioNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => AppStudioRouteRoute,
+const AppStudioSplatRoute = AppStudioSplatRouteImport.update({
+  id: '/studio/$',
+  path: '/studio/$',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppCoursesCourseIdIndexRoute = AppCoursesCourseIdIndexRouteImport.update({
   id: '/courses/$courseId/',
@@ -157,18 +142,6 @@ const AppProgramsProgramIdEditRoute =
     path: '/programs/$programId/edit',
     getParentRoute: () => AppRoute,
   } as any)
-const AppStudioProgramsProgramIdRoute =
-  AppStudioProgramsProgramIdRouteImport.update({
-    id: '/programs/$programId',
-    path: '/programs/$programId',
-    getParentRoute: () => AppStudioRouteRoute,
-  } as any)
-const AppStudioCoursesCourseIdIndexRoute =
-  AppStudioCoursesCourseIdIndexRouteImport.update({
-    id: '/courses/$courseId/',
-    path: '/courses/$courseId/',
-    getParentRoute: () => AppStudioRouteRoute,
-  } as any)
 const AppCoursesCourseIdLessonsLessonIdIndexRoute =
   AppCoursesCourseIdLessonsLessonIdIndexRouteImport.update({
     id: '/courses/$courseId/lessons/$lessonId/',
@@ -180,12 +153,6 @@ const AppCoursesCourseIdLessonsLessonIdEditRoute =
     id: '/courses/$courseId/lessons/$lessonId/edit',
     path: '/courses/$courseId/lessons/$lessonId/edit',
     getParentRoute: () => AppRoute,
-  } as any)
-const AppStudioCoursesCourseIdLessonsLessonIdRoute =
-  AppStudioCoursesCourseIdLessonsLessonIdRouteImport.update({
-    id: '/courses/$courseId/lessons/$lessonId',
-    path: '/courses/$courseId/lessons/$lessonId',
-    getParentRoute: () => AppStudioRouteRoute,
   } as any)
 const AppCoursesCourseIdLessonsLessonIdQuizIndexRoute =
   AppCoursesCourseIdLessonsLessonIdQuizIndexRouteImport.update({
@@ -213,7 +180,6 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/setup': typeof SetupRoute
   '/admin': typeof AppAdminRouteRouteWithChildren
-  '/studio': typeof AppStudioRouteRouteWithChildren
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/settings': typeof AppSettingsRoute
   '/api/$': typeof ApiSplatRoute
@@ -221,18 +187,14 @@ export interface FileRoutesByFullPath {
   '/admin/invites': typeof AppAdminInvitesRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/courses/new': typeof AppCoursesNewRoute
-  '/studio/new': typeof AppStudioNewRoute
+  '/studio/$': typeof AppStudioSplatRoute
   '/admin/': typeof AppAdminIndexRoute
   '/courses/': typeof AppCoursesIndexRoute
-  '/studio/': typeof AppStudioIndexRoute
   '/courses/$courseId/edit': typeof AppCoursesCourseIdEditRoute
   '/courses/$courseId/people': typeof AppCoursesCourseIdPeopleRoute
   '/programs/$programId/edit': typeof AppProgramsProgramIdEditRoute
-  '/studio/programs/$programId': typeof AppStudioProgramsProgramIdRoute
   '/courses/$courseId/': typeof AppCoursesCourseIdIndexRoute
-  '/studio/courses/$courseId/': typeof AppStudioCoursesCourseIdIndexRoute
   '/courses/$courseId/lessons/$lessonId/edit': typeof AppCoursesCourseIdLessonsLessonIdEditRoute
-  '/studio/courses/$courseId/lessons/$lessonId': typeof AppStudioCoursesCourseIdLessonsLessonIdRoute
   '/courses/$courseId/lessons/$lessonId/': typeof AppCoursesCourseIdLessonsLessonIdIndexRoute
   '/courses/$courseId/lessons/$lessonId/quiz/attempts': typeof AppCoursesCourseIdLessonsLessonIdQuizAttemptsRoute
   '/courses/$courseId/lessons/$lessonId/quiz/edit': typeof AppCoursesCourseIdLessonsLessonIdQuizEditRoute
@@ -251,18 +213,14 @@ export interface FileRoutesByTo {
   '/admin/invites': typeof AppAdminInvitesRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/courses/new': typeof AppCoursesNewRoute
-  '/studio/new': typeof AppStudioNewRoute
+  '/studio/$': typeof AppStudioSplatRoute
   '/admin': typeof AppAdminIndexRoute
   '/courses': typeof AppCoursesIndexRoute
-  '/studio': typeof AppStudioIndexRoute
   '/courses/$courseId/edit': typeof AppCoursesCourseIdEditRoute
   '/courses/$courseId/people': typeof AppCoursesCourseIdPeopleRoute
   '/programs/$programId/edit': typeof AppProgramsProgramIdEditRoute
-  '/studio/programs/$programId': typeof AppStudioProgramsProgramIdRoute
   '/courses/$courseId': typeof AppCoursesCourseIdIndexRoute
-  '/studio/courses/$courseId': typeof AppStudioCoursesCourseIdIndexRoute
   '/courses/$courseId/lessons/$lessonId/edit': typeof AppCoursesCourseIdLessonsLessonIdEditRoute
-  '/studio/courses/$courseId/lessons/$lessonId': typeof AppStudioCoursesCourseIdLessonsLessonIdRoute
   '/courses/$courseId/lessons/$lessonId': typeof AppCoursesCourseIdLessonsLessonIdIndexRoute
   '/courses/$courseId/lessons/$lessonId/quiz/attempts': typeof AppCoursesCourseIdLessonsLessonIdQuizAttemptsRoute
   '/courses/$courseId/lessons/$lessonId/quiz/edit': typeof AppCoursesCourseIdLessonsLessonIdQuizEditRoute
@@ -276,7 +234,6 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/setup': typeof SetupRoute
   '/_app/admin': typeof AppAdminRouteRouteWithChildren
-  '/_app/studio': typeof AppStudioRouteRouteWithChildren
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/_app/settings': typeof AppSettingsRoute
   '/api/$': typeof ApiSplatRoute
@@ -285,18 +242,14 @@ export interface FileRoutesById {
   '/_app/admin/invites': typeof AppAdminInvitesRoute
   '/_app/admin/users': typeof AppAdminUsersRoute
   '/_app/courses/new': typeof AppCoursesNewRoute
-  '/_app/studio/new': typeof AppStudioNewRoute
+  '/_app/studio/$': typeof AppStudioSplatRoute
   '/_app/admin/': typeof AppAdminIndexRoute
   '/_app/courses/': typeof AppCoursesIndexRoute
-  '/_app/studio/': typeof AppStudioIndexRoute
   '/_app/courses/$courseId/edit': typeof AppCoursesCourseIdEditRoute
   '/_app/courses/$courseId/people': typeof AppCoursesCourseIdPeopleRoute
   '/_app/programs/$programId/edit': typeof AppProgramsProgramIdEditRoute
-  '/_app/studio/programs/$programId': typeof AppStudioProgramsProgramIdRoute
   '/_app/courses/$courseId/': typeof AppCoursesCourseIdIndexRoute
-  '/_app/studio/courses/$courseId/': typeof AppStudioCoursesCourseIdIndexRoute
   '/_app/courses/$courseId/lessons/$lessonId/edit': typeof AppCoursesCourseIdLessonsLessonIdEditRoute
-  '/_app/studio/courses/$courseId/lessons/$lessonId': typeof AppStudioCoursesCourseIdLessonsLessonIdRoute
   '/_app/courses/$courseId/lessons/$lessonId/': typeof AppCoursesCourseIdLessonsLessonIdIndexRoute
   '/_app/courses/$courseId/lessons/$lessonId/quiz/attempts': typeof AppCoursesCourseIdLessonsLessonIdQuizAttemptsRoute
   '/_app/courses/$courseId/lessons/$lessonId/quiz/edit': typeof AppCoursesCourseIdLessonsLessonIdQuizEditRoute
@@ -311,7 +264,6 @@ export interface FileRouteTypes {
     | '/register'
     | '/setup'
     | '/admin'
-    | '/studio'
     | '/.well-known/$'
     | '/settings'
     | '/api/$'
@@ -319,18 +271,14 @@ export interface FileRouteTypes {
     | '/admin/invites'
     | '/admin/users'
     | '/courses/new'
-    | '/studio/new'
+    | '/studio/$'
     | '/admin/'
     | '/courses/'
-    | '/studio/'
     | '/courses/$courseId/edit'
     | '/courses/$courseId/people'
     | '/programs/$programId/edit'
-    | '/studio/programs/$programId'
     | '/courses/$courseId/'
-    | '/studio/courses/$courseId/'
     | '/courses/$courseId/lessons/$lessonId/edit'
-    | '/studio/courses/$courseId/lessons/$lessonId'
     | '/courses/$courseId/lessons/$lessonId/'
     | '/courses/$courseId/lessons/$lessonId/quiz/attempts'
     | '/courses/$courseId/lessons/$lessonId/quiz/edit'
@@ -349,18 +297,14 @@ export interface FileRouteTypes {
     | '/admin/invites'
     | '/admin/users'
     | '/courses/new'
-    | '/studio/new'
+    | '/studio/$'
     | '/admin'
     | '/courses'
-    | '/studio'
     | '/courses/$courseId/edit'
     | '/courses/$courseId/people'
     | '/programs/$programId/edit'
-    | '/studio/programs/$programId'
     | '/courses/$courseId'
-    | '/studio/courses/$courseId'
     | '/courses/$courseId/lessons/$lessonId/edit'
-    | '/studio/courses/$courseId/lessons/$lessonId'
     | '/courses/$courseId/lessons/$lessonId'
     | '/courses/$courseId/lessons/$lessonId/quiz/attempts'
     | '/courses/$courseId/lessons/$lessonId/quiz/edit'
@@ -373,7 +317,6 @@ export interface FileRouteTypes {
     | '/register'
     | '/setup'
     | '/_app/admin'
-    | '/_app/studio'
     | '/.well-known/$'
     | '/_app/settings'
     | '/api/$'
@@ -382,18 +325,14 @@ export interface FileRouteTypes {
     | '/_app/admin/invites'
     | '/_app/admin/users'
     | '/_app/courses/new'
-    | '/_app/studio/new'
+    | '/_app/studio/$'
     | '/_app/admin/'
     | '/_app/courses/'
-    | '/_app/studio/'
     | '/_app/courses/$courseId/edit'
     | '/_app/courses/$courseId/people'
     | '/_app/programs/$programId/edit'
-    | '/_app/studio/programs/$programId'
     | '/_app/courses/$courseId/'
-    | '/_app/studio/courses/$courseId/'
     | '/_app/courses/$courseId/lessons/$lessonId/edit'
-    | '/_app/studio/courses/$courseId/lessons/$lessonId'
     | '/_app/courses/$courseId/lessons/$lessonId/'
     | '/_app/courses/$courseId/lessons/$lessonId/quiz/attempts'
     | '/_app/courses/$courseId/lessons/$lessonId/quiz/edit'
@@ -476,13 +415,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/studio': {
-      id: '/_app/studio'
-      path: '/studio'
-      fullPath: '/studio'
-      preLoaderRoute: typeof AppStudioRouteRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/api/$': {
       id: '/api/$'
       path: '/api/$'
@@ -532,19 +464,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCoursesNewRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/studio/': {
-      id: '/_app/studio/'
-      path: '/'
-      fullPath: '/studio/'
-      preLoaderRoute: typeof AppStudioIndexRouteImport
-      parentRoute: typeof AppStudioRouteRoute
-    }
-    '/_app/studio/new': {
-      id: '/_app/studio/new'
-      path: '/new'
-      fullPath: '/studio/new'
-      preLoaderRoute: typeof AppStudioNewRouteImport
-      parentRoute: typeof AppStudioRouteRoute
+    '/_app/studio/$': {
+      id: '/_app/studio/$'
+      path: '/studio/$'
+      fullPath: '/studio/$'
+      preLoaderRoute: typeof AppStudioSplatRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/courses/$courseId/': {
       id: '/_app/courses/$courseId/'
@@ -574,20 +499,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProgramsProgramIdEditRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/studio/programs/$programId': {
-      id: '/_app/studio/programs/$programId'
-      path: '/programs/$programId'
-      fullPath: '/studio/programs/$programId'
-      preLoaderRoute: typeof AppStudioProgramsProgramIdRouteImport
-      parentRoute: typeof AppStudioRouteRoute
-    }
-    '/_app/studio/courses/$courseId/': {
-      id: '/_app/studio/courses/$courseId/'
-      path: '/courses/$courseId'
-      fullPath: '/studio/courses/$courseId/'
-      preLoaderRoute: typeof AppStudioCoursesCourseIdIndexRouteImport
-      parentRoute: typeof AppStudioRouteRoute
-    }
     '/_app/courses/$courseId/lessons/$lessonId/': {
       id: '/_app/courses/$courseId/lessons/$lessonId/'
       path: '/courses/$courseId/lessons/$lessonId'
@@ -601,13 +512,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/courses/$courseId/lessons/$lessonId/edit'
       preLoaderRoute: typeof AppCoursesCourseIdLessonsLessonIdEditRouteImport
       parentRoute: typeof AppRoute
-    }
-    '/_app/studio/courses/$courseId/lessons/$lessonId': {
-      id: '/_app/studio/courses/$courseId/lessons/$lessonId'
-      path: '/courses/$courseId/lessons/$lessonId'
-      fullPath: '/studio/courses/$courseId/lessons/$lessonId'
-      preLoaderRoute: typeof AppStudioCoursesCourseIdLessonsLessonIdRouteImport
-      parentRoute: typeof AppStudioRouteRoute
     }
     '/_app/courses/$courseId/lessons/$lessonId/quiz/': {
       id: '/_app/courses/$courseId/lessons/$lessonId/quiz/'
@@ -649,33 +553,12 @@ const AppAdminRouteRouteWithChildren = AppAdminRouteRoute._addFileChildren(
   AppAdminRouteRouteChildren,
 )
 
-interface AppStudioRouteRouteChildren {
-  AppStudioNewRoute: typeof AppStudioNewRoute
-  AppStudioIndexRoute: typeof AppStudioIndexRoute
-  AppStudioProgramsProgramIdRoute: typeof AppStudioProgramsProgramIdRoute
-  AppStudioCoursesCourseIdIndexRoute: typeof AppStudioCoursesCourseIdIndexRoute
-  AppStudioCoursesCourseIdLessonsLessonIdRoute: typeof AppStudioCoursesCourseIdLessonsLessonIdRoute
-}
-
-const AppStudioRouteRouteChildren: AppStudioRouteRouteChildren = {
-  AppStudioNewRoute: AppStudioNewRoute,
-  AppStudioIndexRoute: AppStudioIndexRoute,
-  AppStudioProgramsProgramIdRoute: AppStudioProgramsProgramIdRoute,
-  AppStudioCoursesCourseIdIndexRoute: AppStudioCoursesCourseIdIndexRoute,
-  AppStudioCoursesCourseIdLessonsLessonIdRoute:
-    AppStudioCoursesCourseIdLessonsLessonIdRoute,
-}
-
-const AppStudioRouteRouteWithChildren = AppStudioRouteRoute._addFileChildren(
-  AppStudioRouteRouteChildren,
-)
-
 interface AppRouteChildren {
   AppAdminRouteRoute: typeof AppAdminRouteRouteWithChildren
-  AppStudioRouteRoute: typeof AppStudioRouteRouteWithChildren
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppCoursesNewRoute: typeof AppCoursesNewRoute
+  AppStudioSplatRoute: typeof AppStudioSplatRoute
   AppCoursesIndexRoute: typeof AppCoursesIndexRoute
   AppCoursesCourseIdEditRoute: typeof AppCoursesCourseIdEditRoute
   AppCoursesCourseIdPeopleRoute: typeof AppCoursesCourseIdPeopleRoute
@@ -690,10 +573,10 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRouteRoute: AppAdminRouteRouteWithChildren,
-  AppStudioRouteRoute: AppStudioRouteRouteWithChildren,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
   AppCoursesNewRoute: AppCoursesNewRoute,
+  AppStudioSplatRoute: AppStudioSplatRoute,
   AppCoursesIndexRoute: AppCoursesIndexRoute,
   AppCoursesCourseIdEditRoute: AppCoursesCourseIdEditRoute,
   AppCoursesCourseIdPeopleRoute: AppCoursesCourseIdPeopleRoute,

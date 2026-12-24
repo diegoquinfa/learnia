@@ -2,9 +2,10 @@ import { m } from '@learnia/i18n/messages'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
+import { courseQuery } from '#/features/learning/api/courses.queries'
+import { lessonQuery } from '#/features/learning/api/lessons.queries'
 import { ReadingPending } from '#/features/learning/components/states'
-import { courseQuery } from '#/features/studio/api/courses.queries'
-import { lessonQuery } from '#/features/studio/api/lessons.queries'
+import { loadLessonEditor } from '#/features/studio/api/courses.queries'
 import { EditorBreadcrumb } from '#/features/studio/components/editor-breadcrumb'
 import { QuizForm } from '#/features/studio/components/quiz-form'
 import { StudioError, StudioForbidden } from '#/features/studio/components/status'
@@ -16,10 +17,7 @@ import { pageTitle } from '#/shared/lib/page-title'
 export const Route = createFileRoute('/_app/courses/$courseId/lessons/$lessonId/quiz/edit')({
   staticData: { reading: true },
   loader: ({ context, params: { courseId, lessonId } }) =>
-    Promise.all([
-      context.queryClient.ensureQueryData(courseQuery(courseId)),
-      context.queryClient.ensureQueryData(lessonQuery(courseId, lessonId)),
-    ]),
+    loadLessonEditor(context.queryClient, courseId, lessonId),
   head: ({ loaderData }) => {
     const lesson = loaderData?.[1]
     return pageTitle(lesson?.quiz?.title ?? lesson?.title ?? m.common_quiz())

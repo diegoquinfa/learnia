@@ -8,7 +8,8 @@ import { cn } from '#/shared/lib/utils'
 import { Button } from '#/shared/ui/button'
 import { EmptyState, InlineError } from '#/shared/ui/feedback'
 import { PathBranch, PathLine, PathStop } from '#/shared/ui/path'
-import { courseQuery, useRefresh, type OutlineModule } from '../api/courses.queries'
+import { courseQuery, type CourseModule } from '#/features/learning/api/courses.queries'
+import { useRefresh } from '../api/courses.queries'
 import { moveItem, moveLesson, nextPosition } from '../lib/rules'
 import { MoveButtons } from './move-buttons'
 import { RowMenu, focusMoved } from './row-menu'
@@ -31,14 +32,14 @@ export function PathEditor({
   ...pointing
 }: {
   courseId: string
-  modules: OutlineModule[]
+  modules: CourseModule[]
 } & Pointing) {
   const queryClient = useQueryClient()
   const refresh = useRefresh()
   const [announcement, setAnnouncement] = useState('')
   const moved = useRef<{ id: string; step: -1 | 1 }>(null)
   const reorder = useMutation({
-    mutationFn: (next: OutlineModule[]) =>
+    mutationFn: (next: CourseModule[]) =>
       api.put(`/courses/${courseId}/order`, {
         modules: next.map((mod) => ({
           id: mod.id,
@@ -56,7 +57,7 @@ export function PathEditor({
     moved.current = null
   }, [modules])
 
-  function apply(next: OutlineModule[], id: string, step: -1 | 1) {
+  function apply(next: CourseModule[], id: string, step: -1 | 1) {
     if (reorder.isPending || next === modules) return
     moved.current = { id, step }
     queryClient.setQueryData(courseQuery(courseId).queryKey, (data) =>
@@ -154,7 +155,7 @@ function ModuleBlock({
   onPoint,
 }: {
   courseId: string
-  mod: OutlineModule
+  mod: CourseModule
   index: number
   count: number
   onMove: Move
