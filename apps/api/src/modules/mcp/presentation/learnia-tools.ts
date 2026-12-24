@@ -17,6 +17,7 @@ import {
   courseIdParamSchema,
   createCourseBodySchema,
   createLessonBodySchema,
+  updateLessonBodySchema,
   createModuleBodySchema,
   lessonIdParamSchema,
   moduleIdParamSchema,
@@ -55,7 +56,11 @@ const upsertModuleInputSchema = courseIdParamSchema
   .extend({ moduleId: moduleIdParamSchema.shape.moduleId.optional() })
 const upsertLessonInputSchema = moduleIdParamSchema
   .extend(createLessonBodySchema.shape)
-  .extend({ lessonId: lessonIdParamSchema.shape.lessonId.optional() })
+  .extend({
+    lessonId: lessonIdParamSchema.shape.lessonId.optional(),
+    // No default: an update that does not mention it keeps the one the lesson has.
+    objective: updateLessonBodySchema.shape.objective,
+  })
 const upsertQuizInputSchema = lessonIdParamSchema.extend(
   upsertQuizBodySchema.shape,
 )
@@ -324,7 +329,7 @@ export function createLearniaTools(params: {
     description: 'Create or update a lesson inside a module (owner/editor/super_admin).',
     inputSchema: upsertLessonInputSchema,
   }).server(async (rawInput) => {
-    const { courseId, moduleId, lessonId, title, contentMarkdown, position } =
+    const { courseId, moduleId, lessonId, title, objective, contentMarkdown, position } =
       parseToolInput(upsertLessonInputSchema, rawInput)
     const courseRole = await courseRepo.getCourseRole(courseId, actor.id)
     assertCanEditCourse({ actorRole: actor.instanceRole, courseRole })
@@ -335,7 +340,7 @@ export function createLearniaTools(params: {
       const updated = await courseRepo.updateLesson(
         courseId,
         lessonId,
-        { title, contentMarkdown, position },
+        { title, objective, contentMarkdown, position },
         new Date(),
       )
       if (!updated) throw new DomainError(ERROR_CODES.LESSON_NOT_FOUND, 404)
@@ -344,6 +349,7 @@ export function createLearniaTools(params: {
     const created = await courseRepo.createLesson({
       moduleId,
       title,
+      objective,
       contentMarkdown,
       position,
       now: new Date(),

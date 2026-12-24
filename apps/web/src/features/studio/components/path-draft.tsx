@@ -9,6 +9,7 @@ import { focusBefore } from '#/shared/ui/focus'
 import { PathLine, PathStop } from '#/shared/ui/path'
 import type { useCourseForm } from '../hooks/use-course-form'
 import type { OutlineDraft } from '../lib/ai-draft'
+import { inPlaceClass } from '../lib/title-area'
 import { AddRow, rowClass } from './path-editor'
 
 const fieldClass = 'h-12 border-0 bg-transparent px-0 focus-visible:outline-none'
@@ -27,11 +28,18 @@ const onEnter = (next: () => void) => (event: KeyboardEvent) => {
 }
 
 /** The path of a course that does not exist yet: titles typed straight onto the line. */
-export function PathDraft({ form }: { form: ReturnType<typeof useCourseForm>['form'] }) {
+export function PathDraft({
+  form,
+  objectives,
+}: {
+  form: ReturnType<typeof useCourseForm>['form']
+  /** Shows what each lesson is for. Typing a plain list by hand stays one field per lesson. */
+  objectives: boolean
+}) {
   const modules = useStore(form.store, (state) => state.values.modules)
   const addLesson = (i: number, at: number) => {
     addAndFocus(
-      () => form.insertFieldValue(`modules[${i}].lessons`, at, { title: '' }),
+      () => form.insertFieldValue(`modules[${i}].lessons`, at, { title: '', objective: '' }),
       `modules[${i}].lessons[${at}].title`,
     )
   }
@@ -94,6 +102,22 @@ export function PathDraft({ form }: { form: ReturnType<typeof useCourseForm>['fo
                           />
                         )}
                       </form.AppField>
+                      {objectives ? (
+                        <form.AppField name={`modules[${i}].lessons[${j}].objective`}>
+                          {(field) => (
+                            <field.TextareaField
+                              label={m.writer_objective_of({ number: `${i + 1}.${j + 1}` })}
+                              hideLabel
+                              placeholder={m.writer_objective()}
+                              rows={1}
+                              className={cn(
+                                inPlaceClass,
+                                'border-0 pt-0 text-sm text-muted-foreground',
+                              )}
+                            />
+                          )}
+                        </form.AppField>
+                      ) : null}
                     </LessonRow>
                   )
                 })}
@@ -137,6 +161,9 @@ export function PathStream({ modules }: { modules: OutlineDraft['modules'] }) {
             // oxlint-disable-next-line react/no-array-index-key -- rows only get added at the end
             <LessonRow key={j} number={`${i + 1}.${j + 1}`}>
               <span className="flex min-h-12 items-center">{lesson.title}</span>
+              {lesson.objective ? (
+                <span className="block pb-3 text-sm text-muted-foreground">{lesson.objective}</span>
+              ) : null}
             </LessonRow>
           ))}
         </li>

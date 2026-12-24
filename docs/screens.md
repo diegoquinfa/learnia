@@ -32,6 +32,7 @@ What each route holds, built with the tokens, type scale and layout rules of [DE
 
 - **Poster:** the same plate with its fields open. The title keeps `type-heading` over a 1px line and wraps (Enter saves), and picking a cover color repaints the whole poster before saving. Leaving with unsaved changes asks first.
 - **Path:** the learner's line and stops without progress. "Add lesson" and "Add module" are the next free stops of the line. Up and down arrows stay visible from `sm`; rename and delete live in a `⋯` menu, which on phones also moves. Order, names and deletions save at once.
+- **Write the lessons with AI** sits above the path while there are empty lessons or drafts, with in-app AI: the brief (editable), then "Write N lessons", which first says how many AI requests it takes and who pays. While it writes, the block shows `done / total` and Stop, and each row its status in `label-mono`; a finished draft is marked in `signal`. "Publish N drafts" asks first and skips lessons that already have a text.
 - Deleting the course closes the page, for owners and super admins.
 
 ## People (`/courses/:courseId/people`)
@@ -52,6 +53,7 @@ What each route holds, built with the tokens, type scale and layout rules of [DE
 - The reader's page open for writing: same grid, `type-title` over a 1px line, and the text without a frame in the exact place where it is read. The block handles use the page margin.
 - **Desk** (the reader's margin, sticky from `xl`): Save with its status, the AI block where the tutor sits, the quiz as a diamond row, then "View lesson" and Delete below a hairline. Below `xl`, Save and AI become a bar over the navigation, and the AI block unfolds from it.
 - An AI draft appears in place of the text, behind a 1px `signal` line; the text stays untouched underneath until the author uses or discards the draft from the desk.
+- A draft written in the background opens the same way, with its quiz below the text. Using it copies the text into the editor; saving publishes it with its quiz. The AI block also holds the lesson's objective, which learners never see.
 - Authors never see Markdown, which stays the stored format. Milkdown Crepe in the reader's own prose styles: `/` or the `+` handle adds a block, selecting text opens the format bar, the handle drags blocks (no handles below `md`). `Ctrl/Cmd+S` saves from anywhere on the page and Tab leaves the editor. A rejected save moves the focus to the first field to fix.
 - Unsaved text is kept in the browser per user and lesson and only offered back: restore or discard, with the page locked until the author answers.
 
@@ -59,7 +61,8 @@ What each route holds, built with the tokens, type scale and layout rules of [DE
 
 - The course editor before the course exists: the same poster, where the title, description and color are typed, beside the same path. A title is enough to create it.
 - Modules and lessons are typed straight onto the line. Enter goes on to the next lesson, and lessons left blank are dropped on save.
-- With AI available and no content yet, a brief sits above the path. The outline appears on the line as it is written, one block per lesson on the poster, and lands in the same form: nothing is saved until "Create course". A title the author wrote is kept.
+- With AI available and no content yet, a brief (topic, goal, level and size) sits above the path. The outline appears on the line as it is written, one block per lesson on the poster, and lands in the same form: nothing is saved until "Create course". A title the author wrote is kept.
+- Drafted lessons show their objective under the title. "Change the outline with AI" takes an instruction and keeps the rest as it was; "Undo AI changes" returns to the previous outline until the new one is edited.
 
 ## Program editor (`/programs/:programId/edit`)
 

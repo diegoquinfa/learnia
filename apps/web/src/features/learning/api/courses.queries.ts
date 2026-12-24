@@ -47,6 +47,9 @@ export type CourseModule = {
     id: string
     title: string
     position: number
+    /** Only sent to owners and editors. */
+    objective?: string
+    hasContent?: boolean
     quiz: { id: string; title: string; questionCount: number } | null
   }>
 }
@@ -62,6 +65,8 @@ export type CourseOutline = {
   myRole: CourseRole | null
   canInvite: boolean
   viaProgram: boolean
+  /** What the author told the AI about the course. Only sent to owners and editors. */
+  brief?: string
   modules: CourseModule[]
 }
 

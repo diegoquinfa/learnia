@@ -1,3 +1,5 @@
+import { m } from '@learnia/i18n/messages'
+import { MAX_OBJECTIVE } from '@learnia/domain'
 import { z } from 'zod'
 import { COVER_COLORS } from '#/shared/ui/course-cover'
 import { courseSchema } from './course-schema'
@@ -9,7 +11,15 @@ export const courseFormSchema = courseSchema.extend({
   modules: z.array(
     z.object({
       title: titleSchema,
-      lessons: z.array(z.object({ title: z.union([z.string().trim().length(0), titleSchema]) })),
+      lessons: z.array(
+        z.object({
+          title: z.union([z.string().trim().length(0), titleSchema]),
+          objective: z
+            .string()
+            .trim()
+            .max(MAX_OBJECTIVE, { error: () => m.studio_error_too_long({ max: MAX_OBJECTIVE }) }),
+        }),
+      ),
     }),
   ),
 })

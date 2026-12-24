@@ -1,3 +1,4 @@
+import { parseQuizDraft, quizPrompt, type QuizDraft } from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
 import { useStore } from '@tanstack/react-form'
 import { Link } from '@tanstack/react-router'
@@ -13,7 +14,6 @@ import { submitThenChange, useAppForm } from '#/shared/ui/form'
 import type { Lesson } from '#/features/learning/api/lessons.queries'
 import { useRefresh } from '../api/courses.queries'
 import { useAiDraft } from '../hooks/use-ai-draft'
-import { parseQuizDraft, quizPrompt, type QuizDraft } from '../lib/ai-draft'
 import { correctIndexAfterRemoval } from '../lib/quiz-rules'
 import { quizFormSchema } from '../lib/quiz-schema'
 import { inPlaceClass, titleArea } from '../lib/title-area'
@@ -21,6 +21,7 @@ import { AiDraftBox } from './ai-draft-box'
 import { DraftInPlace, EditorDesk, EditorPage } from './editor-desk'
 import type { LessonSectionProps } from './lesson-form'
 import { MoveButtons, moveButtonId } from './move-buttons'
+import { QuizPreview } from './quiz-preview'
 import { AiUnavailable } from './status'
 
 const EMPTY_QUESTION = {
@@ -391,32 +392,5 @@ export function QuizForm({
         </form>
       </div>
     </EditorPage>
-  )
-}
-
-function QuizPreview({ draft }: { draft: QuizDraft }) {
-  return (
-    <ol className="flex list-decimal flex-col gap-6 pl-6 text-base text-ink">
-      {draft.questions.map((question) => (
-        <li key={question.prompt}>
-          {question.prompt}
-          <ul className="mt-2 flex flex-col gap-1 text-soft">
-            {question.options.map((option, index) => (
-              <li key={option}>
-                {index === question.correctIndex ? (
-                  <span className="text-correct">
-                    <span className="sr-only">{m.studio_correct_prefix()}</span>
-                    <span aria-hidden>✓ </span>
-                    {option}
-                  </span>
-                ) : (
-                  option
-                )}
-              </li>
-            ))}
-          </ul>
-        </li>
-      ))}
-    </ol>
   )
 }

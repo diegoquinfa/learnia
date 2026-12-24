@@ -7,11 +7,13 @@ export function useLessonDraft({
   lessonId,
   value,
   saved,
+  taken,
 }: {
   userId: string
   lessonId: string
   value: LessonText
   saved: LessonText
+  taken: string | null
 }) {
   const key = draftKey(userId, lessonId)
   const [offer, setOffer] = useState<ReturnType<typeof readDraft> | undefined>()
@@ -28,8 +30,8 @@ export function useLessonDraft({
     if (offer !== null) return
     if (title === saved.title && contentMarkdown === saved.contentMarkdown) {
       clearDraft(key)
-    } else writeDraft(key, { value: { title, contentMarkdown }, base: saved })
-  }, [offer, key, title, contentMarkdown, saved.title, saved.contentMarkdown])
+    } else writeDraft(key, { value: { title, contentMarkdown }, base: saved, taken })
+  }, [offer, key, title, contentMarkdown, saved.title, saved.contentMarkdown, taken])
 
   return {
     offer: offer ?? null,

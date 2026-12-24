@@ -2,6 +2,7 @@ import { Scalar } from '@scalar/hono-api-reference'
 import { adminRoutes } from './modules/admin/presentation/admin.routes'
 import { aiChatRoutes } from './modules/ai/presentation/ai-chat.routes'
 import { aiConfigRoutes } from './modules/ai/presentation/ai-config.routes'
+import { courseWritingRoutes } from './modules/ai/presentation/course-writing.routes'
 import { authRoutes } from './modules/auth/presentation/auth.routes'
 import { courseContentRoutes } from './modules/courses/presentation/course-content.routes'
 import { courseMembersRoutes } from './modules/courses/presentation/course-members.routes'
@@ -18,7 +19,7 @@ import { programRoutes } from './modules/programs/presentation/program.routes'
 import { systemRoutes } from './modules/system/presentation/system.routes'
 import { handleApiError } from './shared/errors'
 import { createOpenApiApp } from './shared/openapi'
-import type { ApiBindings, AppEnv } from './shared/types'
+import type { ApiBindings, AppEnv, CourseWriterParams } from './shared/types'
 
 export const api = createOpenApiApp()
   .basePath('/api')
@@ -35,6 +36,7 @@ export const api = createOpenApiApp()
   .route('/', adaptRoutes)
   .route('/', aiConfigRoutes)
   .route('/', aiChatRoutes)
+  .route('/', courseWritingRoutes)
   .route('/', memoryRoutes)
   .route('/', tutorThreadRoutes)
   .route('/', mcpRoutes)
@@ -62,7 +64,7 @@ api.get(
 )
 
 export type AppType = typeof api
-export type { ApiBindings, AppEnv }
+export type { ApiBindings, AppEnv, CourseWriterParams }
 export { handleWellKnownRequest }
 
 export default api

@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./course-writer": "./src/modules/ai/application/write-lesson-drafts.ts"
   },
   "scripts": {
     "lint": "oxlint",

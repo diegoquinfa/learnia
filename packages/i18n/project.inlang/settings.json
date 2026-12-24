@@ -14,6 +14,7 @@
       "./messages/{locale}/admin.json",
       "./messages/{locale}/learning.json",
       "./messages/{locale}/studio.json",
+      "./messages/{locale}/writer.json",
       "./messages/{locale}/programs.json"
     ]
   }

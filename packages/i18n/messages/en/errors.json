@@ -20,5 +20,8 @@
   "error_ai_not_configured": "No AI provider is configured. Add an API key or connect via MCP.",
   "error_ai_provider_unreachable": "Could not load the provider's models. Check the base URL and the key, or type the model ID.",
   "error_tutor_focus_stale": "This passage changed or could not be found. Select it again or use this section.",
-  "error_tutor_focus_too_long": "This passage is too long for the tutor. Select a shorter passage."
+  "error_tutor_focus_too_long": "This passage is too long for the tutor. Select a shorter passage.",
+  "error_ai_writer_unavailable": "This instance cannot write courses in the background. You can still write each lesson with AI.",
+  "error_lesson_draft_not_found": "This lesson has no draft ready.",
+  "error_lesson_has_content": "This lesson already has content."
 }

@@ -1,7 +1,12 @@
 import { z } from 'zod'
 
 const lessonText = z.object({ title: z.string(), contentMarkdown: z.string() })
-const draftSchema = z.object({ value: lessonText, base: lessonText })
+const draftSchema = z.object({
+  value: lessonText,
+  base: lessonText,
+  /** The AI draft of the course the text comes from: saving publishes it. */
+  taken: z.string().nullish().catch(null),
+})
 
 export type LessonText = z.infer<typeof lessonText>
 /** Unsaved text, and the lesson it was written over. */

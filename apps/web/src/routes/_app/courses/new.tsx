@@ -7,13 +7,20 @@ import { CoursePlate } from '#/features/learning/components/course-plate'
 import type { Ring } from '#/features/learning/lib/course-rings'
 import { useRefresh } from '#/features/studio/api/courses.queries'
 import { CoverEditor } from '#/features/studio/components/cover-editor'
-import { OutlineBrief } from '#/features/studio/components/outline-brief'
+import { OutlineBrief, OutlineRefine } from '#/features/studio/components/outline-brief'
 import { PathDraft, PathStream } from '#/features/studio/components/path-draft'
 import { AiUnavailable, StudioForbidden } from '#/features/studio/components/status'
 import { UnsavedGuard } from '#/features/studio/components/unsaved-guard'
 import { useAiDraft } from '#/features/studio/hooks/use-ai-draft'
 import { useCourseForm } from '#/features/studio/hooks/use-course-form'
-import { streamedModules, type OutlineDraft } from '#/features/studio/lib/ai-draft'
+import { useOutlineDraft } from '#/features/studio/hooks/use-outline-draft'
+import {
+  outlinePrompt,
+  refinePrompt,
+  streamedModules,
+  type OutlineDraft,
+} from '#/features/studio/lib/ai-draft'
+import { briefText, EMPTY_BRIEF } from '#/features/studio/lib/brief'
 import { saveOutline } from '#/features/studio/lib/save-outline'
 import { api } from '#/shared/api/client'
 import { meQuery } from '#/shared/auth/session'
@@ -44,14 +51,16 @@ function NewCoursePage({ hasAi }: { hasAi: boolean }) {
   const refresh = useRefresh()
   const formId = useId()
   const [dirty, setDirty] = useState(false)
-  const [brief, setBrief] = useState('')
+  const [brief, setBrief] = useState(EMPTY_BRIEF)
   const [drafted, setDrafted] = useState(false)
+  /** The outline before the last AI change, while nobody has edited the new one. */
+  const [undo, setUndo] = useState<{ from: OutlineDraft; to: OutlineDraft['modules'] }>()
   const ai = useAiDraft()
   const course = useCourseForm({
     initial: EMPTY,
     onDirtyChange: setDirty,
     onSubmit: async (value) => {
-      const courseId = await saveOutline(api, value)
+      const courseId = await saveOutline(api, value, briefText(brief))
       await refresh()
       await navigate({
         to: '/courses/$courseId/edit',
@@ -69,6 +78,17 @@ function NewCoursePage({ hasAi }: { hasAi: boolean }) {
   )
   const fromAi = useRef({ title: '', description: '' })
 
+  const current = (): OutlineDraft => ({
+    title: form.getFieldValue('title'),
+    description: form.getFieldValue('description'),
+    modules: form.getFieldValue('modules'),
+  })
+  const outline = useOutlineDraft(ai, (draft) => {
+    const from = current()
+    fill(draft)
+    setUndo(from.modules.length > 0 ? { from, to: draft.modules } : undefined)
+  })
+
   function fill(draft: OutlineDraft) {
     // What the author wrote wins; what an earlier draft wrote does not.
     for (const key of ['title', 'description'] as const) {
@@ -82,7 +102,7 @@ function NewCoursePage({ hasAi }: { hasAi: boolean }) {
 
   return (
     <Page>
-      <UnsavedGuard when={dirty || brief.trim() !== '' || ai.isLoading} />
+      <UnsavedGuard when={dirty || briefText(brief) !== '' || ai.isLoading} />
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
         <CoverEditor id={formId} course={course} submitLabel={m.studio_create()}>
           {(color) => (
@@ -100,7 +120,13 @@ function NewCoursePage({ hasAi }: { hasAi: boolean }) {
             <p className="max-w-prose text-base text-soft">{m.studio_new_hint()}</p>
           </header>
           {hasAi && modules.length === 0 ? (
-            <OutlineBrief ai={ai} brief={brief} onBriefChange={setBrief} onDraft={fill} />
+            <OutlineBrief
+              ai={ai}
+              unreadable={outline.unreadable}
+              brief={brief}
+              onBriefChange={setBrief}
+              onGenerate={() => outline.generate(outlinePrompt(briefText(brief), brief.size))}
+            />
           ) : null}
           <section className="flex flex-col gap-6">
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -126,7 +152,34 @@ function NewCoursePage({ hasAi }: { hasAi: boolean }) {
               ) : null}
             </div>
             {drafted && modules.length > 0 ? <DraftReady /> : null}
-            {streamed ? <PathStream modules={streamed} /> : <PathDraft form={form} />}
+            {hasAi && modules.length > 0 ? (
+              <OutlineRefine
+                ai={ai}
+                unreadable={outline.unreadable}
+                onGenerate={(change) =>
+                  outline.generate(refinePrompt(briefText(brief), current(), change))
+                }
+              />
+            ) : null}
+            {undo && undo.to === modules && !ai.isLoading ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="self-start"
+                onClick={(event) => {
+                  focusStatic(event.currentTarget.closest('section'))
+                  fill(undo.from)
+                  setUndo(undefined)
+                }}
+              >
+                {m.writer_refine_undo()}
+              </Button>
+            ) : null}
+            {streamed ? (
+              <PathStream modules={streamed} />
+            ) : (
+              <PathDraft form={form} objectives={drafted} />
+            )}
           </section>
           {hasAi ? null : <AiUnavailable />}
           {/* The poster, with its button, is far above by now on phones. */}

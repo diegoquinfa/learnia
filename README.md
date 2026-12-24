@@ -46,6 +46,8 @@ pnpm --filter web dev
 
 ## Self-Hosting on Cloudflare Workers
 
+Learnia needs the **Workers Paid** plan. The Free plan allows 10 ms of CPU per request, and signing in or opening a page takes more: see the [measurements](./docs/course-writing.md#cloudflare-plan).
+
 Run these steps once to deploy your own instance:
 
 ```bash
@@ -85,6 +87,8 @@ In-app chat (`POST /api/ai/chat`) is read-only in all modes:
 
 - **Tutor mode** (`mode: "tutor"`, `tutorStyle: "socratic" | "qa"`): uses only the 5 read tools (`list_my_courses`, `get_course_outline`, `get_next_lesson`, `get_lesson_content`, `get_my_progress`). Quiz answer keys are never returned to students.
 - **Author mode** (`mode: "author"`): uses only 3 read tools (`list_my_courses`, `get_course_outline`, `get_lesson_content`). It only drafts outlines, lessons, and quizzes; the author reviews and saves them in the editors.
+
+The course editor can also write every empty lesson in the background with a Cloudflare Workflow, which `pnpm --filter web deploy` creates. It produces drafts that learners do not see until an editor publishes them. See [docs/course-writing.md](./docs/course-writing.md).
 
 ## Common Commands
 
