@@ -21,7 +21,7 @@ Assumptions: drafts live in their own table, so no learner query changes; the AP
 - [x] T2 (S2): refine the outline - inline
 - [x] T3 (S3, S4, S5, S7): background writer, drafts table, routes and Workflow binding - inline, risk items 1, 4, 5
 - [x] T4 (S3-S6): progress, review and publish in the editors - inline
-- [ ] T5: docs, browser check with a simulated provider, independent verification
+- [x] T5: docs, browser check with a simulated provider, independent verification
 
 ## Log
 
@@ -35,3 +35,4 @@ Assumptions: drafts live in their own table, so no learner query changes; the AP
 - Independent verification (2026-12-24, e1db60c): S1-S7 met except three defects, each reproduced and fixed with a test: restored edits of a draft were hidden behind the original (B1), MCP `upsert_lesson` dropped `objective` (B2), a failed lesson stayed "Failed" after being written by hand (B3). Also fixed: publishing sent the raw text before the edited one, accepting could race with a save, Stop during the start of a long course, bulk publish stopping at the first settled lesson, and blank lessons with an objective. 676 tests.
 - Size (S1) only shapes the outline, so it is not stored: later prompts get the outline itself.
 - Open: a run paused by hand in the Cloudflare dashboard stays pending until Stop.
+- Recheck (187a5c4): B1-B3 fixed. Known edge left open: text restored from a discarded draft can publish the quiz of a newer draft of the same lesson.
