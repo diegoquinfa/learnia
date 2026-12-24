@@ -37,7 +37,7 @@ function Blocked({ title, body }: { title: string; body: string }) {
         title={body}
         action={
           <Button asChild variant="outline">
-            <Link to="/studio">{m.studio_back()}</Link>
+            <Link to="/courses">{m.learning_back_to_courses()}</Link>
           </Button>
         }
       />

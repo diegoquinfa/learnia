@@ -49,8 +49,8 @@ function ProgramEditorPage({ programId }: { programId: string }) {
       <PageHeader
         title={title}
         meta={
-          <Link to="/studio" className="hover:text-ink">
-            {m.common_nav_studio()}
+          <Link to="/courses" className="hover:text-ink">
+            {m.common_nav_courses()}
           </Link>
         }
       />
@@ -87,7 +87,7 @@ function ProgramEditorPage({ programId }: { programId: string }) {
             onConfirm={async () => {
               await api.delete(programPath(programId))
               // Leave first: refreshing here would refetch a program that is gone.
-              await navigate({ to: '/studio', ignoreBlocker: true })
+              await navigate({ to: '/courses', ignoreBlocker: true })
               await refresh()
             }}
           />

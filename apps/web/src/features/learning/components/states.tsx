@@ -61,14 +61,15 @@ export function CoursePending() {
   )
 }
 
-/** Course list: a large heading over rows. */
+/** Course list: a large heading over shelves. */
 export function ListPending() {
   return (
     <Page>
       <div aria-busy className="flex flex-col gap-12">
         <span className="sr-only">{m.common_loading()}</span>
         <Skeleton className="h-16 w-2/3" />
-        <RowSkeletons />
+        <Skeleton className="h-64 w-full md:h-112" />
+        <Skeleton className="h-64 w-full md:h-112" />
       </div>
     </Page>
   )

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { courseState } from './course-state'
+import { courseState, currentCourse } from './course-state'
 
 const course = (completedCount: number, totalLessons: number, lastActivityAt: string | null) => ({
   completedCount,
@@ -22,5 +22,28 @@ describe('course state', () => {
 
   it('is not started with no completed lessons and no activity', () => {
     expect(courseState(course(0, 3, null))).toBe('notStarted')
+  })
+})
+
+const overview = (id: string, next: object | null, lastActivityAt: string | null) => ({
+  id,
+  next,
+  lastActivityAt,
+})
+
+describe('currentCourse', () => {
+  it('opens the latest course in progress, skipping finished ones', () => {
+    const courses = [
+      overview('old', {}, '2026-01-01'),
+      overview('recent', {}, '2026-02-01'),
+      overview('done', null, '2026-03-01'),
+    ]
+    expect(currentCourse(courses)?.id).toBe('recent')
+  })
+
+  it('falls back to the first with something left, then to none', () => {
+    const done = overview('done', null, '2026-03-01')
+    expect(currentCourse([done, overview('new', {}, null)])?.id).toBe('new')
+    expect(currentCourse([done])).toBeUndefined()
   })
 })

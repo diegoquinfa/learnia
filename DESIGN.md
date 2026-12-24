@@ -75,16 +75,16 @@ The cover is the progress. `CoursePlate` draws a relief on the course's cover co
 
 - Rings show real lesson state and nothing else. A pending quiz lights no ring: its lesson is already done.
 - The plate is decorative (`aria-hidden`); the title and "3 / 12" always sit beside it as text.
-- Long courses share rings between neighbouring lessons (40 at most, 12 in list rows); a shared ring is inked only when all of its lessons are done.
+- Long courses share rings between neighbouring lessons (40 at most); a shared ring is inked only when all of its lessons are done.
 - Hovering the plate's link winds the rings up, and opening the course carries the plate to the next page (a view transition: `morph`, once per course and page).
 
 ## Shell
 
 Navigation follows `/api/me` capabilities.
 
-- **Desktop rail** (from `xl`): 16rem on `canvas` with a hairline on its right edge. The lockup ("Learnia" in `label-mono`, `ink`, until a logo exists; the future mark keeps square corners, `ink` on `canvas` or `raised`, at most one `signal` touch, one clear-space unit around it, and its own `favicon.svg` under 20px), then each destination as a mono row with a lucide icon: My Learning, Courses, Studio (when `canCreateCourses` or editor on any course), Admin (when `canManageInstance`), Settings. The current route is `ink` with a 1px `signal` mark on its left edge. It collapses to a 3rem icon rail with tooltips; Ctrl/Cmd+B toggles it.
+- **Desktop rail** (from `xl`): 16rem on `canvas` with a hairline on its right edge. The lockup ("Learnia" in `label-mono`, `ink`, until a logo exists; the future mark keeps square corners, `ink` on `canvas` or `raised`, at most one `signal` touch, one clear-space unit around it, and its own `favicon.svg` under 20px), then each destination as a mono row with a lucide icon: My Learning, Courses (and `/studio/*`), Admin (when `canManageInstance`), Settings. The current route is `ink` with a 1px `signal` mark on its left edge. It collapses to a 3rem icon rail with tooltips; Ctrl/Cmd+B toggles it.
 - **Top bar** (64px, sticky): at `xl` the rail toggle, "New course" when the user can create courses, and the avatar (square, initials in mono) opening name, email, Settings and Sign out.
-- **Bottom bar** (below `xl`): My Learning, Courses and Studio as icons with `sr-only` names, the current one marked by a 1px lilac line on top, plus "Menu": a full-screen list of every destination as a large numbered link, name, email and "Sign out". New pages go in the rail and the menu; the bar keeps its four slots.
+- **Bottom bar** (below `xl`): My Learning and Courses as icons with `sr-only` names, the current one marked by a 1px lilac line on top, plus "Menu": a full-screen list of every destination as a large numbered link, name, email and "Sign out". New pages go in the rail and the menu.
 - **Reading mode:** in a lesson, quiz or attempts page the rail collapses to icons and the **breadcrumb** carries navigation: course (a link to the course page) / module (opens the list of modules) / "Lesson N / M" (opens the list of that module's lessons and quizzes). Each list is a dropdown menu, the current item marked in `signal`. The breadcrumb is the one way to move around a course below `xl`, where the margin outline is hidden.
 
 ## Screens
@@ -102,8 +102,11 @@ What each route holds; routes follow `docs/architecture.md`.
 
 ### Courses (`/courses`)
 
-- Each program as a group (label, title, total progress) with its courses below as a numbered sequence in program order. A row holds the course plate, the title, description, "Next: ..." once started, and progress; a completed course swaps its number for `✓` in `correct`.
-- Standalone courses close the page under their own label.
+- Under each program heading, the current course is a cover (7 of 12) and the others are bands beside it. A few bands stretch to the cover's height; many stay compact while the cover sticks.
+- The current course is the latest in progress, else the first with something left. A group with nothing left shows only bands, `✓` in place of the number.
+- Authors manage here: "New program", "Manage" beside the program label, a pencil on each course they can edit. Super admins also get "Other courses".
+- Below `md` the cover drops its description and the bands stack under it.
+- Standalone courses close the page the same way, without numbers.
 
 ### Course (`/courses/:courseId`)
 
@@ -135,7 +138,7 @@ What each route holds; routes follow `docs/architecture.md`.
 ### Management
 
 - **Setup & auth:** first-run super admin setup, sign-in, invite acceptance (instance, program or course invite; existing or new user), the MCP OAuth consent panel.
-- **Studio (`/studio/*`):** courses and programs, two-phase AI generation (editable outline first, then lessons and quizzes on demand), manual editing of every level. A super admin also gets "Other courses", with only the courses not listed above it.
+- **Studio (`/studio/*`):** the course, lesson and program editors, reached from Courses: two-phase AI generation (editable outline first, then lessons and quizzes on demand), manual editing of every level.
 - **Lesson editor:** authors never see Markdown, which stays the stored format. One visual area (Milkdown Crepe) in the reader's own prose styles: `/` or the `+` handle adds a block, selecting text opens the format bar, the handle drags blocks (no handles below `md`). `Ctrl/Cmd+S` saves and Tab leaves the editor. Unsaved text is kept in the browser per user and lesson and only offered back: restore or discard, with the lesson locked until the author answers.
 - **Admin (`/admin/*`):** instance settings (`registration_mode`, instance AI key), users, global invites.
 - **Settings:** profile, language, personal AI config (BYOK: the key shows back only as `••••` plus its provider), MCP connections.

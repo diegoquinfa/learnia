@@ -20,7 +20,7 @@ import { Page, PageHeader, Section } from '#/shared/ui/page'
 export const Route = createFileRoute('/_app/studio/courses/$courseId/')({
   loader: ({ context, params }) =>
     context.queryClient.ensureQueryData(courseQuery(params.courseId)),
-  head: ({ loaderData }) => pageTitle(loaderData?.course.title ?? m.common_nav_studio()),
+  head: ({ loaderData }) => pageTitle(loaderData?.course.title ?? m.common_nav_courses()),
   pendingComponent: () => (
     <EditorPending sections={[m.studio_section_content(), m.studio_section_details()]} />
   ),
@@ -50,8 +50,8 @@ function CourseEditorPage({ courseId }: { courseId: string }) {
       <PageHeader
         title={title}
         meta={
-          <Link to="/studio" className="hover:text-ink">
-            {m.common_nav_studio()}
+          <Link to="/courses" className="hover:text-ink">
+            {m.common_nav_courses()}
           </Link>
         }
         actions={
@@ -99,7 +99,7 @@ function CourseEditorPage({ courseId }: { courseId: string }) {
               onConfirm={async () => {
                 await api.delete(`/courses/${courseId}`)
                 // Leave first: refreshing here would refetch a course that is gone.
-                await navigate({ to: '/studio', ignoreBlocker: true })
+                await navigate({ to: '/courses', ignoreBlocker: true })
                 await refresh()
               }}
             />
