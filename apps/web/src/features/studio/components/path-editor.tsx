@@ -10,6 +10,7 @@ import { EmptyState, InlineError } from '#/shared/ui/feedback'
 import { PathBranch, PathLine, PathStop } from '#/shared/ui/path'
 import { courseQuery, type CourseModule } from '#/features/learning/api/courses.queries'
 import { useRefresh } from '../api/courses.queries'
+import type { DraftStatus } from '../api/writing.queries'
 import { moveItem, moveLesson, nextPosition } from '../lib/rules'
 import { MoveButtons } from './move-buttons'
 import { RowMenu, focusMoved } from './row-menu'
@@ -23,16 +24,27 @@ type Pointing = {
   onPoint: (lessonId: string | null) => void
 }
 
+type DraftStatuses = ReadonlyMap<string, DraftStatus>
+
+const DRAFT_LABELS: Record<DraftStatus, () => string> = {
+  queued: () => m.writer_status_queued(),
+  writing: () => m.writer_status_writing(),
+  ready: () => m.writer_status_ready(),
+  failed: () => m.writer_status_failed(),
+}
+
 export const rowClass = 'grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-4 px-4'
 
 /** The course path open for editing: same line and stops as the page learners see. */
 export function PathEditor({
   courseId,
   modules,
+  drafts,
   ...pointing
 }: {
   courseId: string
   modules: CourseModule[]
+  drafts?: DraftStatuses
 } & Pointing) {
   const queryClient = useQueryClient()
   const refresh = useRefresh()
@@ -122,6 +134,7 @@ export function PathEditor({
               <ModuleBlock
                 courseId={courseId}
                 mod={mod}
+                drafts={drafts}
                 index={index}
                 count={modules.length}
                 onMove={(step) => apply(moveItem(modules, mod.id, step), mod.id, step)}
@@ -147,6 +160,7 @@ export function PathEditor({
 function ModuleBlock({
   courseId,
   mod,
+  drafts,
   index,
   count,
   onMove,
@@ -156,6 +170,7 @@ function ModuleBlock({
 }: {
   courseId: string
   mod: CourseModule
+  drafts?: DraftStatuses
   index: number
   count: number
   onMove: Move
@@ -205,6 +220,7 @@ function ModuleBlock({
         <ol>
           {mod.lessons.map((lesson, position) => {
             const lit = pointed === lesson.id
+            const draft = drafts?.get(lesson.id)
             return (
               <li
                 key={lesson.id}
@@ -234,6 +250,16 @@ function ModuleBlock({
                       {index + 1}.{position + 1}
                     </span>
                     <span className="min-w-0 py-2 break-words">{lesson.title}</span>
+                    {draft ? (
+                      <span
+                        className={cn(
+                          'label-mono ml-auto shrink-0 pl-2',
+                          draft === 'ready' ? 'text-signal' : 'text-muted-foreground',
+                        )}
+                      >
+                        {DRAFT_LABELS[draft]()}
+                      </span>
+                    ) : null}
                   </Link>
                   <RowActions
                     place={{

@@ -1,0 +1,29 @@
+# Background course writing
+
+How the AI writes a whole course while the author does something else. Screens: [screens.md](screens.md).
+
+## Context every prompt gets
+
+- `course_briefs`: what the author told the AI about the course. It lives outside `courses` because those rows reach learners.
+- `lessons.objective`: what the learner can do after the lesson.
+- The API sends both, and `hasContent` per lesson, only to owners, editors and super admins.
+- Prompts and parsers for lessons and quizzes live in [`course-writing.ts`](../packages/domain/src/course-writing.ts), shared by the lesson editor and the background writer.
+
+## Flow
+
+1. `POST /api/courses/:courseId/writing` reserves each empty lesson with a row in `lesson_drafts` and starts one Workflow instance (`COURSE_WRITER`) per group of 8. The Workflow receives IDs, never an API key.
+2. [`writeLessonDrafts`](../apps/api/src/modules/ai/application/write-lesson-drafts.ts) runs one step per lesson and one per quiz. Each step reads the key of whoever started it.
+3. The author reviews the draft in the lesson editor, or publishes them from the course editor. `POST .../lessons/:lessonId/draft/accept` turns a draft into the lesson. It answers `409` if the lesson already has a text, unless `replace` is true, and never replaces a quiz.
+
+Learners never read `lesson_drafts`: no learner query touches it.
+
+## Rules
+
+- **One run per lesson.** A row belongs to its `run_id`, and every write checks it. Starting twice, stopping, or discarding a draft leaves the older run without effect.
+- **Failures stay small.** A step retries 3 times (30, 60 and 120 seconds). A rejected key or model (4xx except 408 and 429) is not retried. A failed lesson does not stop the others, and one whose quiz fails is ready without it.
+- **No run stays pending.** `GET .../writing` asks Workflows about rows without news for a minute, and closes those whose instance is over.
+- **Optional.** Without the `COURSE_WRITER` binding, the API reports `available: false` and lessons are written one by one.
+
+## Cloudflare plan
+
+A step calls the AI through TanStack AI, which takes more than the 10 ms of CPU per invocation of the Workers Free plan in a local Node benchmark (about 80 ms for a long lesson). Nobody has measured it on Cloudflare yet. If the platform ends a step there, its lesson shows as failed and everything else keeps working. The Workers Paid plan allows 30 seconds by default.

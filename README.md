@@ -86,6 +86,8 @@ In-app chat (`POST /api/ai/chat`) is read-only in all modes:
 - **Tutor mode** (`mode: "tutor"`, `tutorStyle: "socratic" | "qa"`): uses only the 5 read tools (`list_my_courses`, `get_course_outline`, `get_next_lesson`, `get_lesson_content`, `get_my_progress`). Quiz answer keys are never returned to students.
 - **Author mode** (`mode: "author"`): uses only 3 read tools (`list_my_courses`, `get_course_outline`, `get_lesson_content`). It only drafts outlines, lessons, and quizzes; the author reviews and saves them in the editors.
 
+The course editor can also write every empty lesson in the background with a Cloudflare Workflow, which `pnpm --filter web deploy` creates. It produces drafts that learners do not see until an editor publishes them. It may need the Workers Paid plan; the rest does not depend on it. See [docs/course-writing.md](./docs/course-writing.md).
+
 ## Common Commands
 
 | Command | Description |

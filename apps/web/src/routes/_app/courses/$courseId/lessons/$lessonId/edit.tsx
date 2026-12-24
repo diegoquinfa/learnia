@@ -1,11 +1,12 @@
 import { m } from '@learnia/i18n/messages'
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { courseQuery } from '#/features/learning/api/courses.queries'
 import { lessonQuery } from '#/features/learning/api/lessons.queries'
 import { ReadingPending } from '#/features/learning/components/states'
 import { loadLessonEditor, useRefresh } from '#/features/studio/api/courses.queries'
+import { lessonDraftQuery } from '#/features/studio/api/writing.queries'
 import { EditorBreadcrumb } from '#/features/studio/components/editor-breadcrumb'
 import { LessonForm } from '#/features/studio/components/lesson-form'
 import { StudioError, StudioForbidden } from '#/features/studio/components/status'
@@ -20,8 +21,14 @@ import { PathStop } from '#/shared/ui/path'
 
 export const Route = createFileRoute('/_app/courses/$courseId/lessons/$lessonId/edit')({
   staticData: { reading: true },
-  loader: ({ context, params: { courseId, lessonId } }) =>
-    loadLessonEditor(context.queryClient, courseId, lessonId),
+  loader: async ({ context: { queryClient }, params: { courseId, lessonId } }) => {
+    const [data] = await Promise.all([
+      loadLessonEditor(queryClient, courseId, lessonId),
+      // The lesson can be edited without knowing whether the AI left a draft.
+      queryClient.prefetchQuery(lessonDraftQuery(courseId, lessonId)),
+    ])
+    return data
+  },
   head: ({ loaderData }) => pageTitle(loaderData?.[1].title ?? m.common_lesson()),
   pendingComponent: ReadingPending,
   errorComponent: StudioError,
@@ -37,6 +44,7 @@ function EditPage({ courseId, lessonId }: { courseId: string; lessonId: string }
   const { data: me } = useSuspenseQuery(meQuery)
   const { data: outline } = useSuspenseQuery(courseQuery(courseId))
   const { data: lesson } = useSuspenseQuery(lessonQuery(courseId, lessonId))
+  const { data: written } = useQuery(lessonDraftQuery(courseId, lessonId))
   const navigate = useNavigate()
   const refresh = useRefresh()
   const [dirty, setDirty] = useState(false)
@@ -52,6 +60,7 @@ function EditPage({ courseId, lessonId }: { courseId: string; lessonId: string }
       <LessonForm
         {...params}
         lesson={lesson}
+        written={written?.draft}
         userId={me.user.id}
         hasAi={me.capabilities.hasInAppAi}
         context={{

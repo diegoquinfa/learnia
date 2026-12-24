@@ -1,5 +1,5 @@
 import { m } from '@learnia/i18n/messages'
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { courseQuery, loadCourse, progressQuery } from '#/features/learning/api/courses.queries'
@@ -8,12 +8,15 @@ import { CourseTabs } from '#/features/learning/components/course-tabs'
 import { CoursePending } from '#/features/learning/components/states'
 import { courseMap } from '#/features/learning/lib/course-map'
 import { useRefresh } from '#/features/studio/api/courses.queries'
+import { writingQuery } from '#/features/studio/api/writing.queries'
+import { CourseWriter } from '#/features/studio/components/course-writer'
 import { CoverEditor } from '#/features/studio/components/cover-editor'
 import { PathEditor } from '#/features/studio/components/path-editor'
 import { StudioError, StudioForbidden } from '#/features/studio/components/status'
 import { UnsavedGuard } from '#/features/studio/components/unsaved-guard'
 import { useCourseForm } from '#/features/studio/hooks/use-course-form'
 import { coursePermissions } from '#/features/studio/lib/rules'
+import { writingState } from '#/features/studio/lib/writing'
 import { api } from '#/shared/api/client'
 import { meQuery } from '#/shared/auth/session'
 import { pageTitle } from '#/shared/lib/page-title'
@@ -22,7 +25,14 @@ import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { Page } from '#/shared/ui/page'
 
 export const Route = createFileRoute('/_app/courses/$courseId/edit')({
-  loader: ({ context, params }) => loadCourse(context.queryClient, params.courseId),
+  loader: async ({ context: { queryClient }, params: { courseId } }) => {
+    const [course] = await Promise.all([
+      loadCourse(queryClient, courseId),
+      // The page works without it: a failure only hides the writer.
+      queryClient.prefetchQuery(writingQuery(courseId)),
+    ])
+    return course
+  },
   head: ({ loaderData }) => pageTitle(loaderData?.[0].course.title ?? m.common_course()),
   component: EditRoute,
   pendingComponent: CoursePending,
@@ -39,6 +49,7 @@ function EditPage({ courseId }: { courseId: string }) {
   const { data: me } = useSuspenseQuery(meQuery)
   const { data } = useSuspenseQuery(courseQuery(courseId))
   const { data: progress } = useSuspenseQuery(progressQuery(courseId))
+  const { data: writing } = useQuery(writingQuery(courseId))
   const navigate = useNavigate()
   const refresh = useRefresh()
   const [dirty, setDirty] = useState(false)
@@ -89,11 +100,18 @@ function EditPage({ courseId }: { courseId: string }) {
         </CoverEditor>
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-7">
           <CourseTabs courseId={courseId} />
+          <CourseWriter
+            courseId={courseId}
+            brief={data.brief ?? ''}
+            modules={data.modules}
+            hasAi={me.capabilities.hasInAppAi}
+          />
           <section className="flex flex-col gap-6">
             <h2 className="type-heading">{m.studio_section_content()}</h2>
             <PathEditor
               courseId={courseId}
               modules={data.modules}
+              drafts={writing ? writingState(data.modules, writing).status : undefined}
               pointed={pointed}
               onPoint={setPointed}
             />

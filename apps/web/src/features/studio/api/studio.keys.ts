@@ -9,4 +9,6 @@ export const studioKeys = {
   program: (programId: string) => [...all, 'program', programId] as const,
   programMembers: (programId: string) => [...all, 'program', programId, 'members'] as const,
   members: (courseId: string) => [...all, 'members', courseId] as const,
+  writing: (courseId: string) => [...all, 'writing', courseId] as const,
+  draft: (courseId: string, lessonId: string) => [...all, 'writing', courseId, lessonId] as const,
 }

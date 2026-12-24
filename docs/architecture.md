@@ -116,6 +116,7 @@ Course content (shared template) is strictly separated from per-user learning st
 |-------|-------------|-------|
 | **Identity & Auth** | Better Auth schema (`user`, `session`, `account`, `verification`, `jwks`, OAuth/MCP tables) + `instance_settings`, `invites` | `instance_settings` stores `registration_mode` (`invite_only`) and optional encrypted instance AI config |
 | **Course Content** | `programs`, `courses`, `modules`, `lessons`, `quizzes`, `quiz_questions` | Ordered structure; editable manually or generated via AI / MCP |
+| **Course Writing** | `course_briefs`, `lesson_drafts` | What guides the AI and what it wrote, for editors only |
 | **Collaboration** | `course_members`, `program_members`, `course_access` (view) | `(course_id, user_id, role, can_invite)`, `(program_id, user_id)` |
 | **Learning State** | `lesson_progress`, `quiz_attempts`, `lesson_notes` | Always scoped to `user_id`; feeds both Web progress bars and MCP tools |
 | **AI Config** | `user_ai_configs` | Per-user provider, optional custom base URL, model, and encrypted API key |
@@ -137,6 +138,10 @@ For OpenCode Go, choose OpenAI as the compatible API and enter `https://opencode
 
 > [!IMPORTANT]
 > All stored API keys MUST be encrypted at rest using **AES-GCM** with a Worker secret (`ENCRYPTION_SECRET`). Never store raw keys in D1 or return them in API responses.
+
+### Background course writing
+
+A Cloudflare Workflow writes the empty lessons of a course as drafts that only its editors see: see [course-writing.md](course-writing.md).
 
 ### Tutor continuity
 
