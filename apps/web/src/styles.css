@@ -60,6 +60,14 @@
 
   --animate-fill: fill 600ms var(--ease-out-expo) both;
 
+  --animate-rise: rise 600ms var(--ease-out-expo) both;
+
+  @keyframes rise {
+    from {
+      transform: scaleY(0);
+    }
+  }
+
   @keyframes fill {
     from {
       transform: scaleX(0);
@@ -153,6 +161,26 @@
   line-height: 1.4;
   letter-spacing: 0.16em;
   text-transform: uppercase;
+}
+
+/* A ring of a course plate. Outer rings turn further, so the relief winds up as a whole. */
+@utility ring-contour {
+  transform: rotate(calc(var(--ring) * var(--turn, 30deg))) scale(var(--ring));
+  transition:
+    transform 600ms var(--ease-out-expo),
+    stroke 300ms,
+    opacity 300ms;
+  animation: unwind 900ms var(--ease-out-expo);
+
+  :is(.group:hover, .group:focus-visible, .rings-host:has(a:hover)) & {
+    --turn: 50deg;
+  }
+}
+
+@keyframes unwind {
+  from {
+    transform: rotate(0deg) scale(calc(var(--ring) * 0.9));
+  }
 }
 
 /* Use through <Markdown>: `prose prose-learnia`. */
@@ -266,10 +294,17 @@
   *,
   ::before,
   ::after {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 

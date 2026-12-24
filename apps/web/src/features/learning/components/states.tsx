@@ -45,7 +45,7 @@ function RowSkeletons() {
   )
 }
 
-/** Home, course list and course page: a large heading over rows. */
+/** Course list and course page: a large heading over rows. */
 export function ListPending() {
   return (
     <Page>
@@ -53,6 +53,22 @@ export function ListPending() {
         <span className="sr-only">{m.common_loading()}</span>
         <Skeleton className="h-16 w-2/3" />
         <RowSkeletons />
+      </div>
+    </Page>
+  )
+}
+
+/** My Learning: the hero beside its queue, then a section. */
+export function HomePending() {
+  return (
+    <Page>
+      <div aria-busy className="flex flex-col gap-12 md:py-12">
+        <span className="sr-only">{m.common_loading()}</span>
+        <div className="grid gap-12 lg:grid-cols-12">
+          <Skeleton className="h-80 max-md:-mx-5 max-md:-mt-8 md:h-112 lg:col-span-8" />
+          <Skeleton className="h-64 max-md:hidden lg:col-span-4" />
+        </div>
+        <Skeleton className="h-56 w-full" />
       </div>
     </Page>
   )

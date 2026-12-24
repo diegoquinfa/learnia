@@ -26,7 +26,7 @@ Dark only, by token name (`bg-canvas`, `text-muted-foreground`, `border-line`). 
 | Token | Role |
 | --- | --- |
 | `canvas` (= `background`) | Page, bars, menu |
-| `raised` (= `card`, `popover`) | Dialogs, the auth panel, the tutor panel, the "Continue learning" card |
+| `raised` (= `card`, `popover`) | Dialogs, the auth panel, the tutor panel |
 | `surface` (= `muted`, `secondary`, `accent`) | Filled inputs, code blocks, skeletons, hover backgrounds, the current row of a syllabus |
 | `ink` (= `foreground`, `primary`) | Lesson text, titles, active links, the primary button. Aged white |
 | `soft` | Secondary text, quiz options at rest, tags |
@@ -37,7 +37,7 @@ Dark only, by token name (`bg-canvas`, `text-muted-foreground`, `border-line`). 
 | `correct` | Correct answers and completed marks |
 | `destructive` | Errors |
 
-Every text pair passes WCAG AA. **Course covers** are the one place raw colors appear: the API stores a name (`ink`, `signal`, `sand`, `moss`, `clay`, `ocean`) and `CourseCover` maps it once to a fixed dark palette. Markdown is TanStack Markdown (`shared/ui/markdown.tsx`): raw HTML shows as text. It is a subset of CommonMark: no underlined (`===`, `---`) headings, two-space hard breaks or indented code, and write nested lists with the indentation of the parent's text. Code highlighting is TanStack Highlight, themed in `styles.css` through its `th-*` classes with `ink`, `soft`, `muted-foreground`, `signal`, `correct` and `destructive`. Languages are registered in `shared/lib/highlighter.ts` (HTML, CSS, JavaScript, shell); others show as plain text. A fence may carry `title="…"`, `lineNumbers`, `{2,4-6}`, `ins={}`, `del={}` or `error={}`. Fence metadata over 80 characters is ignored by the highlighter (the title still shows).
+Every text pair passes WCAG AA. **Course covers** are the one place raw colors appear: the API stores a name (`ink`, `signal`, `sand`, `moss`, `clay`, `ocean`) and `COVER_PALETTE` maps it once to a fixed dark palette. My Learning and Courses show it as a **course plate** (see Course plate); the other screens keep the plain `CourseCover` with its letter. Markdown is TanStack Markdown (`shared/ui/markdown.tsx`): raw HTML shows as text. It is a subset of CommonMark: no underlined (`===`, `---`) headings, two-space hard breaks or indented code, and write nested lists with the indentation of the parent's text. Code highlighting is TanStack Highlight, themed in `styles.css` through its `th-*` classes with `ink`, `soft`, `muted-foreground`, `signal`, `correct` and `destructive`. Languages are registered in `shared/lib/highlighter.ts` (HTML, CSS, JavaScript, shell); others show as plain text. A fence may carry `title="…"`, `lineNumbers`, `{2,4-6}`, `ins={}`, `del={}` or `error={}`. Fence metadata over 80 characters is ignored by the highlighter (the title still shows).
 
 ## Typography
 
@@ -63,11 +63,20 @@ The scale is `@utility type-*`, not `--text-*` theme sizes: `cn` (tailwind-merge
 - **Section.** Every section of every page reads top to bottom: a heading row with the title in `type-heading` (an `h2`) and its action, if any ("View all →", "New course"), aligned right on the same baseline; the content spans the full width below it. The `Section` component (`shared/ui/page.tsx`) is the one way to build it; sections carry no numbers.
 - **Group.** A titled subset inside a section (a program and its courses) stacks the same way at a smaller scale: an optional `label-mono` kind ("Program") above the title in `type-heading-sm` (an `h3`), its total progress aligned right on the title row, and its hairline rows below.
 - **Page columns.** Side-by-side columns are reserved for a page whose two parts work together: the course page (summary beside syllabus), the "Continue learning" card beside its queue, and the reading margin.
-- **Hairline rows.** Lists (courses, modules, lessons, members, invites, attempts) are rows separated by `line` (`rowsClass`: a line above every row and one closing the list). The bordered boxes are four: the "Continue learning" card, quiz answer targets, the current-step blocks, and the lesson tutor block.
+- **Hairline rows.** Lists (courses, modules, lessons, members, invites, attempts) are rows separated by `line` (`rowsClass`: a line above every row and one closing the list). The bordered boxes are three: quiz answer targets, the current-step blocks, and the lesson tutor block.
 - **Margin.** Reading screens put tools beside the text: from `xl`, a 20rem column to the right of the 65ch prose, sticky under the top bar and scrolling on its own. Below `xl` it stacks under the text.
 - **Spacing.** Sections are separated by space (`py-8 md:py-12`); alternating backgrounds and divider lines between sections stay out.
 - **Corners.** Square everywhere (every `--radius-*` is 0); `rounded-full` is for dots.
 - **Mobile first.** Main content leaves room for the bottom bar (`pb-32`); dialogs become bottom sheets.
+
+## Course plate
+
+The cover is the progress. `CoursePlate` draws a relief on the course's cover color with **one ring per lesson**, first lesson at the center: `ink` when completed, `signal` for the next lesson, faint for the rest. The outline comes from the course id, so each course keeps a shape of its own on every screen.
+
+- Rings show real lesson state and nothing else. A pending quiz lights no ring: its lesson is already done.
+- The plate is decorative (`aria-hidden`); the title and "3 / 12" always sit beside it as text.
+- Long courses share rings between neighbouring lessons (40 at most, 12 in list rows); a shared ring is inked only when all of its lessons are done.
+- Hovering the plate's link winds the rings up, and "View all" carries each plate from My Learning to Courses (a view transition: `morph`, once per course and page).
 
 ## Shell
 
@@ -84,14 +93,16 @@ What each route holds; routes follow `docs/architecture.md`.
 
 ### My Learning (`/`)
 
-- A "Continue learning" card on `raised` (8 of 12 columns): the course cover, its program, the course title, the next step in `type-title`, the Continue (or "Take the quiz") button and the course progress.
-- Beside it, an "Up next" queue: the next step of the other active courses, newest activity first; it disappears when there are none.
-- "My courses" section: each program as a group (its total progress only with more than one course) with its courses as hairline rows showing "Next: ..." and progress. Standalone courses follow as the last group.
+- "Continue learning" on the course plate (8 of 12 columns): the program, the course title, the next step in `type-title`, the Continue (or "Take the quiz") button and the course progress. Text keeps to the left and the rings to the right; below `md` the plate runs edge to edge under the top bar, with the rings in its top right corner.
+- Beside it, an "Up next" queue: the next step of the other active courses, newest activity first; it disappears when there are none, and below `md`, where the gallery already shows each next step.
+- "Your rhythm": lessons completed, quizzes taken and days studied over the last 12 weeks, above one 1px line per day, as tall as that day's work (today in `signal`). Days are the learner's local days. It records study and never scores it: no streaks or goals. Hidden without activity.
+- "My courses": a gallery of the six latest course plates, each with its program, title, "Next: ..." and progress; below `md` it is one swipeable row that shows part of the next plate. Program order lives in Courses.
+- "Worth another look": up to four quizzes whose latest attempt has a mistake, weakest first, with the score in `type-heading`; each opens its attempts. Hidden when there are none.
 - MCP setup folds behind one disclosure row at the end.
 
 ### Courses (`/courses`)
 
-- Each program as a group (label, title, total progress) with its courses below as a numbered sequence in program order. A row holds the title, description, "Next: ..." once started, and progress; a completed course swaps its number for `✓` in `correct`.
+- Each program as a group (label, title, total progress) with its courses below as a numbered sequence in program order. A row holds the course plate, the title, description, "Next: ..." once started, and progress; a completed course swaps its number for `✓` in `correct`.
 - Standalone courses close the page under their own label.
 
 ### Course (`/courses/:courseId`)
@@ -129,7 +140,7 @@ What each route holds; routes follow `docs/architecture.md`.
 
 ## Motion
 
-Quiet and useful: `--ease-out-expo`, 300-600ms, animating only `transform`, `opacity` and color. Underlines draw left to right; row titles and arrows shift toward where they lead; dialogs fade and rise; skeletons pulse; progress bars fill once on first view; streamed AI text appears as it arrives. `prefers-reduced-motion` stops every transition and animation. Motion is CSS keyframes in `styles.css` plus `IntersectionObserver` where needed.
+Quiet and useful: `--ease-out-expo`, 300-600ms, animating only `transform`, `opacity` and color. Underlines draw left to right; row titles and arrows shift toward where they lead; dialogs fade and rise; skeletons pulse; progress bars fill once on first view; course plate rings unwind once (900ms); streamed AI text appears as it arrives. `prefers-reduced-motion` stops every transition and animation. Motion is CSS keyframes in `styles.css` plus `IntersectionObserver` where needed.
 
 ## Language
 
