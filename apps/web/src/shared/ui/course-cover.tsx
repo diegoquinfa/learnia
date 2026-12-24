@@ -11,7 +11,7 @@ export const COVER_COLORS = [
 export type CoverColor = (typeof COVER_COLORS)[number]
 
 // The only raw colors outside styles.css (DESIGN.md, Color).
-const PALETTE: Record<CoverColor, string> = {
+export const COVER_PALETTE: Record<CoverColor, string> = {
   ink: '#22221f',
   signal: '#2d2547',
   sand: '#3a3222',
@@ -37,7 +37,7 @@ export function CourseCover({
         'label-mono flex size-14 shrink-0 items-end p-2 text-soft',
         className,
       )}
-      style={{ backgroundColor: PALETTE[color] }}
+      style={{ backgroundColor: COVER_PALETTE[color] }}
     >
       {Array.from(title.trim())[0]}
     </div>

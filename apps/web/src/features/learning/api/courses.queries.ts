@@ -2,6 +2,7 @@ import type { CourseCoverColor, CourseRole } from '@learnia/domain'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { api } from '#/shared/api/client'
 import type { OutlineModule, Step } from '../lib/outline'
+import type { StudyEvent } from '../lib/study-rhythm'
 import { learningKeys } from './learning.keys'
 
 export type OverviewCourse = {
@@ -16,8 +17,24 @@ export type OverviewCourse = {
   myRole: CourseRole
   completedCount: number
   totalLessons: number
+  /** One flag per lesson, in course order. */
+  lessonsDone: boolean[]
   next: Step | null
   lastActivityAt: string | null
+}
+
+export type Overview = {
+  courses: OverviewCourse[]
+  /** Last 12 weeks. */
+  activity: StudyEvent[]
+  /** Quizzes whose latest attempt has a mistake, weakest first. */
+  review: Array<{
+    courseId: string
+    lessonId: string
+    title: string
+    score: number
+    maxScore: number
+  }>
 }
 
 export type CourseOutline = {
@@ -46,7 +63,7 @@ export const coursePath = (courseId: string) => `/courses/${encodeURIComponent(c
 
 export const overviewQuery = queryOptions({
   queryKey: learningKeys.overview,
-  queryFn: () => api.get<{ courses: OverviewCourse[] }>('/learning/overview'),
+  queryFn: () => api.get<Overview>('/learning/overview'),
 })
 
 export const courseQuery = (courseId: string) =>

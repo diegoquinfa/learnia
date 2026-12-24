@@ -5,7 +5,9 @@ import { groupByProgram } from '#/shared/programs'
 import { Progress } from '#/shared/ui/feedback'
 import { rowsClass } from '#/shared/ui/page'
 import type { OverviewCourse } from '../api/courses.queries'
+import { courseRings } from '../lib/course-rings'
 import { courseState } from '../lib/course-state'
+import { CoursePlate } from './course-plate'
 import { ProgramGroupHeading } from './program-group-heading'
 
 const sum = (courses: OverviewCourse[], key: 'completedCount' | 'totalLessons') =>
@@ -45,7 +47,6 @@ export function CoursePaths({ courses }: { courses: OverviewCourse[] }) {
             <ProgramGroupHeading
               label={group.label}
               title={group.title}
-              heading="h2"
               progress={
                 group.ordered && total > 0
                   ? { value: sum(group.courses, 'completedCount'), max: total }
@@ -60,8 +61,16 @@ export function CoursePaths({ courses }: { courses: OverviewCourse[] }) {
                     <Link
                       to="/courses/$courseId"
                       params={{ courseId: course.id }}
-                      className="group grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 gap-y-2 py-6 sm:grid-cols-[2.5rem_minmax(0,1fr)_9rem]"
+                      viewTransition
+                      className="group grid grid-cols-[5rem_minmax(0,1fr)] gap-x-5 gap-y-2 py-6 sm:grid-cols-[6rem_1.5rem_minmax(0,1fr)_9rem] sm:gap-x-6"
                     >
+                      <CoursePlate
+                        course={course}
+                        rings={courseRings(course.lessonsDone, course.next)}
+                        maxRings={12}
+                        morph
+                        className="row-span-3 aspect-square w-full sm:row-span-1"
+                      />
                       {state === 'completed' ? (
                         <span className="label-mono pt-1.5 text-correct">
                           <span aria-hidden>✓</span>
@@ -92,7 +101,7 @@ export function CoursePaths({ courses }: { courses: OverviewCourse[] }) {
                           </span>
                         ) : null}
                       </span>
-                      <span className="col-start-2 sm:col-start-3 sm:pt-2">
+                      <span className="col-start-2 sm:col-start-4 sm:pt-2">
                         {course.totalLessons > 0 ? (
                           <Progress
                             value={course.completedCount}

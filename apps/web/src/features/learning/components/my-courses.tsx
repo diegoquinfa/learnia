@@ -1,97 +1,78 @@
 import { m } from '@learnia/i18n/messages'
 import { Link } from '@tanstack/react-router'
-import { groupByProgram } from '#/shared/programs'
 import { Button } from '#/shared/ui/button'
 import { Progress } from '#/shared/ui/feedback'
-import { rowsClass, Section } from '#/shared/ui/page'
+import { Section } from '#/shared/ui/page'
 import type { OverviewCourse } from '../api/courses.queries'
-import { ProgramGroupHeading } from './program-group-heading'
+import { courseRings } from '../lib/course-rings'
+import { courseState } from '../lib/course-state'
+import { CoursePlate } from './course-plate'
 
-const sum = (courses: OverviewCourse[], key: 'completedCount' | 'totalLessons') =>
-  courses.reduce((total, course) => total + course[key], 0)
+const LIMIT = 6
 
-/** Courses grouped by program on My Learning; standalone courses close the list. */
+/** Gallery of the latest course plates, a swipeable row on phones. Courses holds all of them, in program order. */
 export function MyCourses({ courses }: { courses: OverviewCourse[] }) {
-  const { programs, standalone } = groupByProgram(courses)
-  const groups = [
-    ...programs.map((program) => ({
-      id: program.id,
-      label: m.programs_program(),
-      title: program.courses[0]?.programTitle ?? m.programs_program(),
-      courses: program.courses,
-    })),
-    ...(standalone.length
-      ? [
-          {
-            id: 'standalone',
-            label: null,
-            title: m.programs_standalone(),
-            courses: standalone,
-          },
-        ]
-      : []),
-  ]
-
   return (
     <Section
       title={m.learning_my_courses()}
       action={
         <Button asChild variant="link" size="inline">
-          <Link to="/courses">
+          <Link to="/courses" viewTransition>
             {m.learning_view_all()} <span aria-hidden>→</span>
           </Link>
         </Button>
       }
     >
-      <div className="flex flex-col gap-10">
-        {groups.map((group) => {
-          const total = sum(group.courses, 'totalLessons')
-          return (
-            <div key={group.id} className="flex flex-col gap-4">
-              <ProgramGroupHeading
-                label={group.label}
-                title={group.title}
-                progress={
-                  total > 0 && group.courses.length > 1
-                    ? { value: sum(group.courses, 'completedCount'), max: total }
-                    : null
-                }
+      <ul className="-mx-5 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-2 md:gap-x-6 md:gap-y-12 md:overflow-visible md:px-0 lg:grid-cols-3">
+        {courses.slice(0, LIMIT).map((course) => (
+          <li
+            key={course.id}
+            className="w-[64%] max-w-72 shrink-0 snap-start md:w-auto md:max-w-none"
+          >
+            <Link
+              to="/courses/$courseId"
+              params={{ courseId: course.id }}
+              viewTransition
+              className="group flex flex-col gap-4 md:gap-5"
+            >
+              <CoursePlate
+                course={course}
+                rings={courseRings(course.lessonsDone, course.next)}
+                morph
+                className="aspect-[4/3] w-full"
+                artClassName="inset-x-0 -bottom-[45%] mx-auto w-[92%]"
               />
-              <ul className={rowsClass}>
-                {group.courses.map((course) => (
-                  <li key={course.id}>
-                    <Link
-                      to="/courses/$courseId"
-                      params={{ courseId: course.id }}
-                      className="group grid items-center gap-x-6 gap-y-2 py-4 sm:grid-cols-[minmax(0,1fr)_10rem]"
-                    >
-                      <span className="flex min-w-0 flex-col gap-1">
-                        <span className="text-base transition-transform group-hover:translate-x-1">
-                          {course.title}
-                        </span>
-                        <span className="truncate text-sm text-muted-foreground">
-                          {course.next
-                            ? m.learning_next_up({ title: course.next.title })
-                            : course.totalLessons === 0
-                              ? m.learning_no_lessons_short()
-                              : m.learning_course_done_short()}
-                        </span>
-                      </span>
-                      {course.totalLessons > 0 ? (
-                        <Progress
-                          value={course.completedCount}
-                          max={course.totalLessons}
-                          label={course.title}
-                        />
-                      ) : null}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )
-        })}
-      </div>
+              <span className="flex min-w-0 flex-col gap-2">
+                <span className="label-mono truncate text-muted-foreground">
+                  {course.programTitle ?? m.common_course()}
+                </span>
+                <span className="truncate text-base md:type-heading-sm md:whitespace-normal md:break-words">
+                  {course.title}
+                </span>
+                <span className="truncate text-sm text-muted-foreground">
+                  {course.next ? (
+                    m.learning_next_up({ title: course.next.title })
+                  ) : courseState(course) === 'completed' ? (
+                    <span className="text-correct">
+                      <span aria-hidden>✓ </span>
+                      {m.learning_course_done_short()}
+                    </span>
+                  ) : (
+                    m.learning_no_lessons_short()
+                  )}
+                </span>
+              </span>
+              {course.totalLessons > 0 ? (
+                <Progress
+                  value={course.completedCount}
+                  max={course.totalLessons}
+                  label={course.title}
+                />
+              ) : null}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </Section>
   )
 }

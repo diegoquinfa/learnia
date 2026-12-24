@@ -259,6 +259,7 @@ export function createLearningRepository(binding: D1Binding) {
           .select({
             lessonId: schema.lessonProgress.lessonId,
             completed: schema.lessonProgress.completed,
+            completedAt: schema.lessonProgress.completedAt,
             updatedAt: schema.lessonProgress.updatedAt,
           })
           .from(schema.lessonProgress)
@@ -306,7 +307,11 @@ export function createLearningRepository(binding: D1Binding) {
           ),
         db
           .select({
+            courseId: schema.modules.courseId,
             lessonId: schema.quizzes.lessonId,
+            title: schema.quizzes.title,
+            score: schema.quizAttempts.score,
+            maxScore: schema.quizAttempts.maxScore,
             createdAt: schema.quizAttempts.createdAt,
           })
           .from(schema.quizAttempts)
@@ -334,8 +339,6 @@ export function createLearningRepository(binding: D1Binding) {
           ),
       ])
 
-      if (memberships.length === 0) return []
-
       const quizByLesson = new Map(allQuizzes.map((q) => [q.lessonId, q]))
       const completedLessonIds = new Set(
         progressRows.filter((r) => r.completed).map((r) => r.lessonId),
@@ -361,7 +364,7 @@ export function createLearningRepository(binding: D1Binding) {
         recordActivity(row.lessonId, row.createdAt)
       }
 
-      return memberships.map(({ course, programTitle, myRole }) => {
+      const courses = memberships.map(({ course, programTitle, myRole }) => {
         const courseModules = allModules.filter((m) => m.courseId === course.id)
         const courseModuleIds = new Set(courseModules.map((m) => m.id))
         const courseLessons = allLessons.filter((l) =>
@@ -394,6 +397,7 @@ export function createLearningRepository(binding: D1Binding) {
           lastActivityAt,
         }
       })
+      return { courses, completions: progressRows, attempts: attemptRows }
     },
 
     async getQuizWithQuestions(lessonId: string) {

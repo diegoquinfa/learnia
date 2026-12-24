@@ -110,6 +110,7 @@ export const learningOverviewCourseSchema = z
     myRole: courseRoleSchema,
     completedCount: z.number().int(),
     totalLessons: z.number().int(),
+    lessonsDone: z.array(z.boolean()).describe('One flag per lesson, in course order'),
     next: nextLearningItemSchema.nullable(),
     lastActivityAt: z.string().nullable(),
   })
@@ -118,5 +119,19 @@ export const learningOverviewCourseSchema = z
 export const learningOverviewResponseSchema = z
   .object({
     courses: z.array(learningOverviewCourseSchema),
+    activity: z
+      .array(z.object({ kind: z.enum(['lesson', 'quiz']), at: z.string() }))
+      .describe('Lessons completed and quizzes taken in the last 12 weeks'),
+    review: z
+      .array(
+        z.object({
+          courseId: z.string(),
+          lessonId: z.string(),
+          title: z.string(),
+          score: z.number().int(),
+          maxScore: z.number().int(),
+        }),
+      )
+      .describe('Quizzes whose latest attempt has a mistake, weakest first'),
   })
   .openapi('LearningOverviewResponse')
