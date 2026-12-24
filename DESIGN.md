@@ -75,7 +75,7 @@ The cover is the progress. `CoursePlate` draws a relief on the course's cover co
 
 - Rings show real lesson state and nothing else. A pending quiz lights no ring: its lesson is already done.
 - The plate is decorative (`aria-hidden`); the title and "3 / 12" always sit beside it as text.
-- Long courses share rings between neighbouring lessons (40 at most, 12 in list rows); a shared ring is inked only when all of its lessons are done.
+- Long courses share rings between neighbouring lessons (40 at most); a shared ring is inked only when all of its lessons are done.
 - Hovering the plate's link winds the rings up, and opening the course carries the plate to the next page (a view transition: `morph`, once per course and page).
 
 ## Shell
@@ -102,8 +102,10 @@ What each route holds; routes follow `docs/architecture.md`.
 
 ### Courses (`/courses`)
 
-- Each program as a group (label, title, total progress) with its courses below as a numbered sequence in program order. A row holds the course plate, the title, description, "Next: ..." once started, and progress; a completed course swaps its number for `✓` in `correct`.
-- Standalone courses close the page under their own label.
+- Under each program heading, the current course is a cover (7 of 12) and the others are bands beside it. A few bands stretch to the cover's height; many stay compact while the cover sticks.
+- The current course is the latest in progress, else the first with something left. A group with nothing left shows only bands, `✓` in place of the number.
+- Below `md` the cover drops its description and the bands stack under it.
+- Standalone courses close the page the same way, without numbers.
 
 ### Course (`/courses/:courseId`)
 

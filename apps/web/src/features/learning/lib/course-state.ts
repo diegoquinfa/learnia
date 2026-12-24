@@ -14,3 +14,14 @@ export function courseState(course: {
   if (course.completedCount > 0 || course.lastActivityAt !== null) return 'started'
   return 'notStarted'
 }
+
+/** The latest course still in progress, else the first with something left; none when all are done. */
+export function currentCourse<T extends { next: unknown; lastActivityAt: string | null }>(
+  courses: T[],
+): T | undefined {
+  const pending = courses.filter((course) => course.next !== null)
+  const [latest] = pending
+    .filter((course) => course.lastActivityAt !== null)
+    .toSorted((a, b) => (a.lastActivityAt! < b.lastActivityAt! ? 1 : -1))
+  return latest ?? pending[0]
+}

@@ -11,19 +11,18 @@ export function ProgramGroupHeading({
   progress?: { value: number; max: number } | null
 }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-2">
       {label ? <span className="label-mono text-muted-foreground">{label}</span> : null}
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <h2 className="type-heading-sm min-w-0 break-words">{title}</h2>
-        {progress ? (
-          <Progress
-            value={progress.value}
-            max={progress.max}
-            label={title}
-            className="w-40 shrink-0"
-          />
-        ) : null}
-      </div>
+      <h2 className="type-heading-sm col-start-1 break-words max-md:col-span-2">{title}</h2>
+      {/* Phones keep it on the label's line. */}
+      {progress ? (
+        <Progress
+          value={progress.value}
+          max={progress.max}
+          label={title}
+          className="col-start-2 w-40 max-md:row-start-1 md:row-start-2"
+        />
+      ) : null}
     </div>
   )
 }
