@@ -12,6 +12,7 @@ import { CoverEditor } from '#/features/studio/components/cover-editor'
 import { PathEditor } from '#/features/studio/components/path-editor'
 import { StudioError, StudioForbidden } from '#/features/studio/components/status'
 import { UnsavedGuard } from '#/features/studio/components/unsaved-guard'
+import { useCourseForm } from '#/features/studio/hooks/use-course-form'
 import { coursePermissions } from '#/features/studio/lib/rules'
 import { api } from '#/shared/api/client'
 import { meQuery } from '#/shared/auth/session'
@@ -46,10 +47,22 @@ function EditPage({ courseId }: { courseId: string }) {
   const refresh = useRefresh()
   const [dirty, setDirty] = useState(false)
   const [pointed, setPointed] = useState<string | null>(null)
+  const { title, description, coverColor } = data.course
+  const course = useCourseForm({
+    initial: { title, description, coverColor },
+    onDirtyChange: setDirty,
+    onSubmit: async (value) => {
+      await api.patch(`/courses/${courseId}`, {
+        title: value.title,
+        description: value.description,
+        coverColor: value.coverColor,
+      })
+      await refresh()
+    },
+  })
   const can = coursePermissions(me.user.instanceRole, data.myRole)
 
   if (!can.canEdit) return <StudioForbidden />
-  const { title, description, coverColor } = data.course
   const { lessons, rings } = courseMap(data.modules, progress)
   const lit = lessons.findIndex(({ id }) => id === pointed)
 
@@ -58,14 +71,7 @@ function EditPage({ courseId }: { courseId: string }) {
       <UnsavedGuard when={dirty} />
       <h1 className="sr-only">{m.learning_edit_named({ title })}</h1>
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
-        <CoverEditor
-          initial={{ title, description, coverColor }}
-          onDirtyChange={setDirty}
-          onSubmit={async (value) => {
-            await api.patch(`/courses/${courseId}`, value)
-            await refresh()
-          }}
-        >
+        <CoverEditor course={course} submitLabel={m.common_save()}>
           {(color) => (
             <CoursePlate
               course={{ id: courseId, coverColor: color }}

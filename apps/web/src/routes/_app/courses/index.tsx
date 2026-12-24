@@ -42,7 +42,7 @@ function CoursesPage() {
               <CreateProgram />
               {/* The top bar already shows this action from xl. */}
               <Button asChild className="xl:hidden">
-                <Link to="/studio/new">{m.common_new_course()}</Link>
+                <Link to="/courses/new">{m.common_new_course()}</Link>
               </Button>
             </>
           ) : null

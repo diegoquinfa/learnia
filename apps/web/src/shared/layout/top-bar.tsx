@@ -51,7 +51,7 @@ export function TopBar({
       <div className="hidden items-center gap-4 xl:flex">
         {me.capabilities.canCreateCourses ? (
           <Button asChild size="sm">
-            <Link to="/studio/new">
+            <Link to="/courses/new">
               <PlusIcon aria-hidden />
               {m.common_new_course()}
             </Link>

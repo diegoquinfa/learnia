@@ -114,7 +114,7 @@ export function NoCourses() {
       action={
         canCreate ? (
           <Button asChild>
-            <Link to="/studio/new">{m.common_new_course()}</Link>
+            <Link to="/courses/new">{m.common_new_course()}</Link>
           </Button>
         ) : undefined
       }

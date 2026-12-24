@@ -15,7 +15,7 @@ Objective: edit courses, lessons, quizzes and programs where they are studied, a
 
 - [x] T1 (S1, S6): course editor and people, inline - commit: see L4
 - [x] T2 (S2, S6): lesson and quiz editors, inline, branch `feat/lesson-editor` - commit: see L6
-- [ ] T3 (S3, S6): new course - commit: pending
+- [x] T3 (S3, S6): new course, inline, branch `feat/new-course` - commit: see L7
 - [ ] T4 (S4, S6): programs - commit: pending
 - [ ] T5 (S5): cleanup - commit: pending
 
@@ -27,3 +27,4 @@ Objective: edit courses, lessons, quizzes and programs where they are studied, a
 - L4 (2026-12-24): T1 done in `feat(learning): edit courses on their own page`. Checked in the browser on a copy of the local database, desktop and phone: old URL redirect, live color and title, Enter saves, leave warning, move, rename and delete with focus return, add lesson, invite, missing course, delete course.
 - L5 (2026-12-24): the user briefly asked for the program editor, then corrected: "ah, vas por fases, si abre el pr, luego continua fase 2. Me confundi." T1 is PR #22.
 - L6 (2026-12-24): T2 done in `feat(learning): edit lessons and quizzes where they are read`. Checked in the browser on a copy of the local database with a simulated AI answer: redirect, save, `Ctrl+S`, leave warning, local draft, AI use and discard, quiz errors, move and delete, on desktop, tablet and phone.
+- L7 (2026-12-24): T2 is PR #23. T3 done in `feat(learning): start a course on its own page`. Checked in the browser on a copy of the local database with a simulated AI answer: redirect, missing title, outline while it streams, unreadable answer, stop, clear, own title kept, Enter between lessons, leave warning, create by hand and with AI, on desktop; AI outline on phone.

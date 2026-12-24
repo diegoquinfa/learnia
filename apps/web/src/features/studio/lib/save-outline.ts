@@ -1,21 +1,18 @@
-import type { OutlineDraft } from './ai-draft'
+import type { CourseValues } from './outline-schema'
 
 type Client = {
   post: <T>(path: `/${string}`, body?: unknown) => Promise<T>
   delete: <T>(path: `/${string}`) => Promise<T>
 }
 
-/** Saves a confirmed outline. If any step fails, the half-made course is deleted and the draft stays. */
-export async function saveOutline(
-  client: Client,
-  outline: OutlineDraft,
-): Promise<string> {
-  const create = (path: `/${string}`, body: unknown) =>
-    client.post<{ id: string }>(path, body)
+/** Creates a course with its outline, if it has one. If any step fails, the half-made course is deleted and the draft stays. */
+export async function saveOutline(client: Client, outline: CourseValues): Promise<string> {
+  const create = (path: `/${string}`, body: unknown) => client.post<{ id: string }>(path, body)
 
   const course = await create('/courses', {
     title: outline.title,
     description: outline.description,
+    coverColor: outline.coverColor,
   })
   try {
     for (const [position, mod] of outline.modules.entries()) {
