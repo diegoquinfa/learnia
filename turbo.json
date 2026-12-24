@@ -5,13 +5,14 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": ["dist/**", ".wrangler/**", "src/paraglide/**"]
+      "outputs": ["dist/**", ".cloudflare/output/**", ".cloudflare/types/**", "src/paraglide/**"]
     },
     "lint": {
       "dependsOn": ["^lint"]
     },
     "check-types": {
-      "dependsOn": ["^check-types"]
+      "dependsOn": ["^check-types"],
+      "outputs": [".cloudflare/types/**"]
     },
     "dev": {
       "cache": false,

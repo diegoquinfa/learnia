@@ -20,7 +20,7 @@ Generate random secrets with:
 openssl rand -hex 32
 ```
 
-For local development, place these values in `apps/web/.dev.vars` or `apps/web/.env.local` (both are gitignored).
+For local development, place these values in `apps/web/.dev.vars` or `apps/web/.env.local` (both are gitignored). The dev server reports `BETTER_AUTH_TRUSTED_ORIGINS` as missing when it is not set: it is optional, so ignore it.
 
 ## Local Development
 
@@ -31,12 +31,11 @@ pnpm install
 # 2. Compile Paraglide i18n messages
 pnpm --filter @learnia/i18n build
 
-# 3. Apply D1 migrations locally
-cd apps/web && pnpm exec wrangler d1 migrations apply learnia-db --local && cd ../..
-
-# 4. Start local dev server (TanStack Start + Hono on Cloudflare Workers runtime, port 3000)
+# 3. Apply D1 migrations locally and start the dev server (TanStack Start + Hono on Cloudflare Workers runtime, port 3000)
 pnpm --filter web dev
 ```
+
+Local data lives in `apps/web/.cloudflare/state`. Data from before the move to `cf`, in `apps/web/.wrangler/state`, is not read.
 
 ### First-Run Setup
 
@@ -51,24 +50,26 @@ Learnia needs the **Workers Paid** plan. The Free plan allows 10 ms of CPU per r
 Run these steps once to deploy your own instance:
 
 ```bash
+# 0. Sign in to the Cloudflare account that will host it, and check which one it is
+pnpm --filter web exec cf auth login
+pnpm --filter web exec cf auth whoami
+
 # 1. Create a D1 database
-pnpm --filter web exec wrangler d1 create learnia-db
+pnpm --filter web exec cf d1 create --name learnia-db
 
-# 2. Paste the returned database_id into apps/web/wrangler.jsonc
-#    (replacing the placeholder 00000000-0000-0000-0000-000000000000)
+# 2. Paste the returned ID into DATABASE_ID in apps/web/cloudflare.config.ts
 
-# 3. Set required Worker secrets (repeat for BETTER_AUTH_TRUSTED_ORIGINS if needed)
-pnpm --filter web exec wrangler secret put BETTER_AUTH_URL
-pnpm --filter web exec wrangler secret put BETTER_AUTH_SECRET
-pnpm --filter web exec wrangler secret put ENCRYPTION_SECRET
+# 3. Apply D1 migrations to the remote database
+pnpm --filter web exec cf d1 migrations apply <DATABASE_ID> --dir ../../packages/db/migrations
 
-# 4. Apply D1 migrations to the remote database
-cd apps/web && pnpm exec wrangler d1 migrations apply learnia-db --remote && cd ../..
+# 4. Write the required secrets, and any optional one, one NAME=value per line, in apps/web/.env.production.local (gitignored)
 
-# 5. Build i18n catalogs and deploy the single Worker
+# 5. Build i18n catalogs and deploy the single Worker with its secrets
 pnpm --filter @learnia/i18n build
-pnpm --filter web deploy
+pnpm --filter web run deploy --secrets-file .env.production.local
 ```
+
+Later deploys keep the secrets: `pnpm --filter web run deploy` is enough, after applying any new migration (step 3).
 
 Then open `https://<your-domain>/setup` to create the `super_admin` account.
 
@@ -88,7 +89,7 @@ In-app chat (`POST /api/ai/chat`) is read-only in all modes:
 - **Tutor mode** (`mode: "tutor"`, `tutorStyle: "socratic" | "qa"`): uses only the 5 read tools (`list_my_courses`, `get_course_outline`, `get_next_lesson`, `get_lesson_content`, `get_my_progress`). Quiz answer keys are never returned to students.
 - **Author mode** (`mode: "author"`): uses only 3 read tools (`list_my_courses`, `get_course_outline`, `get_lesson_content`). It only drafts outlines, lessons, and quizzes; the author reviews and saves them in the editors.
 
-The course editor can also write every empty lesson in the background with a Cloudflare Workflow, which `pnpm --filter web deploy` creates. It produces drafts that learners do not see until an editor publishes them. See [docs/course-writing.md](./docs/course-writing.md).
+The course editor can also write every empty lesson in the background with a Cloudflare Workflow, which the deploy creates. It produces drafts that learners do not see until an editor publishes them. See [docs/course-writing.md](./docs/course-writing.md).
 
 ## Common Commands
 

@@ -24,7 +24,7 @@ Name the item in your closing `Risk:` line whenever a change touches:
 2. **Security:** auth, RBAC permissions, invites, credentials, API key encryption (`ENCRYPTION_SECRET`), route guards.
 3. **Shared contracts:** breaking changes to public HTTP/OpenAPI endpoints, MCP tools, `@learnia/domain` exports, or config formats.
 4. **Concurrency:** locks, race conditions, async ordering, queue consumers.
-5. **Delivery / environment:** Wrangler/Cloudflare config, CI, deploy scripts, workspace dependencies.
+5. **Delivery / environment:** Cloudflare config, CI, deploy scripts, workspace dependencies.
 6. **Untested regression surface:** executable changes with no test capable of catching a regression.
 
 High-risk changes require explicit verification of the affected boundary (re-running targeted integration/E2E checks and reviewing the diff carefully).

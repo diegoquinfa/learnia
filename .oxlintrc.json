@@ -4,10 +4,9 @@
     ".agents/**",
     ".claude/**",
     "**/dist/**",
-    "**/.wrangler/**",
+    "**/.cloudflare/**",
     "**/src/paraglide/**",
     "**/routeTree.gen.ts",
-    "**/worker-configuration.d.ts",
     "**/node_modules/**"
   ],
   "categories": {
