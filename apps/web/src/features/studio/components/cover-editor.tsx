@@ -4,11 +4,11 @@ import type { ReactNode } from 'react'
 import { COVER_COLORS, COVER_PALETTE, type CoverColor } from '#/shared/ui/course-cover'
 import { InlineError } from '#/shared/ui/feedback'
 import { useCourseForm, type CourseFormOptions } from '../hooks/use-course-form'
+import { inPlaceClass, titleArea } from '../lib/title-area'
 import { COLOR_NAMES } from './course-form'
 import { SaveStatus } from './status'
 
-const onCover =
-  'min-h-0 resize-none border-0 border-b border-ink/50 bg-transparent px-0 focus-visible:border-ink'
+const onCover = `${inPlaceClass} border-ink/50 focus-visible:border-ink`
 
 /** The course poster with its title, description and color open for editing. */
 export function CoverEditor({
@@ -35,15 +35,8 @@ export function CoverEditor({
         {(field) => (
           <field.TextareaField
             label={m.studio_field_title()}
-            rows={1}
-            autoComplete="off"
-            className={`type-heading! field-sizing-content ${onCover}`}
-            // One line of text that wraps: Enter saves, as in any title field.
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
-              event.preventDefault()
-              event.currentTarget.form?.requestSubmit()
-            }}
+            {...titleArea}
+            className={`type-heading! ${onCover}`}
           />
         )}
       </form.AppField>
@@ -53,7 +46,7 @@ export function CoverEditor({
           <field.TextareaField
             label={`${m.studio_field_description()} (${m.common_optional()})`}
             rows={2}
-            className={`field-sizing-content text-sm ${onCover}`}
+            className={`text-sm ${onCover}`}
           />
         )}
       </form.AppField>

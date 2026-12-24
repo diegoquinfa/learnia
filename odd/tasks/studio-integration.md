@@ -14,7 +14,7 @@ Objective: edit courses, lessons, quizzes and programs where they are studied, a
 ## Tasks
 
 - [x] T1 (S1, S6): course editor and people, inline - commit: see L4
-- [ ] T2 (S2, S6): lesson and quiz editors - commit: pending
+- [x] T2 (S2, S6): lesson and quiz editors, inline, branch `feat/lesson-editor` - commit: see L6
 - [ ] T3 (S3, S6): new course - commit: pending
 - [ ] T4 (S4, S6): programs - commit: pending
 - [ ] T5 (S5): cleanup - commit: pending
@@ -25,3 +25,5 @@ Objective: edit courses, lessons, quizzes and programs where they are studied, a
 - L2 (2026-12-24): plan of five phases proposed; asked to start with phase 1 on top of #21: "Si por fa"
 - L3 (2026-12-24): `DESIGN.md` and `docs/architecture.md` were at the 20,000 byte hook limit; the screens moved to `docs/screens.md` and the v1 checklist to `docs/v1-checklist.md`.
 - L4 (2026-12-24): T1 done in `feat(learning): edit courses on their own page`. Checked in the browser on a copy of the local database, desktop and phone: old URL redirect, live color and title, Enter saves, leave warning, move, rename and delete with focus return, add lesson, invite, missing course, delete course.
+- L5 (2026-12-24): the user briefly asked for the program editor, then corrected: "ah, vas por fases, si abre el pr, luego continua fase 2. Me confundi." T1 is PR #22.
+- L6 (2026-12-24): T2 done in `feat(learning): edit lessons and quizzes where they are read`. Checked in the browser on a copy of the local database with a simulated AI answer: redirect, save, `Ctrl+S`, leave warning, local draft, AI use and discard, quiz errors, move and delete, on desktop, tablet and phone.

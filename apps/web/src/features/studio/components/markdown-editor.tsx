@@ -116,8 +116,8 @@ export function MarkdownEditor({
   }, [value, status])
 
   return (
-    <div className="flex flex-col gap-2">
-      <span id={`${id}-label`} className="label-mono text-muted-foreground">
+    <div className="flex flex-col gap-6">
+      <span id={`${id}-label`} className="sr-only">
         {label}
       </span>
       {status === 'failed' ? (
@@ -129,6 +129,9 @@ export function MarkdownEditor({
         />
       ) : (
         <>
+          <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+            {m.studio_editor_hint()}
+          </p>
           {status === 'loading' ? (
             <div aria-busy className="min-h-96 animate-pulse bg-surface">
               <span className="sr-only">{m.studio_editor_loading()}</span>
@@ -148,9 +151,6 @@ export function MarkdownEditor({
               }
             }}
           />
-          <p id={`${id}-hint`} className="text-sm text-muted-foreground">
-            {m.studio_editor_hint()}
-          </p>
         </>
       )}
     </div>

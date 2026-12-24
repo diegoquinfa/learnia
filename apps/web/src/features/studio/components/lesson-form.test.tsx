@@ -52,6 +52,7 @@ async function mount() {
         hasAi={false}
         context={{} as never}
         onDirtyChange={() => {}}
+        header={null}
       />,
     ),
   )
@@ -61,7 +62,10 @@ const click = (label: string) =>
   act(async () =>
     [...host.querySelectorAll('button')].find((button) => button.textContent === label)!.click(),
   )
-const shown = () => [host.querySelector('input')!.value, host.querySelector('output')!.textContent]
+const shown = () => [
+  host.querySelector<HTMLTextAreaElement>('textarea[name=title]')!.value,
+  host.querySelector('output')!.textContent,
+]
 const locked = () => host.querySelector('form')!.closest('[inert]') !== null
 const offerDraft = () => items.set(key, JSON.stringify({ value: unsaved, base: saved }))
 

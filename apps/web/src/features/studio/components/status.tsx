@@ -74,15 +74,12 @@ export function StudioError(props: ErrorComponentProps) {
 /** In-app AI needs a key; without one, the same work is possible from an MCP client. */
 export function AiUnavailable() {
   return (
-    <div className="flex flex-col items-start gap-4">
-      <Button disabled>{m.studio_ai_generate()}</Button>
-      <p className="max-w-prose text-sm text-muted-foreground">
-        {m.studio_ai_unavailable()}{' '}
-        <Button asChild variant="link" size="inline">
-          <Link to="/settings">{m.studio_ai_unavailable_link()}</Link>
-        </Button>
-      </p>
-    </div>
+    <p className="max-w-prose text-sm text-muted-foreground">
+      {m.studio_ai_unavailable()}{' '}
+      <Button asChild variant="link" size="inline">
+        <Link to="/settings">{m.studio_ai_unavailable_link()}</Link>
+      </Button>
+    </p>
   )
 }
 

@@ -1,10 +1,11 @@
 import { m } from '@learnia/i18n/messages'
 import { useStore } from '@tanstack/react-form'
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useState, type ReactNode } from 'react'
 import { z } from 'zod'
 import { api } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
 import { InlineError } from '#/shared/ui/feedback'
+import { focusInvalid } from '#/shared/ui/focus'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
 import { Markdown } from '#/shared/ui/markdown'
 import { cn } from '#/shared/lib/utils'
@@ -14,9 +15,11 @@ import { useAiDraft } from '../hooks/use-ai-draft'
 import { useLessonDraft } from '../hooks/use-lesson-draft'
 import { lessonPrompt, parseLessonDraft, type LessonContext } from '../lib/ai-draft'
 import { titleSchema } from '../lib/schemas'
+import { inPlaceClass, titleArea } from '../lib/title-area'
 import { AiDraftBox } from './ai-draft-box'
+import { DraftInPlace, EditorDesk, EditorPage } from './editor-desk'
 import { MarkdownEditor } from './markdown-editor'
-import { AiUnavailable, SaveStatus } from './status'
+import { AiUnavailable } from './status'
 
 export type LessonSectionProps = {
   courseId: string
@@ -25,6 +28,8 @@ export type LessonSectionProps = {
   hasAi: boolean
   context: Omit<LessonContext, 'instructions'>
   onDirtyChange: (dirty: boolean) => void
+  /** Above the title. */
+  header: ReactNode
 }
 
 export function LessonForm({
@@ -35,7 +40,14 @@ export function LessonForm({
   hasAi,
   context,
   onDirtyChange,
-}: LessonSectionProps & { userId: string }) {
+  header,
+  children,
+}: LessonSectionProps & {
+  userId: string
+  /** The rest of the desk. */
+  children?: ReactNode
+}) {
+  const formId = useId()
   const refresh = useRefresh()
   const [error, setError] = useState<unknown>()
   const [saved, setSaved] = useState(false)
@@ -46,6 +58,7 @@ export function LessonForm({
     validators: {
       onDynamic: z.object({ title: titleSchema, contentMarkdown: z.string() }),
     },
+    onSubmitInvalid: () => focusInvalid(document.getElementById(formId)),
     onSubmit: async ({ value }) => {
       setError(undefined)
       setSaved(false)
@@ -72,87 +85,120 @@ export function LessonForm({
     saved: { title: lesson.title, contentMarkdown: lesson.contentMarkdown },
   })
 
+  const locked = Boolean(draft.offer)
+  const save = useEffectEvent((event: KeyboardEvent) => {
+    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
+    event.preventDefault()
+    if (!locked && !form.state.isSubmitting) void form.handleSubmit()
+  })
+  // On the window: the author may be at the desk, or nowhere in particular.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => save(event)
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   return (
-    <div className="flex flex-col gap-10">
-      {draft.offer ? (
-        <div role="status" className="flex flex-col gap-4 border border-line-strong p-5">
-          <p className="text-base">
-            {m.studio_draft_found()} {draft.offer.stale ? m.studio_draft_stale() : null}
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Button
-              onClick={() => {
-                const { value } = draft.offer!
-                form.setFieldValue('title', value.title)
-                form.setFieldValue('contentMarkdown', value.contentMarkdown)
-                draft.dismiss()
-              }}
-            >
-              {m.studio_draft_restore()}
-            </Button>
-            <Button variant="outline" onClick={draft.dismiss}>
-              {m.studio_draft_discard()}
-            </Button>
+    <EditorPage
+      desk={
+        <EditorDesk
+          locked={locked}
+          submit={
+            <form.AppForm>
+              <form.SubmitButton form={formId} aria-keyshortcuts="Control+S Meta+S">
+                {m.common_save()}
+              </form.SubmitButton>
+            </form.AppForm>
+          }
+          dirty={formDirty}
+          saved={saved}
+          error={error ? <InlineError error={error} /> : null}
+          ai={
+            hasAi ? (
+              <AiDraftBox
+                ai={ai}
+                generateLabel={m.studio_ai_lesson()}
+                readable
+                useLabel={content.trim() ? m.studio_ai_replace_content() : m.studio_ai_use()}
+                onGenerate={(instructions) =>
+                  ai.generate(lessonPrompt({ ...context, instructions }))
+                }
+                onUse={() => form.setFieldValue('contentMarkdown', parseLessonDraft(ai.text))}
+              />
+            ) : (
+              <AiUnavailable />
+            )
+          }
+        >
+          {children}
+        </EditorDesk>
+      }
+    >
+      <div className="flex min-w-0 flex-col gap-6 md:text-lg">
+        {header}
+        {draft.offer ? (
+          <div role="status" className="flex flex-col gap-4 border border-line-strong p-5">
+            <p className="text-base">
+              {m.studio_draft_found()} {draft.offer.stale ? m.studio_draft_stale() : null}
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Button
+                onClick={() => {
+                  const { value } = draft.offer!
+                  form.setFieldValue('title', value.title)
+                  form.setFieldValue('contentMarkdown', value.contentMarkdown)
+                  draft.dismiss()
+                }}
+              >
+                {m.studio_draft_restore()}
+              </Button>
+              <Button variant="outline" onClick={draft.dismiss}>
+                {m.studio_draft_discard()}
+              </Button>
+            </div>
           </div>
-        </div>
-      ) : null}
-      {/* Locked while a draft is on offer: typing then would not be backed up. */}
-      <div
-        inert={Boolean(draft.offer)}
-        className={cn('flex flex-col gap-10', draft.offer && 'opacity-50')}
-      >
+        ) : null}
+        {/* Locked while a draft is on offer: typing then would not be backed up. */}
         <form
+          id={formId}
           method="post"
           noValidate
-          className="flex flex-col gap-6"
+          inert={locked}
+          className={cn('flex flex-col gap-6', locked && 'opacity-50')}
           onSubmit={(event) => {
             event.preventDefault()
             void form.handleSubmit()
           }}
-          onKeyDown={(event) => {
-            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-              event.preventDefault()
-              if (!form.state.isSubmitting) void form.handleSubmit()
-            }
-          }}
         >
           <form.AppField name="title">
-            {(field) => <field.TextField label={m.studio_field_title()} autoComplete="off" />}
-          </form.AppField>
-          <form.AppField name="contentMarkdown">
             {(field) => (
-              <MarkdownEditor
-                label={m.studio_field_content()}
-                value={field.state.value}
-                onChange={field.handleChange}
+              <field.TextareaField
+                {...titleArea}
+                label={m.studio_field_title()}
+                hideLabel
+                className={cn('type-title!', inPlaceClass, 'border-line')}
               />
             )}
           </form.AppField>
-          {error ? <InlineError error={error} /> : null}
-          <div className="flex items-center gap-4">
-            <form.AppForm>
-              <form.SubmitButton>{m.studio_lesson_save()}</form.SubmitButton>
-            </form.AppForm>
-            <SaveStatus dirty={formDirty} saved={saved} />
+          {ai.text ? (
+            <DraftInPlace>
+              <Markdown streaming={ai.isLoading}>{parseLessonDraft(ai.text)}</Markdown>
+            </DraftInPlace>
+          ) : null}
+          {/* Mounted under the draft, so discarding it returns to the same text and undo history. */}
+          <div hidden={ai.text !== ''}>
+            <form.AppField name="contentMarkdown">
+              {(field) => (
+                <MarkdownEditor
+                  label={m.studio_field_content()}
+                  value={field.state.value}
+                  onChange={field.handleChange}
+                />
+              )}
+            </form.AppField>
           </div>
         </form>
-        {hasAi ? (
-          <AiDraftBox
-            ai={ai}
-            generateLabel={m.studio_ai_lesson()}
-            preview={
-              ai.text ? (
-                <Markdown streaming={ai.isLoading}>{parseLessonDraft(ai.text)}</Markdown>
-              ) : null
-            }
-            useLabel={content.trim() ? m.studio_ai_replace_content() : m.studio_ai_use()}
-            onGenerate={(instructions) => ai.generate(lessonPrompt({ ...context, instructions }))}
-            onUse={() => form.setFieldValue('contentMarkdown', parseLessonDraft(ai.text))}
-          />
-        ) : (
-          <AiUnavailable />
-        )}
       </div>
-    </div>
+    </EditorPage>
   )
 }
