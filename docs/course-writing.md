@@ -26,4 +26,13 @@ Learners never read `lesson_drafts`: no learner query touches it.
 
 ## Cloudflare plan
 
-A step calls the AI through TanStack AI, which takes more than the 10 ms of CPU per invocation of the Workers Free plan in a local Node benchmark (about 80 ms for a long lesson). Nobody has measured it on Cloudflare yet. If the platform ends a step there, its lesson shows as failed and everything else keeps working. The Workers Paid plan allows 30 seconds by default.
+Learnia needs Workers Paid, with or without this feature. The Free plan allows 10 ms of CPU per invocation. Median CPU measured on Cloudflare on 2026-12-24, with a simulated AI provider:
+
+| Invocation                               | CPU                |
+| ---------------------------------------- | ------------------ |
+| Sign in                                  | 103 ms             |
+| Course page, course editor               | 55 ms, 76 ms       |
+| `GET /api/courses/:courseId`             | 12 ms              |
+| Workflow of 8 lessons with their quizzes | 1,594 ms (one run) |
+
+Cloudflare tolerates occasional excess, so light use can look fine. With the limit set to 10 ms on a Paid account, the course editor answered 15 requests and then failed 135 of 150 with `exceededCpu`. Of 48 lessons written at once, 46 were ready and the 2 that were cut ended as failed.
