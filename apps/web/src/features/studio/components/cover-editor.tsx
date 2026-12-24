@@ -3,25 +3,38 @@ import { useStore } from '@tanstack/react-form'
 import type { ReactNode } from 'react'
 import { COVER_COLORS, COVER_PALETTE, type CoverColor } from '#/shared/ui/course-cover'
 import { InlineError } from '#/shared/ui/feedback'
-import { useCourseForm, type CourseFormOptions } from '../hooks/use-course-form'
+import type { useCourseForm } from '../hooks/use-course-form'
 import { inPlaceClass, titleArea } from '../lib/title-area'
-import { COLOR_NAMES } from './course-form'
 import { SaveStatus } from './status'
 
 const onCover = `${inPlaceClass} border-ink/50 focus-visible:border-ink`
 
+const COLOR_NAMES: Record<CoverColor, () => string> = {
+  ink: () => m.studio_color_ink(),
+  signal: () => m.studio_color_signal(),
+  sand: () => m.studio_color_sand(),
+  moss: () => m.studio_color_moss(),
+  clay: () => m.studio_color_clay(),
+  ocean: () => m.studio_color_ocean(),
+}
+
 /** The course poster with its title, description and color open for editing. */
 export function CoverEditor({
+  id,
+  course: { form, error, saved, dirty },
+  submitLabel,
   children,
-  ...options
-}: CourseFormOptions & {
+}: {
+  id?: string
+  course: ReturnType<typeof useCourseForm>
+  submitLabel: string
   /** The relief, on the color being picked. */
   children: (color: CoverColor) => ReactNode
 }) {
-  const { form, error, saved, dirty } = useCourseForm(options)
   const color = useStore(form.store, (state) => state.values.coverColor)
   return (
     <form
+      id={id}
       method="post"
       noValidate
       className="flex flex-col gap-5 p-5 transition-colors duration-500 max-md:-mx-5 max-md:-mt-8 md:p-8 lg:sticky lg:top-24 lg:col-span-5 lg:min-h-[min(100dvh-8rem,48rem)] lg:self-start [&_label]:text-soft"
@@ -86,7 +99,7 @@ export function CoverEditor({
       {error ? <InlineError error={error} /> : null}
       <div className="flex items-center gap-4">
         <form.AppForm>
-          <form.SubmitButton>{m.common_save()}</form.SubmitButton>
+          <form.SubmitButton>{submitLabel}</form.SubmitButton>
         </form.AppForm>
         <SaveStatus dirty={dirty} saved={saved} />
       </div>

@@ -22,7 +22,7 @@ type Pointing = {
   onPoint: (lessonId: string | null) => void
 }
 
-const rowClass = 'grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-4 px-4'
+export const rowClass = 'grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-4 px-4'
 
 /** The course path open for editing: same line and stops as the page learners see. */
 export function PathEditor({
@@ -326,12 +326,18 @@ function RowActions({
 }
 
 /** The next free stop of the path. */
-function AddRow({
+export function AddRow({
   last = false,
+  alone = false,
   className,
   children,
   ...props
-}: ComponentProps<'button'> & { last?: boolean }) {
+}: ComponentProps<'button'> & {
+  /** Closes the path. */
+  last?: boolean
+  /** The path has no other stop yet. */
+  alone?: boolean
+}) {
   return (
     <button
       type="button"
@@ -343,7 +349,7 @@ function AddRow({
       {...props}
     >
       <span aria-hidden className="relative flex items-center justify-center self-stretch">
-        <PathLine className={last ? '-top-6 bottom-1/2' : undefined} />
+        {alone ? null : <PathLine className={last ? '-top-6 bottom-1/2' : undefined} />}
         <span className="relative bg-canvas py-1">
           <PlusIcon className="size-4" />
         </span>

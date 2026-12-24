@@ -174,8 +174,9 @@ Instead of separate role-based dashboards, TanStack Start renders one unified wo
 
 - **My Learning (`/`)** — default view for all users: "Continue learning", enrolled courses with progress, and MCP/API setup.
 - **Courses (`/courses`)** — study and manage.
+- **New course (`/courses/new`)** — needs `canCreateCourses`; `/studio/new` redirects there.
 - **Course editing** — `/courses/:id/edit`, `/courses/:id/people`, and `edit` under each lesson and quiz, for owners, editors and super admins; the old `/studio/courses/*` URLs redirect there.
-- **Studio (`/studio/*`)** — the new course and program editors; `/studio` opens Courses. Needs `canAccessStudio`; guarded by `beforeLoad`.
+- **Studio (`/studio/*`)** — the program editor; `/studio` opens Courses. Needs `canAccessStudio`; guarded by `beforeLoad`.
 - **Admin (`/admin/*`)** — visible only when `canManageInstance` (`super_admin`). Guarded by route `beforeLoad`.
 - **Course View (`/courses/:courseId`)** — unified lesson/quiz reader; exposes the **Edit** and **People** tabs for `owner`/`editor` and **Invite** action when permitted.
 - **Security rule**: frontend hides UI for UX; Hono middleware and domain use cases enforce every permission check.

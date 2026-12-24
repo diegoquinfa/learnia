@@ -1,3 +1,4 @@
+import { parsePartialJSON } from '@tanstack/ai/client'
 import { z } from 'zod'
 
 const title = z
@@ -48,6 +49,24 @@ function parseJson<T>(schema: z.ZodType<T>, text: string): T | null {
 }
 
 export const parseOutlineDraft = (text: string) => parseJson(outlineSchema, text)
+
+const streamedTitle = z.object({ title: z.string().catch('') }).catch({ title: '' })
+const streamedSchema = z
+  .object({
+    modules: z.array(
+      z
+        .object({ title: z.string().catch(''), lessons: z.array(streamedTitle).catch([]) })
+        .catch({ title: '', lessons: [] }),
+    ),
+  })
+  .catch({ modules: [] })
+
+/** The modules of an outline that is still being written. */
+export const streamedModules = (text: string): OutlineDraft['modules'] =>
+  text.includes('{')
+    ? streamedSchema.parse(parsePartialJSON(text.slice(text.indexOf('{')))).modules
+    : []
+
 export const parseQuizDraft = (text: string) => parseJson(quizSchema, text)
 
 /** Removes a fence around the whole answer; fences inside the lesson stay. */
@@ -68,9 +87,7 @@ export function draftText(messages: readonly MessageLike[]): string {
   const lastTool = last.parts.findLastIndex((part) => part.type.startsWith('tool-'))
   return last.parts
     .slice(lastTool + 1)
-    .map((part) =>
-      part.type === 'text' && typeof part.content === 'string' ? part.content : '',
-    )
+    .map((part) => (part.type === 'text' && typeof part.content === 'string' ? part.content : ''))
     .join('')
 }
 

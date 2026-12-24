@@ -54,6 +54,12 @@ What each route holds, built with the tokens, type scale and layout rules of [DE
 - Authors never see Markdown, which stays the stored format. Milkdown Crepe in the reader's own prose styles: `/` or the `+` handle adds a block, selecting text opens the format bar, the handle drags blocks (no handles below `md`). `Ctrl/Cmd+S` saves from anywhere on the page and Tab leaves the editor. A rejected save moves the focus to the first field to fix.
 - Unsaved text is kept in the browser per user and lesson and only offered back: restore or discard, with the page locked until the author answers.
 
+## New course (`/courses/new`)
+
+- The course editor before the course exists: the same poster, where the title, description and color are typed, beside the same path. A title is enough to create it.
+- Modules and lessons are typed straight onto the line. Enter goes on to the next lesson, and lessons left blank are dropped on save.
+- With AI available and no content yet, a brief sits above the path. The outline appears on the line as it is written, one block per lesson on the poster, and lands in the same form: nothing is saved until "Create course". A title the author wrote is kept.
+
 ## Quiz editor (`/courses/:courseId/lessons/:lessonId/quiz/edit`)
 
 - Every question on one page, drawn like the learner sees it: the prompt in `type-heading`, answers as bordered rows lettered A-F. The letter marks the correct answer and turns into a `correct` ✓.
@@ -73,6 +79,6 @@ What each route holds, built with the tokens, type scale and layout rules of [DE
 ## Management
 
 - **Setup & auth:** first-run super admin setup, sign-in, invite acceptance (instance, program or course invite; existing or new user), the MCP OAuth consent panel.
-- **Studio (`/studio/*`):** the new course and program editors, reached from Courses: two-phase AI generation (editable outline first, then lessons and quizzes on demand), manual editing of every level.
+- **Studio (`/studio/*`):** the program editor, reached from Courses.
 - **Admin (`/admin/*`):** instance settings (`registration_mode`, instance AI key), users, global invites.
 - **Settings:** profile, language, personal AI config (BYOK: the key shows back only as `••••` plus its provider), MCP connections.
