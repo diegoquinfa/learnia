@@ -133,7 +133,7 @@ What each route holds; routes follow `docs/architecture.md`.
 ### Management
 
 - **Setup & auth:** first-run super admin setup, sign-in, invite acceptance (instance, program or course invite; existing or new user), the MCP OAuth consent panel.
-- **Studio (`/studio/*`):** courses and programs, two-phase AI generation (editable outline first, then lessons and quizzes on demand), manual editing of every level.
+- **Studio (`/studio/*`):** courses and programs, two-phase AI generation (editable outline first, then lessons and quizzes on demand), manual editing of every level. A super admin also gets "Other courses", with only the courses not listed above it.
 - **Lesson editor:** authors never see Markdown, which stays the stored format. One visual area (Milkdown Crepe) in the reader's own prose styles: `/` or the `+` handle adds a block, selecting text opens the format bar, the handle drags blocks (no handles below `md`). `Ctrl/Cmd+S` saves and Tab leaves the editor. Unsaved text is kept in the browser per user and lesson and only offered back: restore or discard, with the lesson locked until the author answers.
 - **Admin (`/admin/*`):** instance settings (`registration_mode`, instance AI key), users, global invites.
 - **Settings:** profile, language, personal AI config (BYOK: the key shows back only as `••••` plus its provider), MCP connections.

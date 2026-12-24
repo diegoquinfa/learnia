@@ -39,7 +39,11 @@ function StudioPage() {
   const { canCreateCourses, canManageInstance } = me.capabilities
   // Super admins manage every program and see all of its courses.
   const { data: every } = useQuery({ ...programsQuery('all'), enabled: canManageInstance })
-  const { data: everyCourse } = useQuery({ ...allCoursesQuery, enabled: canManageInstance })
+  const {
+    data: everyCourse,
+    error: everyError,
+    refetch,
+  } = useQuery({ ...allCoursesQuery, enabled: canManageInstance })
   const courses = data.courses.filter((course) => course.myRole !== 'student')
   const { standalone } = groupByProgram(courses)
   const inPrograms = groupByProgram(everyCourse?.courses ?? courses).programs
@@ -49,6 +53,10 @@ function StudioPage() {
       courses: inPrograms.find((group) => group.id === program.id)?.courses ?? [],
     }))
     .filter((group) => group.program.canManage || group.courses.length > 0)
+  const listed = new Set(
+    [...programs.flatMap((group) => group.courses), ...standalone].map((course) => course.id),
+  )
+  const others = everyCourse?.courses.filter((course) => !listed.has(course.id)) ?? []
   const create = canCreateCourses ? (
     // The top bar already shows this action from xl.
     <Button asChild className="xl:hidden">
@@ -84,9 +92,13 @@ function StudioPage() {
           )}
         </Section>
       ) : null}
-      {canManageInstance ? (
+      {everyError || others.length > 0 ? (
         <Section title={m.studio_all_courses()}>
-          <AllCourses />
+          {everyError ? (
+            <InlineError error={everyError} onRetry={() => void refetch()} />
+          ) : (
+            <CourseRows courses={others} />
+          )}
         </Section>
       ) : null}
     </Page>
@@ -146,16 +158,6 @@ function StudioPending() {
       <RowsSkeleton />
     </Page>
   )
-}
-
-function AllCourses() {
-  const { data, error, refetch } = useQuery(allCoursesQuery)
-  if (error) return <InlineError error={error} onRetry={() => void refetch()} />
-  if (!data) return <RowsSkeleton />
-  if (data.courses.length === 0) {
-    return <EmptyState title={m.studio_all_courses_empty()} />
-  }
-  return <CourseRows courses={data.courses} />
 }
 
 function CourseRows({ courses }: { courses: ListedCourse[] }) {
