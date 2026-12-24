@@ -84,7 +84,7 @@ function CourseRows({ courses }: { courses: ListedCourse[] }) {
       {courses.map((course) => (
         <li key={course.id}>
           <Link
-            to="/studio/courses/$courseId"
+            to="/courses/$courseId/edit"
             params={{ courseId: course.id }}
             className="group flex items-center gap-5 py-5"
           >

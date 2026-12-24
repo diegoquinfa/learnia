@@ -166,7 +166,7 @@ function Band({
 function EditLink({ course, className }: { course: OverviewCourse; className: string }) {
   return (
     <Link
-      to="/studio/courses/$courseId"
+      to="/courses/$courseId/edit"
       params={{ courseId: course.id }}
       className={cn(
         'absolute flex items-center justify-center text-soft transition-colors hover:text-signal focus-visible:-outline-offset-1',

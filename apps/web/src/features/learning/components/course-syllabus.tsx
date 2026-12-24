@@ -1,5 +1,6 @@
 import { m } from '@learnia/i18n/messages'
 import { cn } from '#/shared/lib/utils'
+import { PathBranch, PathLine, PathStop } from '#/shared/ui/path'
 import type { CourseOutline, CourseProgress } from '../api/courses.queries'
 import { syllabusModules, type SyllabusStep } from '../lib/syllabus'
 import { StepLink } from './step-link'
@@ -33,7 +34,7 @@ export function CourseSyllabus({
                 aria-hidden
                 className="label-mono relative flex h-full items-center justify-center text-signal"
               >
-                <Line
+                <PathLine
                   done={module.steps[0]?.done ?? false}
                   className={cn(
                     index === 0 && 'top-1/2',
@@ -91,7 +92,7 @@ export function CourseSyllabus({
                             step.kind === 'quiz' && 'max-sm:row-span-2',
                           )}
                         >
-                          <Line
+                          <PathLine
                             done={step.done}
                             className={cn(
                               last &&
@@ -99,7 +100,9 @@ export function CourseSyllabus({
                                 (step.kind === 'lesson' ? 'bottom-1/2' : 'bottom-auto h-4.5'),
                             )}
                           />
-                          {step.kind === 'lesson' ? <Stop step={step} /> : null}
+                          {step.kind === 'lesson' ? (
+                            <PathStop kind="lesson" state={stateOf(step)} />
+                          ) : null}
                         </span>
                         <span
                           className={cn(
@@ -119,19 +122,7 @@ export function CourseSyllabus({
                             </span>
                           ) : (
                             <span className="flex w-8 shrink-0">
-                              <span
-                                aria-hidden
-                                className="relative flex h-5 w-6 items-center justify-center"
-                              >
-                                {/* The branch, from the path to the diamond. */}
-                                <span
-                                  className={cn(
-                                    'absolute right-1/2 h-px w-10',
-                                    step.done ? 'bg-ink' : 'bg-line-strong',
-                                  )}
-                                />
-                                <Stop step={step} />
-                              </span>
+                              <PathBranch state={stateOf(step)} />
                               <span className="sr-only">{m.common_quiz()}: </span>
                             </span>
                           )}
@@ -158,33 +149,7 @@ export function CourseSyllabus({
   )
 }
 
-function Line({ done, className }: { done: boolean; className?: string }) {
-  return (
-    <span
-      className={cn(
-        'absolute inset-y-0 left-1/2 w-px -translate-x-1/2',
-        done ? 'bg-ink' : 'bg-line-strong',
-        className,
-      )}
-    />
-  )
-}
-
-function Stop({ step }: { step: SyllabusStep }) {
-  return (
-    <span
-      className={cn(
-        'relative size-2.5 border',
-        step.kind === 'lesson' ? 'rounded-full' : 'rotate-45',
-        step.done
-          ? 'border-ink bg-ink'
-          : step.current
-            ? 'border-signal bg-signal'
-            : 'border-muted-foreground bg-canvas',
-      )}
-    />
-  )
-}
+const stateOf = (step: SyllabusStep) => (step.done ? 'done' : step.current ? 'current' : 'todo')
 
 /** More squares than this read as a texture; the numbers stay. */
 const MAX_PIPS = 10

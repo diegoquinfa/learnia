@@ -1,5 +1,5 @@
 import { m } from '@learnia/i18n/messages'
-import { useState, type ReactNode } from 'react'
+import { useState, type ReactNode, type RefObject } from 'react'
 import { z } from 'zod'
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from '#/shared/ui/dialog'
 import { InlineError } from '#/shared/ui/feedback'
@@ -15,14 +15,30 @@ type FormProps = {
 /** Names a module or a lesson. */
 export function TitleDialog({
   trigger,
+  openedFrom,
+  onClosed,
   title,
   ...form
-}: FormProps & { trigger: ReactNode; title: string }) {
-  const [open, setOpen] = useState(false)
+}: FormProps & {
+  /** Without one, it opens on mount: give it `openedFrom` and unmount it in `onClosed`. */
+  trigger?: ReactNode
+  openedFrom?: RefObject<HTMLButtonElement | null>
+  onClosed?: () => void
+  title: string
+}) {
+  const [open, setOpen] = useState(!trigger)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent title={title}>
+      {trigger ? <DialogTrigger asChild>{trigger}</DialogTrigger> : null}
+      <DialogContent
+        title={title}
+        onCloseAutoFocus={(event) => {
+          onClosed?.()
+          if (trigger) return
+          event.preventDefault()
+          openedFrom?.current?.focus()
+        }}
+      >
         <TitleForm {...form} onDone={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
@@ -61,7 +77,7 @@ function TitleForm({
       }}
     >
       <form.AppField name="title">
-        {(field) => <field.TextField label={m.studio_field_title()} autoComplete="off" />}
+        {(field) => <field.TextField label={m.studio_field_title()} autoComplete="off" autoFocus />}
       </form.AppField>
       {error ? <InlineError error={error} /> : null}
       <DialogFooter>

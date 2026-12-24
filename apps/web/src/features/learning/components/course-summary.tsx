@@ -3,12 +3,11 @@ import { useNavigate } from '@tanstack/react-router'
 import { Button } from '#/shared/ui/button'
 import { Progress } from '#/shared/ui/feedback'
 import type { CourseOutline, CourseProgress } from '../api/courses.queries'
+import type { MapLesson } from '../lib/course-map'
 import type { Ring } from '../lib/course-rings'
 import { CoursePlate } from './course-plate'
 import { roleLabel } from './course-row'
 import { StepLink } from './step-link'
-
-export type MapLesson = { id: string; number: string; title: string }
 
 /** The course as a poster: its relief is a map where every ring opens a lesson. */
 export function CourseSummary({

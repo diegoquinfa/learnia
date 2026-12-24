@@ -1,6 +1,6 @@
 import { m } from '@learnia/i18n/messages'
 import { useMutation } from '@tanstack/react-query'
-import { useRef, useState, type ReactElement } from 'react'
+import { useRef, useState, type ReactElement, type RefObject } from 'react'
 import { Button } from './button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogTrigger } from './dialog'
 import { InlineError } from './feedback'
@@ -8,16 +8,22 @@ import { focusStatic } from './focus'
 
 export function ConfirmDialog({
   trigger,
+  openedFrom,
+  onClosed,
   destructive,
   copy,
   onConfirm,
 }: {
-  trigger: ReactElement
+  /** Without one, the dialog opens on mount: give it `openedFrom` and unmount it in `onClosed`. */
+  trigger?: ReactElement
+  /** Gets the focus back when there is no trigger. */
+  openedFrom?: RefObject<HTMLButtonElement | null>
+  onClosed?: () => void
   destructive?: boolean
   copy: { title: string; description: string; confirm: string }
   onConfirm: () => Promise<unknown>
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!trigger)
   const [shown, setShown] = useState({ ...copy, onConfirm })
   const triggerRef = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
@@ -40,20 +46,27 @@ export function ConfirmDialog({
         setOpen(next)
       }}
     >
-      <DialogTrigger asChild ref={triggerRef}>
-        {trigger}
-      </DialogTrigger>
+      {trigger ? (
+        <DialogTrigger asChild ref={triggerRef}>
+          {trigger}
+        </DialogTrigger>
+      ) : null}
       <DialogContent
         title={shown.title}
         description={shown.description}
         className="break-words"
         onOpenAutoFocus={() => {
-          opener.current = triggerRef.current
+          opener.current = triggerRef.current ?? openedFrom?.current ?? null
           heading.current = opener.current?.closest('section')?.querySelector('h2') ?? null
         }}
         onCloseAutoFocus={(event) => {
-          if (opener.current?.isConnected) return
+          onClosed?.()
+          if (opener.current?.isConnected && trigger) return
           event.preventDefault()
+          if (opener.current?.isConnected) {
+            opener.current.focus()
+            return
+          }
           focusStatic(
             heading.current?.isConnected ? heading.current : document.querySelector('main h1'),
           )

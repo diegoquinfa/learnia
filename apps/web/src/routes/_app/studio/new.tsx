@@ -2,8 +2,9 @@ import { m } from '@learnia/i18n/messages'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import type { CourseValues } from '#/features/studio/hooks/use-course-form'
 import { useRefresh } from '#/features/studio/api/courses.queries'
-import { CourseForm, type CourseValues } from '#/features/studio/components/course-form'
+import { CourseForm } from '#/features/studio/components/course-form'
 import { OutlineGenerator } from '#/features/studio/components/outline-draft'
 import { AiUnavailable, StudioForbidden } from '#/features/studio/components/status'
 import { UnsavedGuard } from '#/features/studio/components/unsaved-guard'
@@ -41,7 +42,7 @@ function NewCoursePage() {
             const course = await api.post<{ id: string }>('/courses', value)
             await refresh()
             await navigate({
-              to: '/studio/courses/$courseId',
+              to: '/courses/$courseId/edit',
               params: { courseId: course.id },
               ignoreBlocker: true,
             })

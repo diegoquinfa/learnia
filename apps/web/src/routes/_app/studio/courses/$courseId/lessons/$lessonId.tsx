@@ -62,7 +62,7 @@ function LessonEditorPage({ courseId, lessonId }: { courseId: string; lessonId: 
       <PageHeader
         title={lesson.title}
         meta={
-          <Link to="/studio/courses/$courseId" params={{ courseId }} className="hover:text-ink">
+          <Link to="/courses/$courseId/edit" params={{ courseId }} className="hover:text-ink">
             <span aria-hidden>← </span>
             {outline.course.title}
           </Link>
@@ -86,7 +86,7 @@ function LessonEditorPage({ courseId, lessonId }: { courseId: string; lessonId: 
                 await api.delete(`/courses/${courseId}/lessons/${lessonId}`)
                 // Leave first: refreshing here would refetch a lesson that is gone.
                 await navigate({
-                  to: '/studio/courses/$courseId',
+                  to: '/courses/$courseId/edit',
                   params: { courseId },
                   ignoreBlocker: true,
                 })

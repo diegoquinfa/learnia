@@ -244,7 +244,7 @@ function LessonPage({ courseId, lessonId }: { courseId: string; lessonId: string
             {canEdit(me, outline.myRole) ? (
               <footer className="border-t border-line pt-4 text-sm">
                 <Button asChild variant="link" size="inline">
-                  <Link to="/studio/courses/$courseId" params={{ courseId }}>
+                  <Link to="/courses/$courseId/edit" params={{ courseId }}>
                     {m.learning_edit_course()} <span aria-hidden>→</span>
                   </Link>
                 </Button>

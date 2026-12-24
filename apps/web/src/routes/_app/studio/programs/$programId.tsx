@@ -70,7 +70,10 @@ function ProgramEditorPage({ programId }: { programId: string }) {
       <Section title={m.studio_section_members()}>
         <ProgramMembers programId={programId} />
       </Section>
-      <Section title={m.common_invites()} action={<CreateInvite target={{ programId }} />}>
+      <Section
+        title={m.common_invites()}
+        action={<CreateInvite target={{ programId }} canManage />}
+      >
         <InvitesList target={{ programId }} />
       </Section>
       <Section title={m.studio_section_delete()}>
