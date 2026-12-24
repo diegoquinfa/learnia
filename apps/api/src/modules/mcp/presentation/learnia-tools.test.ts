@@ -3,6 +3,7 @@ import { ERROR_CODES } from '@learnia/domain'
 import { describe, expect, it } from 'vitest'
 import { createTestEnv } from '../../../test-utils/memory-d1'
 import { createLearningRepository } from '../../learning/infrastructure/learning.repository'
+import { createCourseRepository } from '../../courses/infrastructure/course.repository'
 import { createLearniaMcpServer } from './mcp.routes'
 
 async function callMcpTool(
@@ -372,6 +373,7 @@ describe('MCP learnia-tools HTTP parity', () => {
 
   it('refuses cross-course IDs and returns typed errors for missing courses', async () => {
     const {
+      env,
       ownerServer,
       adminServer,
       courseA,
@@ -399,6 +401,23 @@ describe('MCP learnia-tools HTTP parity', () => {
       }),
       ERROR_CODES.COURSE_NOT_FOUND,
     )
+
+    // The objective is stored, and an update that does not mention it keeps it
+    const upsert = async (input: Record<string, unknown>) =>
+      parseToolSuccess<{ id: string }>(
+        await callMcpTool(ownerServer, 'upsert_lesson', {
+          courseId: courseA.id,
+          moduleId: modA.id,
+          title: 'With objective',
+          position: 5,
+          ...input,
+        }),
+      )
+    const { id: lessonId } = await upsert({ objective: 'Bake bread' })
+    await upsert({ lessonId, contentMarkdown: 'Text' })
+    const { lesson } = (await createCourseRepository(env.DB).getLessonDetail(courseA.id, lessonId))!
+    expect(lesson.objective).toBe('Bake bread')
+    await createCourseRepository(env.DB).deleteLesson(courseA.id, lessonId)
 
     // Cross-course moduleId on upsert_lesson create AND update
     expectMcpError(

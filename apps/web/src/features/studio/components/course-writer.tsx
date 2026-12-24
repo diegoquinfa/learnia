@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { SparklesIcon } from 'lucide-react'
 import { useState } from 'react'
 import type { CourseModule } from '#/features/learning/api/courses.queries'
-import { api } from '#/shared/api/client'
+import { ApiError, api } from '#/shared/api/client'
 import { Button } from '#/shared/ui/button'
 import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { InlineError, Progress } from '#/shared/ui/feedback'
@@ -12,6 +12,7 @@ import { Field } from '#/shared/ui/field'
 import { focusStatic } from '#/shared/ui/focus'
 import { Textarea } from '#/shared/ui/input'
 import { useRefresh } from '../api/courses.queries'
+import { studioKeys } from '../api/studio.keys'
 import { draftPath, writingPath, writingQuery, type Writing } from '../api/writing.queries'
 import { writingState } from '../lib/writing'
 
@@ -31,7 +32,11 @@ export function CourseWriter({
   const refresh = useRefresh()
   const { data } = useQuery(writingQuery(courseId))
   const [text, setText] = useState(brief)
-  const show = (next: Writing) => queryClient.setQueryData(writingQuery(courseId).queryKey, next)
+  const show = (next: Writing) => {
+    // The drafts of its lessons share the prefix: one read a moment ago may say there is none.
+    queryClient.removeQueries({ queryKey: studioKeys.writing(courseId), type: 'inactive' })
+    queryClient.setQueryData(writingQuery(courseId).queryKey, next)
+  }
 
   const save = useMutation({
     mutationFn: async () => {
@@ -150,7 +155,14 @@ export function CourseWriter({
               try {
                 // One by one: each lesson is a small request, whatever the size of the course.
                 for (const { id } of publishable) {
-                  await api.post(`${draftPath(courseId, id)}/accept`, {})
+                  await api
+                    .post(`${draftPath(courseId, id)}/accept`, {})
+                    .catch((error: unknown) => {
+                      // Someone else wrote or published it meanwhile: the rest still go.
+                      const isSettled =
+                        error instanceof ApiError && (error.status === 404 || error.status === 409)
+                      if (!isSettled) throw error
+                    })
                 }
               } finally {
                 await refresh()

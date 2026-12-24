@@ -68,11 +68,11 @@ describe('AI drafts', () => {
       { title: 'One', lessons: [{ title: 'A', objective: 'Do' }] },
     ])
     expect(courseFormSchema.safeParse(course(' ')).success).toBe(false)
-    const orphan = {
+    const cleared = {
       ...course('One'),
       modules: [{ title: 'One', lessons: [{ title: '', objective: 'Do' }] }],
     }
-    expect(courseFormSchema.safeParse(orphan).success).toBe(false)
+    expect(withoutBlanks(courseFormSchema.parse(cleared)).modules[0]?.lessons).toEqual([])
   })
 
   it('keeps only the text after the last tool call of an assistant message', () => {

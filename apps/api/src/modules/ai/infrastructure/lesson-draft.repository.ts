@@ -1,4 +1,4 @@
-import { and, asc, createDb, eq, inArray, schema, sql, type D1Binding } from '@learnia/db'
+import { and, asc, createDb, eq, inArray, or, schema, sql, type D1Binding } from '@learnia/db'
 import type { QuizDraft } from '@learnia/domain'
 
 const { lessonDrafts, lessons, modules } = schema
@@ -104,6 +104,23 @@ export function createLessonDraftRepository(binding: D1Binding) {
           .where(and(waiting, written)),
         db.delete(lessonDrafts).where(waiting),
       ])
+    },
+
+    /** Writes the lesson. False when it has another text and may not replace it. */
+    async publish(
+      lessonId: string,
+      contentMarkdown: string,
+      replace: boolean,
+      now: Date,
+    ): Promise<boolean> {
+      const current = sql`trim(${lessons.contentMarkdown}, char(9, 10, 13, 32))`
+      const free = or(eq(current, ''), eq(lessons.contentMarkdown, contentMarkdown))
+      const rows = await db
+        .update(lessons)
+        .set({ contentMarkdown, updatedAt: now })
+        .where(and(eq(lessons.id, lessonId), replace ? undefined : free))
+        .returning({ id: lessons.id })
+      return rows.length > 0
     },
 
     async discard(courseId: string, lessonId: string): Promise<void> {

@@ -103,8 +103,13 @@ const acceptRoute = createRoute({
   request: {
     params: lessonIdParamSchema,
     body: jsonContent(
-      z.object({ replace: z.boolean().default(false) }),
-      'Whether it may replace the text the lesson already has',
+      z.object({
+        /** Whether it may replace the text the lesson already has. */
+        replace: z.boolean().default(false),
+        /** The text as the author edited it, instead of the one the AI wrote. */
+        contentMarkdown: z.string().optional(),
+      }),
+      'How to publish the draft',
     ),
   },
   responses: {
@@ -164,6 +169,6 @@ export const courseWritingRoutes = createOpenApiApp()
   .openapi(acceptRoute, async (c) => {
     const { courseId, lessonId } = c.req.valid('param')
     const { service } = await editorOf(c, courseId)
-    await service.accept(courseId, lessonId, c.req.valid('json').replace)
+    await service.accept(courseId, lessonId, c.req.valid('json'))
     return c.json({ done: true as const }, 200)
   })

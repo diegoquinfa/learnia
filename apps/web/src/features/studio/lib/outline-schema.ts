@@ -12,18 +12,13 @@ export const courseFormSchema = courseSchema.extend({
     z.object({
       title: titleSchema,
       lessons: z.array(
-        z
-          .object({
-            title: z.union([z.string().trim().length(0), titleSchema]),
-            objective: z
-              .string()
-              .trim()
-              .max(MAX_OBJECTIVE, { error: () => m.studio_error_too_long({ max: MAX_OBJECTIVE }) }),
-          })
-          .refine(({ title, objective }) => title !== '' || objective === '', {
-            path: ['title'],
-            error: () => m.studio_error_title_required(),
-          }),
+        z.object({
+          title: z.union([z.string().trim().length(0), titleSchema]),
+          objective: z
+            .string()
+            .trim()
+            .max(MAX_OBJECTIVE, { error: () => m.studio_error_too_long({ max: MAX_OBJECTIVE }) }),
+        }),
       ),
     }),
   ),

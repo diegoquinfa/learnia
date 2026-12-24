@@ -169,6 +169,50 @@ describe('course writing', () => {
     })
   })
 
+  it('publishes the version the author edited, never the original', async () => {
+    const { ids, send, read, work } = await setup(1)
+    await send('/writing', 'POST')
+    await work()
+    const lesson = `/lessons/${ids[0]}`
+    const body = { contentMarkdown: 'Edited' }
+    expect((await send(`${lesson}/draft/accept`, 'POST', body)).status).toBe(200)
+    expect(await read(lesson)).toMatchObject({
+      contentMarkdown: 'Edited',
+      quiz: { title: 'Check' },
+    })
+  })
+
+  it('adds one quiz when the same draft is accepted twice at once', async () => {
+    const { ids, send, read, work } = await setup(1)
+    await send('/writing', 'POST')
+    await work()
+    const lesson = `/lessons/${ids[0]}`
+    const accepted = await Promise.all([1, 2].map(() => send(`${lesson}/draft/accept`, 'POST')))
+    expect(accepted.map(({ status }) => status)).toContain(200)
+    const { quiz } = await read<{ quiz: { questions: unknown[] } }>(lesson)
+    expect(quiz.questions).toHaveLength(1)
+  })
+
+  it('ignores the step of a discarded draft that finishes after a new start', async () => {
+    const { ids, runs, send, read, status, env } = await setup(1)
+    await send('/writing', 'POST')
+    const [id, run] = [...runs][0]!
+    // The answer of the old run arrives once its draft is gone and another run holds the lesson.
+    const step = {
+      do: async (_name: string, _config: unknown, callback: () => Promise<boolean>) => callback(),
+    }
+    const old = globalThis.fetch
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      vi.stubGlobal('fetch', old)
+      await send(`/lessons/${ids[0]}/draft`, 'DELETE')
+      await send('/writing', 'POST')
+      return old(input, init)
+    })
+    await writeLessonDrafts(env, run.params, id, step)
+    expect(states(await status())).toEqual([['queued', false]])
+    expect(await read(`/lessons/${ids[0]}/draft`)).toMatchObject({ draft: { contentMarkdown: '' } })
+  })
+
   it('keeps the other lessons when one fails, and a lesson whose quiz fails', async () => {
     const { send, status, work, ids } = await setup(3)
     answer = (prompt) => {

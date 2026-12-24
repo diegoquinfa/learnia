@@ -145,7 +145,11 @@ it('publishes a written draft only when the author uses it and saves', async () 
 
   await act(async () => host.querySelector('form')!.requestSubmit())
   expect(calls).toEqual([
-    ['post', '/courses/c/lessons/l/draft/accept', { replace: true }],
+    [
+      'post',
+      '/courses/c/lessons/l/draft/accept',
+      { replace: true, contentMarkdown: 'Written by AI' },
+    ],
     [
       'patch',
       '/courses/c/lessons/l',
@@ -165,4 +169,34 @@ it('discards a written draft without touching the lesson', async () => {
   await click('Discard draft')
   expect(calls).toEqual([['delete', '/courses/c/lessons/l/draft']])
   expect(shown()).toEqual(['Saved title', 'Saved text'])
+})
+
+it('restores an edited draft over the original one, and still publishes it on save', async () => {
+  await mount(written)
+  await click('Replace content with draft')
+  const stored = JSON.parse(items.get(key)!)
+  stored.value.contentMarkdown = 'Edited by the author'
+  await act(async () => unmount())
+  items.set(key, JSON.stringify(stored))
+
+  await mount(written)
+  await click('Restore changes')
+  expect(host.querySelector('output')!.closest('[hidden]')).toBeNull()
+  expect(shown()).toEqual(['Saved title', 'Edited by the author'])
+  await act(async () => host.querySelector('form')!.requestSubmit())
+  expect(calls[0]).toEqual([
+    'post',
+    '/courses/c/lessons/l/draft/accept',
+    { replace: true, contentMarkdown: 'Edited by the author' },
+  ])
+})
+
+it('never hides unsaved text behind a draft that arrives later', async () => {
+  offerDraft()
+  await mount(written)
+  await click('Restore changes')
+  expect(host.querySelector('output')!.closest('[hidden]')).toBeNull()
+  expect(host.textContent).not.toContain('Replace content with draft')
+  await act(async () => host.querySelector('form')!.requestSubmit())
+  expect(calls.map(([method]) => method)).toEqual(['patch'])
 })

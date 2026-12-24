@@ -61,7 +61,6 @@ export function LessonForm({
   const ai = useAiDraft({ courseId, lessonId })
   /** The written draft is in the form: saving publishes it. */
   const [taken, setTaken] = useState(false)
-  const review = written?.status === 'ready' && !taken ? written : null
   const form = useAppForm({
     defaultValues: {
       title: lesson.title,
@@ -87,9 +86,12 @@ export function LessonForm({
           objective: value.objective.trim(),
         }
         if (taken) {
-          // Brings its quiz along. The text is replaced right after by the one in the form.
+          // Brings its quiz along, with the text as the author left it.
           await api
-            .post(`${draftPath(courseId, lessonId)}/accept`, { replace: true })
+            .post(`${draftPath(courseId, lessonId)}/accept`, {
+              replace: true,
+              contentMarkdown: clean.contentMarkdown,
+            })
             .catch((caught: unknown) => {
               // Someone else used or discarded it: the author still has the text to save.
               const isGone = caught instanceof ApiError && caught.code === 'LESSON_DRAFT_NOT_FOUND'
@@ -108,6 +110,9 @@ export function LessonForm({
   })
   const formDirty = useStore(form.store, (state) => !state.isDefaultValue)
   const content = useStore(form.store, (state) => state.values.contentMarkdown)
+  // Never over unsaved text: it would hide what the author is writing.
+  const review =
+    written?.status === 'ready' && !taken && content === lesson.contentMarkdown ? written : null
   const dirty = formDirty || ai.isLoading || ai.text !== ''
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
   const title = useStore(form.store, (state) => state.values.title)
@@ -116,6 +121,7 @@ export function LessonForm({
     lessonId,
     value: { title, contentMarkdown: content },
     saved: { title: lesson.title, contentMarkdown: lesson.contentMarkdown },
+    taken,
   })
 
   const locked = Boolean(draft.offer)
@@ -214,7 +220,8 @@ export function LessonForm({
             <div className="flex flex-wrap gap-3">
               <Button
                 onClick={() => {
-                  const { value } = draft.offer!
+                  const { value, taken: wasTaken } = draft.offer!
+                  setTaken(wasTaken === true)
                   form.setFieldValue('title', value.title)
                   form.setFieldValue('contentMarkdown', value.contentMarkdown)
                   draft.dismiss()

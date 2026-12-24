@@ -71,11 +71,15 @@ export function createCourseWritingService(env: ApiBindings) {
         .filter((lesson) => !lesson.hasContent && !taken.has(lesson.id))
         .map((lesson) => lesson.id)
 
+      // Every lesson is reserved before anything starts, so stopping meanwhile stops them all.
+      const runs: Array<{ runId: string; claimed: string[] }> = []
       for (let i = 0; i < lessonIds.length; i += LESSONS_PER_RUN) {
         const runId = crypto.randomUUID()
         const group = lessonIds.slice(i, i + LESSONS_PER_RUN)
         const claimed = await drafts.claim(runId, group, new Date())
-        if (claimed.length === 0) continue
+        if (claimed.length > 0) runs.push({ runId, claimed })
+      }
+      for (const { runId, claimed } of runs) {
         try {
           await writer.create({ id: runId, params: { userId, courseId, lessonIds: claimed } })
         } catch (error) {
@@ -105,7 +109,11 @@ export function createCourseWritingService(env: ApiBindings) {
     discard: drafts.discard,
 
     /** Turns a draft into the lesson learners read. A quiz that already exists stays. */
-    async accept(courseId: string, lessonId: string, replace: boolean) {
+    async accept(
+      courseId: string,
+      lessonId: string,
+      { replace, contentMarkdown }: { replace: boolean; contentMarkdown?: string },
+    ) {
       const [draft, detail] = await Promise.all([
         drafts.find(courseId, lessonId),
         courses.getLessonDetail(courseId, lessonId),
@@ -113,17 +121,16 @@ export function createCourseWritingService(env: ApiBindings) {
       if (!draft || !detail || draft.status !== 'ready') {
         throw new DomainError(ERROR_CODES.LESSON_DRAFT_NOT_FOUND, 404)
       }
-      if (detail.lesson.contentMarkdown.trim() && !replace) {
+      const text = contentMarkdown ?? draft.contentMarkdown
+      const now = new Date()
+      if (!(await drafts.publish(lessonId, text, replace, now))) {
         throw new DomainError(ERROR_CODES.LESSON_HAS_CONTENT, 409)
       }
-      // The text goes after the quiz and the draft is removed last, so a failure can be retried.
-      const now = new Date()
+      // The draft is removed last, so a failure in between can be retried.
       if (draft.quiz && !detail.quiz) {
         const id = `${draft.runId}:${lessonId}`
         await courses.upsertLessonQuiz({ courseId, lessonId, id, ...draft.quiz, now })
       }
-      const { contentMarkdown } = draft
-      await courses.updateLesson(courseId, lessonId, { contentMarkdown }, now)
       await drafts.discard(courseId, lessonId)
     },
   }
