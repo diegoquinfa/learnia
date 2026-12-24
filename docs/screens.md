@@ -13,6 +13,7 @@ What each route holds, built with the tokens, type scale and layout rules of [DE
 
 ## Courses (`/courses`)
 
+- Each program heading shows its description, up to three lines.
 - Under each program heading, the current course is a cover (7 of 12) and the others are bands beside it. A few bands stretch to the cover's height; many stay compact while the cover sticks.
 - The current course is the latest in progress, else the first with something left. A group with nothing left shows only bands, `✓` in place of the number.
 - Authors manage here: "New program", "Manage" beside the program label, a pencil on each course they can edit. Super admins also get "Other courses".
@@ -60,6 +61,12 @@ What each route holds, built with the tokens, type scale and layout rules of [DE
 - Modules and lessons are typed straight onto the line. Enter goes on to the next lesson, and lessons left blank are dropped on save.
 - With AI available and no content yet, a brief sits above the path. The outline appears on the line as it is written, one block per lesson on the poster, and lands in the same form: nothing is saved until "Create course". A title the author wrote is kept.
 
+## Program editor (`/programs/:programId/edit`)
+
+- The course editor one level up: a poster beside a path, made of courses instead of lessons.
+- **Poster:** title and description typed in place around the pile of its courses, one slice of each course's relief and color in study order. The slices slide to their new place when the order changes, and pointing at a course lights its slice.
+- **Path:** numbered courses with arrows and a `⋯` menu (on phones it also moves). The last stop adds a standalone course. Below: members, invites and delete.
+
 ## Quiz editor (`/courses/:courseId/lessons/:lessonId/quiz/edit`)
 
 - Every question on one page, drawn like the learner sees it: the prompt in `type-heading`, answers as bordered rows lettered A-F. The letter marks the correct answer and turns into a `correct` ✓.
@@ -79,6 +86,5 @@ What each route holds, built with the tokens, type scale and layout rules of [DE
 ## Management
 
 - **Setup & auth:** first-run super admin setup, sign-in, invite acceptance (instance, program or course invite; existing or new user), the MCP OAuth consent panel.
-- **Studio (`/studio/*`):** the program editor, reached from Courses.
 - **Admin (`/admin/*`):** instance settings (`registration_mode`, instance AI key), users, global invites.
 - **Settings:** profile, language, personal AI config (BYOK: the key shows back only as `••••` plus its provider), MCP connections.

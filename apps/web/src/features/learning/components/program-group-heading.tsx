@@ -6,11 +6,13 @@ import { Progress } from '#/shared/ui/feedback'
 export function ProgramGroupHeading({
   label,
   title,
+  description,
   manageId,
   progress,
 }: {
   label?: string | null
   title: string
+  description?: string | null
   /** Set when the user manages this program. */
   manageId?: string
   progress?: { value: number; max: number } | null
@@ -26,7 +28,7 @@ export function ProgramGroupHeading({
                 {' / '}
               </span>
               <Link
-                to="/studio/programs/$programId"
+                to="/programs/$programId/edit"
                 params={{ programId: manageId }}
                 aria-label={m.programs_manage({ title })}
                 className="-my-3 inline-block py-3 text-soft transition-colors hover:text-ink"
@@ -38,6 +40,11 @@ export function ProgramGroupHeading({
         </span>
       ) : null}
       <h2 className="type-heading-sm col-start-1 break-words max-md:col-span-2">{title}</h2>
+      {description ? (
+        <p className="col-span-2 line-clamp-3 max-w-prose text-sm text-soft md:row-start-3">
+          {description}
+        </p>
+      ) : null}
       {/* Phones keep it on the label's line. */}
       {progress ? (
         <Progress

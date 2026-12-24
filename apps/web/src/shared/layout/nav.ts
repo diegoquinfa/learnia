@@ -16,8 +16,8 @@ export function navItems(me: Me, pathname: string) {
     {
       link: linkOptions({
         to: '/courses',
-        // The editors under `/studio` belong to Courses.
-        'aria-current': pathname.startsWith('/studio/') ? 'page' : undefined,
+        // The program editor belongs to Courses.
+        'aria-current': pathname.startsWith('/programs/') ? 'page' : undefined,
       }),
       label: m.common_nav_courses(),
       icon: LibraryIcon,

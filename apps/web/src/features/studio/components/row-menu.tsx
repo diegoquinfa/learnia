@@ -9,9 +9,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '#/shared/ui/dropdown-menu'
+import { moveButtonId } from './move-buttons'
 import { TitleDialog } from './title-dialog'
 
-export const rowMenuId = (id: string) => `menu-${id}`
+const rowMenuId = (id: string) => `menu-${id}`
+
+/** Moving a row in the DOM drops focus; this gives it back. */
+export function focusMoved(id: string, step: -1 | 1) {
+  const arrow = document.getElementById(moveButtonId(id, step))
+  arrow?.focus()
+  // Phones hide the arrows and move from the menu.
+  if (document.activeElement !== arrow) document.getElementById(rowMenuId(id))?.focus()
+}
 
 /** Everything a row can do besides opening it. The arrows live here only on phones. */
 export function RowMenu({
@@ -29,7 +38,14 @@ export function RowMenu({
   isLast: boolean
   onMove: (step: -1 | 1) => void
   rename?: { title: string; onSubmit: (title: string) => Promise<unknown> }
-  remove: { description: string; confirm: string; onConfirm: () => Promise<unknown> }
+  /** `title` and `label` default to deleting the row. */
+  remove: {
+    label?: string
+    title?: string
+    description: string
+    confirm: string
+    onConfirm: () => Promise<unknown>
+  }
 }) {
   const [dialog, setDialog] = useState<'rename' | 'remove' | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -60,7 +76,7 @@ export function RowMenu({
           ) : null}
           <DropdownMenuItem onSelect={() => setDialog('remove')}>
             <Trash2Icon aria-hidden />
-            {m.studio_section_delete()}
+            {remove.label ?? m.studio_section_delete()}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -77,7 +93,11 @@ export function RowMenu({
         <ConfirmDialog
           {...dialogProps}
           destructive
-          copy={{ ...remove, title: m.studio_delete_named({ name }) }}
+          copy={{
+            title: remove.title ?? m.studio_delete_named({ name }),
+            description: remove.description,
+            confirm: remove.confirm,
+          }}
           onConfirm={remove.onConfirm}
         />
       ) : null}

@@ -63,7 +63,7 @@ function ProgramBlock({ program, courses }: { program: Program; courses: ListedC
         <h3 className="type-heading-sm min-w-0 break-words">{program.title}</h3>
         {program.canManage ? (
           <Button asChild variant="link" size="inline">
-            <Link to="/studio/programs/$programId" params={{ programId: program.id }}>
+            <Link to="/programs/$programId/edit" params={{ programId: program.id }}>
               {m.programs_manage({ title: program.title })}
             </Link>
           </Button>
