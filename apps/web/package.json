@@ -9,7 +9,7 @@
     "dev": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local --dir ../../packages/db/migrations && cf dev --port 3000",
     "generate-routes": "cf build",
     "build": "cf build",
-    "preview": "vite preview",
+    "preview": "vite build --mode development && vite preview",
     "deploy": "cf deploy",
     "cf-typegen": "cf workers types",
     "lint": "oxlint",

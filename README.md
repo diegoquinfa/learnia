@@ -20,7 +20,7 @@ Generate random secrets with:
 openssl rand -hex 32
 ```
 
-For local development, place these values in `apps/web/.dev.vars` or `apps/web/.env.local` (both are gitignored).
+For local development, place these values in `apps/web/.dev.vars` or `apps/web/.env.local` (both are gitignored). The dev server reports `BETTER_AUTH_TRUSTED_ORIGINS` as missing when it is not set: it is optional, so ignore it.
 
 ## Local Development
 
@@ -34,6 +34,8 @@ pnpm --filter @learnia/i18n build
 # 3. Apply D1 migrations locally and start the dev server (TanStack Start + Hono on Cloudflare Workers runtime, port 3000)
 pnpm --filter web dev
 ```
+
+Local data lives in `apps/web/.cloudflare/state`. Data from before the move to `cf`, in `apps/web/.wrangler/state`, is not read.
 
 ### First-Run Setup
 
@@ -60,7 +62,7 @@ pnpm --filter web exec cf d1 create --name learnia-db
 # 3. Apply D1 migrations to the remote database
 pnpm --filter web exec cf d1 migrations apply <DATABASE_ID> --dir ../../packages/db/migrations
 
-# 4. Write the required secrets, one NAME=value per line, in apps/web/.env.production.local (gitignored)
+# 4. Write the required secrets, and any optional one, one NAME=value per line, in apps/web/.env.production.local (gitignored)
 
 # 5. Build i18n catalogs and deploy the single Worker with its secrets
 pnpm --filter @learnia/i18n build

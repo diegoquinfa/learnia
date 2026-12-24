@@ -23,6 +23,8 @@ export default defineConfig(({ mode }) => ({
       BETTER_AUTH_URL: bindings.secret(),
       BETTER_AUTH_SECRET: bindings.secret(),
       ENCRYPTION_SECRET: bindings.secret(),
+      // Optional, but local env files are only read for declared names. A deploy does not need it.
+      BETTER_AUTH_TRUSTED_ORIGINS: mode !== 'production' && bindings.secret(),
     },
     exports: { CourseWriter: exports.workflow({ name: writer }) },
     observability: { enabled: true },
