@@ -97,7 +97,7 @@ function LessonEditorPage({ courseId, lessonId }: { courseId: string; lessonId: 
         }
       />
       <Section title={m.common_lesson()}>
-        <LessonForm {...shared} onDirtyChange={setLessonDirty} />
+        <LessonForm {...shared} userId={me.user.id} onDirtyChange={setLessonDirty} />
       </Section>
       <Section title={m.common_quiz()}>
         <QuizForm {...shared} onDirtyChange={setQuizDirty} />

@@ -16,11 +16,17 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
+    "@codemirror/language": "6.13.1",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/view": "6.44.4",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
     "@learnia/api": "workspace:*",
     "@learnia/domain": "workspace:*",
     "@learnia/i18n": "workspace:*",
+    "@lezer/highlight": "1.2.5",
+    "@milkdown/crepe": "7.26.1",
+    "@milkdown/kit": "7.26.1",
     "@modelcontextprotocol/sdk": "^1.27.1",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/ai": "1.11.0",
@@ -71,6 +77,7 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.1",
     "babel-plugin-react-compiler": "^1.0.0",
+    "jsdom": "^31.3.0",
     "typescript": "^5.8.3",
     "vite": "^8.0.0",
     "wrangler": "^4.110.0"
