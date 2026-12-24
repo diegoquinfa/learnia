@@ -1,0 +1,22 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "writer_goal": "¿Qué sabrán hacer al terminar?",
+  "writer_goal_label": "Objetivo",
+  "writer_level": "Nivel",
+  "writer_level_any": "Según la descripción",
+  "writer_level_beginner": "Principiante",
+  "writer_level_intermediate": "Intermedio",
+  "writer_level_advanced": "Avanzado",
+  "writer_size": "Tamaño",
+  "writer_size_short": "Corto: de 4 a 8 lecciones",
+  "writer_size_medium": "Medio: de 9 a 18 lecciones",
+  "writer_size_long": "Largo: de 20 a 40 lecciones",
+  "writer_objective": "Objetivo de la lección",
+  "writer_objective_of": "Objetivo de la lección {number}",
+  "writer_objective_hint": "Qué sabrá hacer quien la estudie. Solo lo ven los editores: guía a la IA.",
+  "writer_refine": "Cambiar el esquema con IA",
+  "writer_refine_hint": "Por ejemplo: \"más práctica en el módulo 2\" o \"une las dos primeras lecciones\". Lo demás se queda como está.",
+  "writer_refine_submit": "Aplicar cambios",
+  "writer_refine_busy": "Cambiando el esquema. El actual se conserva hasta que termine.",
+  "writer_refine_undo": "Deshacer los cambios de la IA"
+}

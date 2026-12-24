@@ -56,6 +56,7 @@ function EditPage({ courseId, lessonId }: { courseId: string; lessonId: string }
         hasAi={me.capabilities.hasInAppAi}
         context={{
           courseTitle: outline.course.title,
+          brief: outline.brief,
           outline: outline.modules,
           lessonTitle: lesson.title,
         }}

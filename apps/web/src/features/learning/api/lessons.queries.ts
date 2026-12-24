@@ -15,6 +15,8 @@ export type QuizQuestion = {
 export type Lesson = {
   id: string
   title: string
+  /** Only sent to owners and editors, like the rest of what guides the AI. */
+  objective?: string
   contentMarkdown: string
   quiz: { id: string; title: string; questions: QuizQuestion[] } | null
 }

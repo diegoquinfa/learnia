@@ -1,10 +1,6 @@
 import { createRoute } from '@hono/zod-openapi'
-import { canInviteToCourse, DomainError, ERROR_CODES } from '@learnia/domain'
-import {
-  apiErrorSchema,
-  createOpenApiApp,
-  jsonContent,
-} from '../../../shared/openapi'
+import { canEditCourse, canInviteToCourse, DomainError, ERROR_CODES } from '@learnia/domain'
+import { apiErrorSchema, createOpenApiApp, jsonContent } from '../../../shared/openapi'
 import { requireAuth } from '../../auth/presentation/auth.middleware'
 import {
   assertCanCreateCourse,
@@ -120,6 +116,7 @@ export const courseRoutes = createOpenApiApp()
       userId: authUser.id,
       now: new Date(),
     })
+    if (body.brief) await repo.setBrief(course.id, body.brief, new Date())
 
     return c.json(
       {
@@ -174,6 +171,8 @@ export const courseRoutes = createOpenApiApp()
     if (!outline) {
       throw new DomainError(ERROR_CODES.COURSE_NOT_FOUND, 404)
     }
+    const canEdit =
+      authUser.instanceRole === 'super_admin' || (courseRole !== null && canEditCourse(courseRole))
 
     const canInvite =
       authUser.instanceRole === 'super_admin' ||
@@ -193,6 +192,7 @@ export const courseRoutes = createOpenApiApp()
         myRole: courseRole,
         canInvite,
         viaProgram: membership?.viaProgram ?? false,
+        ...(canEdit ? { brief: await repo.getBrief(courseId) } : {}),
         modules: outline.modules.map((mod) => ({
           id: mod.id,
           courseId: mod.courseId,
@@ -203,6 +203,7 @@ export const courseRoutes = createOpenApiApp()
             moduleId: lesson.moduleId,
             title: lesson.title,
             position: lesson.position,
+            ...(canEdit ? { objective: lesson.objective, hasContent: lesson.hasContent } : {}),
             quiz: lesson.quiz,
           })),
         })),
@@ -217,15 +218,16 @@ export const courseRoutes = createOpenApiApp()
     }
 
     const { courseId } = c.req.valid('param')
-    const body = c.req.valid('json')
+    const { brief, ...patch } = c.req.valid('json')
     const repo = createCourseRepository(c.env.DB)
     const courseRole = await repo.getCourseRole(courseId, authUser.id)
     assertCanEditCourse({ actorRole: authUser.instanceRole, courseRole })
 
-    const updated = await repo.updateCourse(courseId, body, new Date())
+    const updated = await repo.updateCourse(courseId, patch, new Date())
     if (!updated) {
       throw new DomainError(ERROR_CODES.COURSE_NOT_FOUND, 404)
     }
+    if (brief !== undefined) await repo.setBrief(courseId, brief, new Date())
 
     return c.json(
       {

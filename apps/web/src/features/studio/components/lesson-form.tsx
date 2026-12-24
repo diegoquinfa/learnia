@@ -1,3 +1,4 @@
+import { lessonPrompt, MAX_OBJECTIVE, parseLessonDraft, type LessonContext } from '@learnia/domain'
 import { m } from '@learnia/i18n/messages'
 import { useStore } from '@tanstack/react-form'
 import { useEffect, useEffectEvent, useId, useState, type ReactNode } from 'react'
@@ -13,7 +14,6 @@ import { useRefresh } from '../api/courses.queries'
 import type { Lesson } from '#/features/learning/api/lessons.queries'
 import { useAiDraft } from '../hooks/use-ai-draft'
 import { useLessonDraft } from '../hooks/use-lesson-draft'
-import { lessonPrompt, parseLessonDraft, type LessonContext } from '../lib/ai-draft'
 import { titleSchema } from '../lib/schemas'
 import { inPlaceClass, titleArea } from '../lib/title-area'
 import { AiDraftBox } from './ai-draft-box'
@@ -53,17 +53,29 @@ export function LessonForm({
   const [saved, setSaved] = useState(false)
   const ai = useAiDraft({ courseId, lessonId })
   const form = useAppForm({
-    defaultValues: { title: lesson.title, contentMarkdown: lesson.contentMarkdown },
+    defaultValues: {
+      title: lesson.title,
+      objective: lesson.objective ?? '',
+      contentMarkdown: lesson.contentMarkdown,
+    },
     validationLogic: submitThenChange,
     validators: {
-      onDynamic: z.object({ title: titleSchema, contentMarkdown: z.string() }),
+      onDynamic: z.object({
+        title: titleSchema,
+        objective: z.string(),
+        contentMarkdown: z.string(),
+      }),
     },
     onSubmitInvalid: () => focusInvalid(document.getElementById(formId)),
     onSubmit: async ({ value }) => {
       setError(undefined)
       setSaved(false)
       try {
-        const clean = { ...value, title: value.title.trim() }
+        const clean = {
+          ...value,
+          title: value.title.trim(),
+          objective: value.objective.trim(),
+        }
         await api.patch(`/courses/${courseId}/lessons/${lessonId}`, clean)
         await refresh()
         form.reset(clean)
@@ -115,16 +127,34 @@ export function LessonForm({
           error={error ? <InlineError error={error} /> : null}
           ai={
             hasAi ? (
-              <AiDraftBox
-                ai={ai}
-                generateLabel={m.studio_ai_lesson()}
-                readable
-                useLabel={content.trim() ? m.studio_ai_replace_content() : m.studio_ai_use()}
-                onGenerate={(instructions) =>
-                  ai.generate(lessonPrompt({ ...context, instructions }))
-                }
-                onUse={() => form.setFieldValue('contentMarkdown', parseLessonDraft(ai.text))}
-              />
+              <>
+                <form.AppField name="objective">
+                  {(field) => (
+                    <field.TextareaField
+                      label={m.writer_objective()}
+                      hint={m.writer_objective_hint()}
+                      maxLength={MAX_OBJECTIVE}
+                      className="min-h-0"
+                    />
+                  )}
+                </form.AppField>
+                <AiDraftBox
+                  ai={ai}
+                  generateLabel={m.studio_ai_lesson()}
+                  readable
+                  useLabel={content.trim() ? m.studio_ai_replace_content() : m.studio_ai_use()}
+                  onGenerate={(instructions) =>
+                    ai.generate(
+                      lessonPrompt({
+                        ...context,
+                        objective: form.getFieldValue('objective'),
+                        instructions,
+                      }),
+                    )
+                  }
+                  onUse={() => form.setFieldValue('contentMarkdown', parseLessonDraft(ai.text))}
+                />
+              </>
             ) : (
               <AiUnavailable />
             )

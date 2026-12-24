@@ -1,3 +1,16 @@
+export {
+  DRAFT_ONLY,
+  MAX_BRIEF,
+  MAX_OBJECTIVE,
+  lessonPrompt,
+  outlineText,
+  parseJsonDraft,
+  parseLessonDraft,
+  parseQuizDraft,
+  quizPrompt,
+  type LessonContext,
+  type QuizDraft,
+} from './course-writing'
 export { DomainError, ERROR_CODES, type ErrorCode, type ErrorParams } from './errors'
 export {
   SPACED_INTERVAL_DAYS,

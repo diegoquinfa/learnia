@@ -1,0 +1,31 @@
+# AI Course Writer
+
+Objective: let the AI write a whole course in the background, from a real brief, with the author reviewing drafts at the end | Branch: `feat/ai-course-writer` (from `develop` 642836d) | Runner: `pnpm test`, `pnpm check-types`, `pnpm lint`, `pnpm build`
+Delivery: ask-on-risk, local commits only. Forecast ~1,600 authored lines.
+
+## Specs
+
+- S1: the brief asks for "nivel, objetivo y tamaño", each lesson gets an editable objective, everything is saved and used "en cada prompt" (outline, lesson, quiz).
+- S2: "Refinar el índice con instrucciones, completo o por módulo", without losing work.
+- S3: "la IA escribe todo en segundo plano y tú revisas al final". One step per lesson and one per quiz, with retries: "si falla una, no se pierde el resto".
+- S4: "Lecciones en borrador, invisibles para los alumnos hasta que las publiques. Las actuales quedarían publicadas."
+- S5: "Progreso guardado en la base de datos: puedes cerrar la pestaña y volver."
+- S6: "Aviso antes de empezar": about two AI requests per lesson, paid by the owner of the key.
+- S7: "Sin Paid: la creación manual y lección por lección seguiría como hoy." The user measures the Free plan afterwards, so a run killed by the platform must end as failed, never as pending forever.
+
+Assumptions: drafts live in their own table, so no learner query changes; the API key is resolved inside each step and never enters the workflow payload.
+
+## Tasks
+
+- [x] T1 (S1): brief and lesson objectives, stored and used in every prompt - inline
+- [x] T2 (S2): refine the outline - inline
+- [ ] T3 (S3, S4, S5, S7): background writer, drafts table, routes and Workflow binding - inline, risk items 1, 4, 5
+- [ ] T4 (S3-S6): progress, review and publish in the editors - inline
+- [ ] T5: docs, browser check with a simulated provider, independent verification
+
+## Log
+
+- L1 (2026-12-24): "toma como base develop actualizada. Quiero que me ayudes a revisar ahora mismo el flujo de creacion de los cursos con IA, siento que es muy basico."
+- L2 (2026-12-24): offered A (guided) or B (automatic, in the background, reviewed at the end): "La B, investiga que tanto se podria hacer con el plan free de cloudflare? Como es publico el proyecto, esperaba que pudiera desplegarse gratis, pero si esta funcion requiere plan paid, no tengo problema"
+- L3 (2026-12-24): asked whether to require Paid and start: "Implementala, luego medimos si funciona o no en plan free"
+- T1, T2 (2026-12-24): RED was 3 of 3 failing in `course-brief.routes.test.ts` (the objective reached students); GREEN 655 tests, types and lint. MCP and the tutor pick fields by name, so neither exposes the objective. The outline can be refined before the course is created; "por módulo" is covered by naming the module in the instruction.

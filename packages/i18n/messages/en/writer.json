@@ -1,0 +1,22 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "writer_goal": "What will they be able to do at the end?",
+  "writer_goal_label": "Goal",
+  "writer_level": "Level",
+  "writer_level_any": "As described above",
+  "writer_level_beginner": "Beginner",
+  "writer_level_intermediate": "Intermediate",
+  "writer_level_advanced": "Advanced",
+  "writer_size": "Size",
+  "writer_size_short": "Short: 4 to 8 lessons",
+  "writer_size_medium": "Medium: 9 to 18 lessons",
+  "writer_size_long": "Long: 20 to 40 lessons",
+  "writer_objective": "Lesson objective",
+  "writer_objective_of": "Objective of lesson {number}",
+  "writer_objective_hint": "What the learner can do after it. Only editors see it: it guides the AI.",
+  "writer_refine": "Change the outline with AI",
+  "writer_refine_hint": "For example: \"more practice in module 2\" or \"merge the first two lessons\". The rest stays as it is.",
+  "writer_refine_submit": "Apply changes",
+  "writer_refine_busy": "Changing the outline. The current one stays until it is ready.",
+  "writer_refine_undo": "Undo AI changes"
+}

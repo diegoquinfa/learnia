@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi'
-import { courseCoverColorSchema, courseRoleSchema } from '@learnia/domain'
+import { courseCoverColorSchema, courseRoleSchema, MAX_BRIEF, MAX_OBJECTIVE } from '@learnia/domain'
 
 export const courseIdParamSchema = z.object({
   courseId: z.string().min(1),
@@ -20,6 +20,8 @@ export const createCourseBodySchema = z
     title: z.string().trim().min(1).max(200),
     description: z.string().max(2000).default(''),
     coverColor: courseCoverColorSchema.optional(),
+    /** What the course is about, for the AI. Only editors can read it. */
+    brief: z.string().trim().max(MAX_BRIEF).optional(),
   })
   .openapi('CreateCourseInput')
 
@@ -28,6 +30,7 @@ export const updateCourseBodySchema = z
     title: z.string().trim().min(1).max(200).optional(),
     description: z.string().max(2000).optional(),
     coverColor: courseCoverColorSchema.optional(),
+    brief: z.string().trim().max(MAX_BRIEF).optional(),
   })
   .openapi('UpdateCourseInput')
 
@@ -79,6 +82,10 @@ export const lessonOutlineItemSchema = z
     moduleId: z.string(),
     title: z.string(),
     position: z.number().int(),
+    /** Editors only. */
+    objective: z.string().optional(),
+    /** Editors only. */
+    hasContent: z.boolean().optional(),
     quiz: quizSummarySchema.nullable(),
   })
   .openapi('LessonOutlineItem')
@@ -99,6 +106,8 @@ export const courseOutlineResponseSchema = z
     myRole: courseRoleSchema.nullable(),
     canInvite: z.boolean(),
     viaProgram: z.boolean(),
+    /** Editors only. */
+    brief: z.string().optional(),
     modules: z.array(moduleOutlineItemSchema),
   })
   .openapi('CourseOutlineResponse')
@@ -130,6 +139,7 @@ export const moduleResponseSchema = z
 export const createLessonBodySchema = z
   .object({
     title: z.string().trim().min(1).max(200),
+    objective: z.string().trim().max(MAX_OBJECTIVE).default(''),
     contentMarkdown: z.string().default(''),
     position: z.number().int().min(0).default(0),
   })
@@ -138,6 +148,7 @@ export const createLessonBodySchema = z
 export const updateLessonBodySchema = z
   .object({
     title: z.string().trim().min(1).max(200).optional(),
+    objective: z.string().trim().max(MAX_OBJECTIVE).optional(),
     contentMarkdown: z.string().optional(),
     position: z.number().int().min(0).optional(),
   })
@@ -185,6 +196,8 @@ export const lessonDetailResponseSchema = z
     id: z.string(),
     moduleId: z.string(),
     title: z.string(),
+    /** Editors only. */
+    objective: z.string().optional(),
     contentMarkdown: z.string(),
     position: z.number().int(),
     createdAt: z.string(),

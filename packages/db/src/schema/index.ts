@@ -11,6 +11,7 @@ import {
 
 export * from './adapt.schema'
 export * from './auth.schema'
+export * from './course-writing.schema'
 export * from './memory.schema'
 export * from './oauth.schema'
 
@@ -90,6 +91,8 @@ export const lessons = sqliteTable('lessons', {
     .notNull()
     .references(() => modules.id, { onDelete: 'cascade' }),
   title: text('title').notNull(),
+  /** What the learner can do after it. Written for the AI, so only editors see it. */
+  objective: text('objective').notNull().default(''),
   contentMarkdown: text('content_markdown').notNull().default(''),
   position: integer('position').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
