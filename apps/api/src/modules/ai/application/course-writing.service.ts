@@ -106,19 +106,24 @@ export function createCourseWritingService(env: ApiBindings) {
     },
 
     find: drafts.find,
-    discard: drafts.discard,
+    discard: (courseId: string, lessonId: string) => drafts.discard(courseId, lessonId),
 
     /** Turns a draft into the lesson learners read. A quiz that already exists stays. */
     async accept(
       courseId: string,
       lessonId: string,
-      { replace, contentMarkdown }: { replace: boolean; contentMarkdown?: string },
+      {
+        runId,
+        replace,
+        contentMarkdown,
+      }: { runId?: string; replace: boolean; contentMarkdown?: string },
     ) {
       const [draft, detail] = await Promise.all([
         drafts.find(courseId, lessonId),
         courses.getLessonDetail(courseId, lessonId),
       ])
-      if (!draft || !detail || draft.status !== 'ready') {
+      const isOther = runId !== undefined && draft?.runId !== runId
+      if (!draft || !detail || draft.status !== 'ready' || isOther) {
         throw new DomainError(ERROR_CODES.LESSON_DRAFT_NOT_FOUND, 404)
       }
       const text = contentMarkdown ?? draft.contentMarkdown
@@ -131,7 +136,7 @@ export function createCourseWritingService(env: ApiBindings) {
         const id = `${draft.runId}:${lessonId}`
         await courses.upsertLessonQuiz({ courseId, lessonId, id, ...draft.quiz, now })
       }
-      await drafts.discard(courseId, lessonId)
+      await drafts.discard(courseId, lessonId, draft.runId)
     },
   }
 }

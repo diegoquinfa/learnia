@@ -123,10 +123,12 @@ export function createLessonDraftRepository(binding: D1Binding) {
       return rows.length > 0
     },
 
-    async discard(courseId: string, lessonId: string): Promise<void> {
+    /** With a run, only the draft of that run. */
+    async discard(courseId: string, lessonId: string, runId?: string): Promise<void> {
+      const ofDraft = runId ? eq(lessonDrafts.runId, runId) : undefined
       await db
         .delete(lessonDrafts)
-        .where(and(eq(lessonDrafts.lessonId, lessonId), ofCourse(courseId)))
+        .where(and(eq(lessonDrafts.lessonId, lessonId), ofCourse(courseId), ofDraft))
     },
   }
 }

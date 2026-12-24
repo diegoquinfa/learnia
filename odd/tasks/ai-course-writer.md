@@ -35,4 +35,5 @@ Assumptions: drafts live in their own table, so no learner query changes; the AP
 - Independent verification (2026-12-24, e1db60c): S1-S7 met except three defects, each reproduced and fixed with a test: restored edits of a draft were hidden behind the original (B1), MCP `upsert_lesson` dropped `objective` (B2), a failed lesson stayed "Failed" after being written by hand (B3). Also fixed: publishing sent the raw text before the edited one, accepting could race with a save, Stop during the start of a long course, bulk publish stopping at the first settled lesson, and blank lessons with an objective. 676 tests.
 - Size (S1) only shapes the outline, so it is not stored: later prompts get the outline itself.
 - Open: a run paused by hand in the Cloudflare dashboard stays pending until Stop.
-- Recheck (187a5c4): B1-B3 fixed. Known edge left open: text restored from a discarded draft can publish the quiz of a newer draft of the same lesson.
+- Recheck (187a5c4): B1-B3 fixed.
+- Native review of 567a8a9..717c511 (2026-12-24; the whole branch exceeds the reviewer context): two defects corroborated and fixed with tests. Text restored from a discarded draft published the quiz of a newer one, so accepting now names the draft (`runId`). The brief field kept an old text after another editor saved and could overwrite it.

@@ -13,6 +13,8 @@ export type Writing = {
 }
 
 export type LessonDraft = {
+  /** Tells this draft from a later one of the same lesson. */
+  runId: string
   status: DraftStatus
   contentMarkdown: string
   quiz: QuizDraft | null

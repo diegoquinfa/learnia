@@ -182,6 +182,25 @@ describe('course writing', () => {
     })
   })
 
+  it('never publishes a draft other than the one the author read', async () => {
+    const { ids, send, read, work } = await setup(1)
+    const lesson = `/lessons/${ids[0]}`
+    const write = async () => {
+      await send('/writing', 'POST')
+      await work()
+      return (await read<{ draft: { runId: string } }>(`${lesson}/draft`)).draft.runId
+    }
+    const first = await write()
+    await send(`${lesson}/draft`, 'DELETE')
+    const second = await write()
+
+    const accept = (runId: string) => send(`${lesson}/draft/accept`, 'POST', { runId })
+    expect((await accept(first)).status).toBe(404)
+    expect(await read(lesson)).toMatchObject({ contentMarkdown: '', quiz: null })
+    expect((await accept(second)).status).toBe(200)
+    expect(await read(lesson)).toMatchObject({ quiz: { title: 'Check' } })
+  })
+
   it('adds one quiz when the same draft is accepted twice at once', async () => {
     const { ids, send, read, work } = await setup(1)
     await send('/writing', 'POST')

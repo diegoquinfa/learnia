@@ -13,7 +13,7 @@ export function useLessonDraft({
   lessonId: string
   value: LessonText
   saved: LessonText
-  taken: boolean
+  taken: string | null
 }) {
   const key = draftKey(userId, lessonId)
   const [offer, setOffer] = useState<ReturnType<typeof readDraft> | undefined>()

@@ -4,8 +4,8 @@ const lessonText = z.object({ title: z.string(), contentMarkdown: z.string() })
 const draftSchema = z.object({
   value: lessonText,
   base: lessonText,
-  /** The text comes from the draft the AI left in the course: saving publishes it. */
-  taken: z.boolean().optional(),
+  /** The AI draft of the course the text comes from: saving publishes it. */
+  taken: z.string().nullish(),
 })
 
 export type LessonText = z.infer<typeof lessonText>

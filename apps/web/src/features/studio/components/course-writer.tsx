@@ -31,7 +31,9 @@ export function CourseWriter({
   const queryClient = useQueryClient()
   const refresh = useRefresh()
   const { data } = useQuery(writingQuery(courseId))
-  const [text, setText] = useState(brief)
+  /** What the author is typing. Without it, the field follows the saved brief. */
+  const [edited, setEdited] = useState<string | null>(null)
+  const text = edited ?? brief
   const show = (next: Writing) => {
     // The drafts of its lessons share the prefix: one read a moment ago may say there is none.
     queryClient.removeQueries({ queryKey: studioKeys.writing(courseId), type: 'inactive' })
@@ -42,6 +44,7 @@ export function CourseWriter({
     mutationFn: async () => {
       await api.patch(`/courses/${courseId}`, { brief: text })
       await refresh()
+      setEdited((now) => (now === text ? null : now))
     },
   })
   const stop = useMutation({
@@ -79,7 +82,7 @@ export function CourseWriter({
                   className="min-h-24"
                   maxLength={MAX_BRIEF}
                   value={text}
-                  onChange={(event) => setText(event.target.value)}
+                  onChange={({ target }) => setEdited(target.value === brief ? null : target.value)}
                 />
               )}
             </Field>

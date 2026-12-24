@@ -13,7 +13,7 @@ How the AI writes a whole course while the author does something else. Screens: 
 
 1. `POST /api/courses/:courseId/writing` reserves each empty lesson with a row in `lesson_drafts` and starts one Workflow instance (`COURSE_WRITER`) per group of 8. The Workflow receives IDs, never an API key.
 2. [`writeLessonDrafts`](../apps/api/src/modules/ai/application/write-lesson-drafts.ts) runs one step per lesson and one per quiz. Each step reads the key of whoever started it.
-3. The author reviews the draft in the lesson editor, or publishes them from the course editor. `POST .../lessons/:lessonId/draft/accept` turns a draft into the lesson. It answers `409` if the lesson already has a text, unless `replace` is true, and never replaces a quiz.
+3. The author reviews the draft in the lesson editor, or publishes them from the course editor. `POST .../lessons/:lessonId/draft/accept` turns a draft into the lesson. It answers `409` if the lesson already has a text, unless `replace` is true, `404` if `runId` names a draft that is no longer there, and never replaces a quiz.
 
 Learners never read `lesson_drafts`: no learner query touches it.
 

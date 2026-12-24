@@ -25,6 +25,7 @@ const lessonDraftSchema = z
   .object({
     draft: z
       .object({
+        runId: z.string(),
         status: statusSchema,
         contentMarkdown: z.string(),
         quiz: z
@@ -104,6 +105,8 @@ const acceptRoute = createRoute({
     params: lessonIdParamSchema,
     body: jsonContent(
       z.object({
+        /** The draft the author read: another one of the same lesson is not published. */
+        runId: z.string().optional(),
         /** Whether it may replace the text the lesson already has. */
         replace: z.boolean().default(false),
         /** The text as the author edited it, instead of the one the AI wrote. */
@@ -152,6 +155,7 @@ export const courseWritingRoutes = createOpenApiApp()
     return c.json(
       {
         draft: found && {
+          runId: found.runId,
           status: found.status,
           contentMarkdown: found.contentMarkdown,
           quiz: found.quiz,

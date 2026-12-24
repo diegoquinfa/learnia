@@ -130,6 +130,7 @@ it('opens the lesson when the browser denies storage', async () => {
 })
 
 const written: LessonDraft = {
+  runId: 'run-a',
   status: 'ready',
   contentMarkdown: 'Written by AI',
   quiz: { title: 'Quiz', questions: [] },
@@ -148,7 +149,7 @@ it('publishes a written draft only when the author uses it and saves', async () 
     [
       'post',
       '/courses/c/lessons/l/draft/accept',
-      { replace: true, contentMarkdown: 'Written by AI' },
+      { runId: 'run-a', replace: true, contentMarkdown: 'Written by AI' },
     ],
     [
       'patch',
@@ -179,7 +180,8 @@ it('restores an edited draft over the original one, and still publishes it on sa
   await act(async () => unmount())
   items.set(key, JSON.stringify(stored))
 
-  await mount(written)
+  // Discarded and written again meanwhile: the text still belongs to the first draft.
+  await mount({ ...written, runId: 'run-b' })
   await click('Restore changes')
   expect(host.querySelector('output')!.closest('[hidden]')).toBeNull()
   expect(shown()).toEqual(['Saved title', 'Edited by the author'])
@@ -187,7 +189,7 @@ it('restores an edited draft over the original one, and still publishes it on sa
   expect(calls[0]).toEqual([
     'post',
     '/courses/c/lessons/l/draft/accept',
-    { replace: true, contentMarkdown: 'Edited by the author' },
+    { runId: 'run-a', replace: true, contentMarkdown: 'Edited by the author' },
   ])
 })
 

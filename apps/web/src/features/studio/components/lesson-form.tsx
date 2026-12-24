@@ -59,8 +59,8 @@ export function LessonForm({
   const [error, setError] = useState<unknown>()
   const [saved, setSaved] = useState(false)
   const ai = useAiDraft({ courseId, lessonId })
-  /** The written draft is in the form: saving publishes it. */
-  const [taken, setTaken] = useState(false)
+  /** The run of the written draft that is in the form: saving publishes it. */
+  const [taken, setTaken] = useState<string | null>(null)
   const form = useAppForm({
     defaultValues: {
       title: lesson.title,
@@ -89,17 +89,18 @@ export function LessonForm({
           // Brings its quiz along, with the text as the author left it.
           await api
             .post(`${draftPath(courseId, lessonId)}/accept`, {
+              runId: taken,
               replace: true,
               contentMarkdown: clean.contentMarkdown,
             })
             .catch((caught: unknown) => {
-              // Someone else used or discarded it: the author still has the text to save.
+              // Someone else used, discarded or rewrote it: the author still has the text to save.
               const isGone = caught instanceof ApiError && caught.code === 'LESSON_DRAFT_NOT_FOUND'
               if (!isGone) throw caught
             })
         }
         await api.patch(`/courses/${courseId}/lessons/${lessonId}`, clean)
-        setTaken(false)
+        setTaken(null)
         await refresh()
         form.reset(clean)
         setSaved(true)
@@ -160,7 +161,7 @@ export function LessonForm({
                 replaces={content.trim() !== ''}
                 onUse={() => {
                   form.setFieldValue('contentMarkdown', review.contentMarkdown)
-                  setTaken(true)
+                  setTaken(review.runId)
                 }}
                 onDiscard={async () => {
                   await api.delete(draftPath(courseId, lessonId))
@@ -221,7 +222,7 @@ export function LessonForm({
               <Button
                 onClick={() => {
                   const { value, taken: wasTaken } = draft.offer!
-                  setTaken(wasTaken === true)
+                  setTaken(wasTaken ?? null)
                   form.setFieldValue('title', value.title)
                   form.setFieldValue('contentMarkdown', value.contentMarkdown)
                   draft.dismiss()
