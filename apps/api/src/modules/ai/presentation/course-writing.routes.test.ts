@@ -8,13 +8,18 @@ const QUIZ = JSON.stringify({
   questions: [{ prompt: 'Which?', options: ['a', 'b'], correctIndex: 1, explanation: 'Because' }],
 })
 
+const NO_EDITS = '{"edits":[]}'
+
 /** What the fake model answers to each prompt. */
 let answer: (prompt: string) => string | Response
 let prompts: string[]
 
 beforeEach(() => {
   prompts = []
-  answer = (prompt) => (prompt.startsWith('Write a quiz') ? QUIZ : '## Written by AI')
+  answer = (prompt) => {
+    if (prompt.startsWith('Review')) return NO_EDITS
+    return prompt.startsWith('Write a quiz') ? QUIZ : '## Written by AI'
+  }
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const { messages } = (await new Request(input, init).json()) as {
       messages: Array<{ role: string; content: string }>
@@ -120,10 +125,11 @@ describe('course writing', () => {
       ['ready', true],
       ['ready', true],
     ])
-    expect(prompts).toHaveLength(4)
+    expect(prompts).toHaveLength(6)
     expect(prompts[0]).toContain('For nurses')
     expect(prompts[0]).toContain('Objective: Reach 0')
-    expect(prompts[1]).toContain('## Written by AI')
+    expect(prompts[1]).toMatch(/^Review[^]*For nurses[^]*## Written by AI/)
+    expect(prompts[2]).toMatch(/^Write a quiz[^]*## Written by AI/)
 
     const seen = JSON.stringify([
       await read('', studentCookie),
@@ -131,6 +137,36 @@ describe('course writing', () => {
     ])
     expect(seen).not.toContain('Written by AI')
     expect(seen).not.toContain('Which?')
+  })
+
+  it('corrects each lesson before writing its quiz', async () => {
+    const { ids, send, read, work } = await setup(1)
+    answer = (prompt) => {
+      if (prompt.startsWith('Write a quiz')) return QUIZ
+      if (!prompt.startsWith('Review')) return '2 + 2 = 5\n\n## Recap'
+      return JSON.stringify({ edits: [{ problem: 'Wrong sum', find: '= 5', replace: '= 4' }] })
+    }
+    await send('/writing', 'POST')
+    await work()
+    expect(await read(`/lessons/${ids[0]}/draft`)).toMatchObject({
+      draft: {
+        status: 'ready',
+        contentMarkdown: '2 + 2 = 4\n\n## Recap',
+        quiz: { title: 'Check' },
+      },
+    })
+    expect(prompts.at(-1)).toContain('2 + 2 = 4')
+  })
+
+  it('still writes the quiz when the review fails', async () => {
+    const { ids, send, read, work } = await setup(1)
+    const reply = answer
+    answer = (prompt) => (prompt.startsWith('Review') ? 'Looks good' : reply(prompt))
+    await send('/writing', 'POST')
+    await work()
+    expect(await read(`/lessons/${ids[0]}/draft`)).toMatchObject({
+      draft: { status: 'ready', contentMarkdown: '## Written by AI', quiz: { title: 'Check' } },
+    })
   })
 
   it('publishes a draft with its quiz when the author accepts it', async () => {
@@ -236,6 +272,7 @@ describe('course writing', () => {
     const { send, status, work, ids } = await setup(3)
     answer = (prompt) => {
       if (prompt.includes('Lesson: Empty 0')) return new Response('{}', { status: 400 })
+      if (prompt.startsWith('Review')) return NO_EDITS
       if (!prompt.startsWith('Write a quiz')) return 'Text'
       return prompt.includes('Lesson: Empty 1') ? 'no quiz here' : QUIZ
     }
@@ -249,7 +286,7 @@ describe('course writing', () => {
     // The provider rejected the first one for good; the unreadable quiz was worth more tries.
     const asked = (title: string) => prompts.filter((prompt) => prompt.includes(`Lesson: ${title}`))
     expect(asked('Empty 0')).toHaveLength(1)
-    expect(asked('Empty 1').length).toBeGreaterThan(2)
+    expect(asked('Empty 1').length).toBeGreaterThan(3)
 
     // Starting again only tries the failed one.
     answer = () => 'Second try'
@@ -271,7 +308,7 @@ describe('course writing', () => {
     expect(new Set(claimed).size).toBe(9)
     expect(runs.size).toBeGreaterThan(1)
     await work()
-    expect(prompts).toHaveLength(18)
+    expect(prompts).toHaveLength(27)
   })
 
   it('stops without losing what is written, and ignores the stopped run', async () => {
@@ -280,7 +317,7 @@ describe('course writing', () => {
     const [id, run] = [...runs][0]!
     let steps = 0
     await work(async () => {
-      // The first lesson has its text and is waiting for the quiz.
+      // The first lesson has its text and is waiting for the review.
       if (++steps === 2) expect((await send('/writing', 'DELETE')).status).toBe(200)
     })
     expect(prompts).toHaveLength(1)

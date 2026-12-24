@@ -137,7 +137,7 @@ export function CourseWriter({
             trigger={<Button variant="outline">{writeLabel(toWrite.length)}</Button>}
             copy={{
               title: writeLabel(toWrite.length),
-              description: m.writer_start_body({ requests: toWrite.length * 2 }),
+              description: m.writer_start_body({ requests: toWrite.length * 3 }),
               confirm: writeLabel(toWrite.length),
             }}
             onConfirm={async () => {

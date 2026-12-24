@@ -1,10 +1,13 @@
 import {
   DomainError,
   ERROR_CODES,
+  applyEdits,
   lessonPrompt,
   parseLessonDraft,
   parseQuizDraft,
+  parseReview,
   quizPrompt,
+  reviewPrompt,
   type LessonContext,
 } from '@learnia/domain'
 import { chat } from '@tanstack/ai'
@@ -41,8 +44,9 @@ const isPermanent = (error: unknown) =>
   )
 
 /**
- * Writes the drafts of one run, a lesson and then its quiz per step. A lesson that fails does not
- * stop the rest, and one whose quiz fails is ready without it.
+ * Writes the drafts of one run: each lesson, its review and its quiz are a step. A lesson that fails
+ * does not stop the rest, one whose review fails stays as written, and one whose quiz fails is
+ * ready without it.
  */
 export async function writeLessonDrafts(
   env: ApiBindings,
@@ -100,11 +104,27 @@ export async function writeLessonDrafts(
     return drafts.advance(runId, lessonId, { contentMarkdown })
   }
 
-  async function writeQuiz(lessonId: string): Promise<boolean> {
+  /** What a later step needs of a lesson this run wrote, or null once it is no longer its own. */
+  async function writtenLesson(lessonId: string) {
     const draft = await drafts.find(courseId, lessonId)
     const context = await contextOf(lessonId)
-    if (!draft || !context || draft.runId !== runId || draft.status !== 'writing') return false
-    const quiz = parseQuizDraft(await ask(quizPrompt(context, draft.contentMarkdown)))
+    if (!draft || !context || draft.runId !== runId || draft.status !== 'writing') return null
+    return { context, contentMarkdown: draft.contentMarkdown }
+  }
+
+  async function reviewLesson(lessonId: string): Promise<boolean> {
+    const lesson = await writtenLesson(lessonId)
+    if (!lesson) return false
+    const edits = parseReview(await ask(reviewPrompt(lesson.context, lesson.contentMarkdown)))
+    if (!edits) throw new Error('The model did not return a valid review')
+    const contentMarkdown = applyEdits(lesson.contentMarkdown, edits)
+    return drafts.advance(runId, lessonId, { contentMarkdown })
+  }
+
+  async function writeQuiz(lessonId: string): Promise<boolean> {
+    const lesson = await writtenLesson(lessonId)
+    if (!lesson) return false
+    const quiz = parseQuizDraft(await ask(quizPrompt(lesson.context, lesson.contentMarkdown)))
     if (!quiz) throw new Error('The model did not return a valid quiz')
     return drafts.advance(runId, lessonId, { quiz, status: 'ready' })
   }
@@ -124,7 +144,10 @@ export async function writeLessonDrafts(
   for (const lessonId of lessonIds) {
     try {
       const written = await step.do(`lesson ${lessonId}`, CONFIG, once(lessonId, writeLesson))
-      if (written) await step.do(`quiz ${lessonId}`, CONFIG, once(lessonId, writeQuiz))
+      if (!written) continue
+      // Without its review the lesson is still usable, so the quiz goes on.
+      await step.do(`review ${lessonId}`, CONFIG, once(lessonId, reviewLesson)).catch(console.error)
+      await step.do(`quiz ${lessonId}`, CONFIG, once(lessonId, writeQuiz))
     } catch {
       // The Workflow keeps the error of the step; the author only needs to know which one failed.
       await step.do(`close ${lessonId}`, CONFIG, async () => {

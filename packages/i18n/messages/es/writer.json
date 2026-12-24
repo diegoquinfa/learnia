@@ -25,7 +25,7 @@
   "writer_brief_save": "Guardar",
   "writer_start_one": "Escribir 1 lección",
   "writer_start": "Escribir {count} lecciones",
-  "writer_start_body": "La IA escribe cada lección vacía y su cuestionario: unas {requests} peticiones, que paga el dueño de la clave de IA. Puedes cerrar esta página mientras tanto. Los alumnos no ven nada hasta que publiques.",
+  "writer_start_body": "La IA escribe y revisa cada lección vacía, y después crea su cuestionario: unas {requests} peticiones, que paga el dueño de la clave de IA. Puedes cerrar esta página mientras tanto. Los alumnos no ven nada hasta que publiques.",
   "writer_progress": "Lecciones escritas",
   "writer_busy": "Escribiendo. Puedes cerrar esta página y volver más tarde.",
   "writer_stop": "Detener",

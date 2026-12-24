@@ -38,6 +38,24 @@ export function parseJsonDraft<T>(schema: z.ZodType<T>, text: string): T | null 
 
 export const parseQuizDraft = (text: string) => parseJsonDraft(quizSchema, text)
 
+const reviewSchema = z.object({
+  edits: z.array(z.object({ find: z.string(), replace: z.string() })),
+})
+export type LessonEdit = z.infer<typeof reviewSchema>['edits'][number]
+
+/** The corrections of a review: empty when it found nothing, null when it cannot be read. */
+export const parseReview = (text: string) => parseJsonDraft(reviewSchema, text)?.edits ?? null
+
+/** Applies each correction whose text appears exactly once. The others are ambiguous or invented. */
+export function applyEdits(contentMarkdown: string, edits: readonly LessonEdit[]): string {
+  const edited = edits.reduce(
+    (text, { find, replace }) =>
+      find && text.split(find).length === 2 ? text.replace(find, () => replace) : text,
+    contentMarkdown,
+  )
+  return edited.trim() ? edited : contentMarkdown
+}
+
 /** Removes a fence around the whole answer; fences inside the lesson stay. */
 export function parseLessonDraft(text: string): string {
   const trimmed = text.trim()
@@ -98,10 +116,29 @@ export function lessonPrompt(lesson: LessonContext): string {
   ].join('\n\n')
 }
 
+/** Only the background writer sends it, so the API message limit does not apply. */
+export function reviewPrompt(lesson: LessonContext, contentMarkdown: string): string {
+  return [
+    'Review this lesson as an expert in its subject and a demanding editor, before its author reads it. Check every statement, example, note, exercise and answer one by one.',
+    `Correct only real problems:
+- Something false, including what is said about another language, or something called wrong that experts accept in some variety, register or context.
+- An example that does not show the rule it illustrates, or that contradicts the lesson or itself.
+- An exercise whose answer is wrong, or that has other valid answers the key does not accept.
+- Something the brief asks of every lesson, or the objective needs, that is missing: write it.
+Leave style alone, and change as little as possible.`,
+    'Output: one JSON object {"edits": [{"problem": string, "find": string, "replace": string}]}. "find" is copied exactly from the lesson, Markdown included, and long enough to appear only once. "replace" is the text that takes its place, in the language of the lesson. To add something, find the heading that goes after it and replace it with the new text and that same heading. Without problems, {"edits": []}.',
+    DRAFT_ONLY,
+    context(lesson, QUIZ_OUTLINE_LIMIT),
+    `Lesson content:\n${contentMarkdown}`,
+  ].join('\n\n')
+}
+
 export function quizPrompt(lesson: LessonContext, contentMarkdown: string): string {
   return [
-    'Write a quiz of 4 to 6 questions that checks whether the learner reached the objective, using only the lesson content below, in its language. Prefer applying ideas over recalling words, and make wrong options plausible.',
-    'Output: one JSON object {"title": string, "questions": [{"prompt": string, "options": string[] (2 to 6), "correctIndex": number (from 0), "explanation": string}]}. Exactly one option is correct; vary its position.',
+    'Write a quiz of 4 to 6 questions that checks whether the learner reached the objective, using only the ideas of the lesson content below, in its language.',
+    'Each question applies an idea to a situation that is not in the lesson: do not reuse its examples, sentences, names or exercises. Make wrong options plausible, based on mistakes a learner would make.',
+    'Exactly one option is right. Check each of the others: if an expert would accept it in some variety, register or context, replace it.',
+    'Output: one JSON object {"title": string, "questions": [{"prompt": string, "options": string[] (2 to 6), "correctIndex": number (from 0), "explanation": string}]}. Vary the position of the right option.',
     DRAFT_ONLY,
     context(lesson, QUIZ_OUTLINE_LIMIT),
     // shortcut: very long lessons are cut, raise it if the API limit grows.

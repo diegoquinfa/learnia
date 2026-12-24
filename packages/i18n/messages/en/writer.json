@@ -25,7 +25,7 @@
   "writer_brief_save": "Save",
   "writer_start_one": "Write 1 lesson",
   "writer_start": "Write {count} lessons",
-  "writer_start_body": "The AI writes each empty lesson and its quiz: about {requests} requests, paid by the owner of the AI key. You can close this page meanwhile. Learners see nothing until you publish.",
+  "writer_start_body": "The AI writes and reviews each empty lesson, then writes its quiz: about {requests} requests, paid by the owner of the AI key. You can close this page meanwhile. Learners see nothing until you publish.",
   "writer_progress": "Lessons written",
   "writer_busy": "Writing. You can close this page and come back later.",
   "writer_stop": "Stop",
