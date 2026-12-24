@@ -1,5 +1,5 @@
 import { m } from '@learnia/i18n/messages'
-import { Link } from '@tanstack/react-router'
+import { Link, useLocation } from '@tanstack/react-router'
 import { MenuIcon, XIcon } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useState } from 'react'
@@ -14,7 +14,7 @@ const itemClass =
 
 export function BottomBar({ me }: { me: Me }) {
   const [open, setOpen] = useState(false)
-  const items = navItems(me)
+  const items = navItems(me, useLocation({ select: (location) => location.pathname }))
   return (
     <nav
       aria-label={m.common_nav_label()}

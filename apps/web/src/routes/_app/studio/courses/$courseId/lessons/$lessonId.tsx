@@ -22,7 +22,7 @@ export const Route = createFileRoute('/_app/studio/courses/$courseId/lessons/$le
       context.queryClient.ensureQueryData(courseQuery(courseId)),
       context.queryClient.ensureQueryData(lessonQuery(courseId, lessonId)),
     ]),
-  head: ({ loaderData }) => pageTitle(loaderData?.[1].title ?? m.common_nav_studio()),
+  head: ({ loaderData }) => pageTitle(loaderData?.[1].title ?? m.common_nav_courses()),
   pendingComponent: () => <EditorPending sections={[m.common_lesson(), m.common_quiz()]} />,
   errorComponent: StudioError,
   component: LessonEditor,

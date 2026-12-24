@@ -1,11 +1,9 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
-  "programs_title": "Programas",
   "programs_program": "Programa",
   "programs_create": "Nuevo programa",
   "programs_manage": "Gestionar {title}",
-  "programs_empty_title": "Todavía no hay programas",
-  "programs_empty_body": "Un programa ordena cursos relacionados, como A1, A2 y B1. Los cursos también pueden ir sueltos.",
+  "programs_manage_short": "Gestionar",
   "programs_no_courses": "Este programa todavía no tiene cursos",
   "programs_standalone": "Cursos sueltos",
   "programs_courses": "Cursos",

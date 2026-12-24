@@ -245,7 +245,7 @@ function LessonPage({ courseId, lessonId }: { courseId: string; lessonId: string
               <footer className="border-t border-line pt-4 text-sm">
                 <Button asChild variant="link" size="inline">
                   <Link to="/studio/courses/$courseId" params={{ courseId }}>
-                    {m.learning_edit_in_studio()} <span aria-hidden>→</span>
+                    {m.learning_edit_course()} <span aria-hidden>→</span>
                   </Link>
                 </Button>
               </footer>

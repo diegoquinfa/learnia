@@ -1,5 +1,6 @@
 import { m } from '@learnia/i18n/messages'
 import { groupByProgram } from '#/shared/programs'
+import type { Me } from '#/shared/auth/session'
 import type { OverviewCourse } from '../api/courses.queries'
 import { CourseShelf } from './course-shelf'
 import { ProgramGroupHeading } from './program-group-heading'
@@ -8,7 +9,16 @@ const sum = (courses: OverviewCourse[], key: 'completedCount' | 'totalLessons') 
   courses.reduce((total, course) => total + course[key], 0)
 
 /** Each program as a shelf of numbered courses; standalone courses close the page. */
-export function CoursePaths({ courses }: { courses: OverviewCourse[] }) {
+export function CoursePaths({
+  me,
+  courses,
+  managed,
+}: {
+  me: Me
+  courses: OverviewCourse[]
+  /** Programs this user manages; the ones without courses are listed too. */
+  managed: Array<{ id: string; title: string }>
+}) {
   const { programs, standalone } = groupByProgram(courses)
   const groups = [
     ...programs.map((program) => ({
@@ -18,6 +28,15 @@ export function CoursePaths({ courses }: { courses: OverviewCourse[] }) {
       courses: program.courses,
       ordered: true,
     })),
+    ...managed
+      .filter(({ id }) => !programs.some((program) => program.id === id))
+      .map(({ id, title }) => ({
+        id,
+        label: m.programs_program(),
+        title,
+        courses: [],
+        ordered: true,
+      })),
     ...(standalone.length
       ? [
           {
@@ -40,13 +59,18 @@ export function CoursePaths({ courses }: { courses: OverviewCourse[] }) {
             <ProgramGroupHeading
               label={group.label}
               title={group.title}
+              manageId={managed.find(({ id }) => id === group.id)?.id}
               progress={
                 group.courses.length > 1 && group.ordered && total > 0
                   ? { value: sum(group.courses, 'completedCount'), max: total }
                   : null
               }
             />
-            <CourseShelf courses={group.courses} numbered={group.ordered} />
+            {group.courses.length > 0 ? (
+              <CourseShelf me={me} courses={group.courses} numbered={group.ordered} />
+            ) : (
+              <p className="text-sm text-muted-foreground">{m.programs_no_courses()}</p>
+            )}
           </div>
         )
       })}

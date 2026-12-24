@@ -42,7 +42,7 @@ pnpm --filter web dev
 
 1. Open `http://localhost:3000/setup` (an empty instance redirects there automatically).
 2. Create the first account. It is assigned the `super_admin` role automatically, while `registration_mode` defaults to `invite_only`.
-3. Create instance or course invites from `/admin` or `/studio`, or switch registration mode to `open` in `/admin`.
+3. Create instance or course invites from `/admin` or a course or program editor, or switch registration mode to `open` in `/admin`.
 
 ## Self-Hosting on Cloudflare Workers
 
