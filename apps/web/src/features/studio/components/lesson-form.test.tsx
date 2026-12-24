@@ -108,6 +108,13 @@ it('restores the offered draft and keeps it stored', async () => {
   expect(JSON.parse(items.get(key)!).value).toEqual(unsaved)
 })
 
+it('keeps the text of a draft stored without the run it came from', async () => {
+  items.set(key, JSON.stringify({ value: unsaved, base: saved, taken: true }))
+  await mount()
+  await click('Restore changes')
+  expect(shown()).toEqual(['Draft title', 'Draft text'])
+})
+
 it('discards the offered draft', async () => {
   offerDraft()
   await mount()

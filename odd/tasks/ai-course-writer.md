@@ -37,3 +37,4 @@ Assumptions: drafts live in their own table, so no learner query changes; the AP
 - Open: a run paused by hand in the Cloudflare dashboard stays pending until Stop.
 - Recheck (187a5c4): B1-B3 fixed.
 - Native review of 567a8a9..717c511 (2026-12-24; the whole branch exceeds the reviewer context): two defects corroborated and fixed with tests. Text restored from a discarded draft published the quiz of a newer one, so accepting now names the draft (`runId`). The brief field kept an old text after another editor saved and could overwrite it.
+- Targeted validation (fc5580d): both defects confirmed fixed, but it rejected the correction because browser copies saved with the earlier boolean `taken` were dropped. Fixed afterwards with a test; the native lineage stays escalated, without approval, since it allows one correction.

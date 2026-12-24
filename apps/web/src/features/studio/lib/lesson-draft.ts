@@ -5,7 +5,7 @@ const draftSchema = z.object({
   value: lessonText,
   base: lessonText,
   /** The AI draft of the course the text comes from: saving publishes it. */
-  taken: z.string().nullish(),
+  taken: z.string().nullish().catch(null),
 })
 
 export type LessonText = z.infer<typeof lessonText>
