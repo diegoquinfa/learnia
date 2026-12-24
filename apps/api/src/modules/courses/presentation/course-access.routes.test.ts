@@ -41,6 +41,7 @@ describe('course access through a program', () => {
     await db().insert(schema.programs).values({
       id: 'english',
       title: 'English',
+      description: 'From A1 to C1',
       createdByUserId: admin.id,
       createdAt: now,
       updatedAt: now,
@@ -67,6 +68,7 @@ describe('course access through a program', () => {
         title: 'A1',
         programId: 'english',
         programTitle: 'English',
+        programDescription: 'From A1 to C1',
         position: 0,
         myRole: 'student',
         completedCount: 1,

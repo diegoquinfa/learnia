@@ -177,6 +177,7 @@ export const learningRoutes = createOpenApiApp()
           coverColor: item.course.coverColor,
           programId: item.course.programId,
           programTitle: item.programTitle,
+          programDescription: item.programDescription,
           position: item.course.position,
           myRole: item.myRole,
           completedCount: progress.completedCount,

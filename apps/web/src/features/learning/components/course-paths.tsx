@@ -17,7 +17,7 @@ export function CoursePaths({
   me: Me
   courses: OverviewCourse[]
   /** Programs this user manages; the ones without courses are listed too. */
-  managed: Array<{ id: string; title: string }>
+  managed: Array<{ id: string; title: string; description: string }>
 }) {
   const { programs, standalone } = groupByProgram(courses)
   const groups = [
@@ -25,15 +25,17 @@ export function CoursePaths({
       id: program.id,
       label: m.programs_program(),
       title: program.courses[0]?.programTitle ?? m.programs_program(),
+      description: program.courses[0]?.programDescription,
       courses: program.courses,
       ordered: true,
     })),
     ...managed
       .filter(({ id }) => !programs.some((program) => program.id === id))
-      .map(({ id, title }) => ({
+      .map(({ id, title, description }) => ({
         id,
         label: m.programs_program(),
         title,
+        description,
         courses: [],
         ordered: true,
       })),
@@ -43,6 +45,7 @@ export function CoursePaths({
             id: 'standalone',
             label: null,
             title: m.programs_standalone(),
+            description: null,
             courses: standalone,
             ordered: false,
           },
@@ -59,6 +62,7 @@ export function CoursePaths({
             <ProgramGroupHeading
               label={group.label}
               title={group.title}
+              description={group.description}
               manageId={managed.find(({ id }) => id === group.id)?.id}
               progress={
                 group.courses.length > 1 && group.ordered && total > 0

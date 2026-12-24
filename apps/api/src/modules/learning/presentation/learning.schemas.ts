@@ -111,6 +111,7 @@ export const learningOverviewCourseSchema = z
     coverColor: courseCoverColorSchema,
     programId: z.string().nullable(),
     programTitle: z.string().nullable(),
+    programDescription: z.string().nullable(),
     position: z.number().int(),
     myRole: courseRoleSchema,
     completedCount: z.number().int(),

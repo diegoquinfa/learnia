@@ -13,6 +13,7 @@ export type OverviewCourse = {
   coverColor: CourseCoverColor
   programId: string | null
   programTitle: string | null
+  programDescription: string | null
   /** Order inside the program. */
   position: number
   myRole: CourseRole

@@ -7,7 +7,11 @@ import type { useCourseForm } from '../hooks/use-course-form'
 import { inPlaceClass, titleArea } from '../lib/title-area'
 import { SaveStatus } from './status'
 
-const onCover = `${inPlaceClass} border-ink/50 focus-visible:border-ink`
+export const onCover = `${inPlaceClass} border-ink/50 focus-visible:border-ink`
+
+/** The left column of an editor page. */
+export const posterClass =
+  'flex flex-col gap-5 p-5 transition-colors duration-500 max-md:-mx-5 max-md:-mt-8 md:p-8 lg:sticky lg:top-24 lg:col-span-5 lg:min-h-[min(100dvh-8rem,48rem)] lg:self-start [&_label]:text-soft'
 
 const COLOR_NAMES: Record<CoverColor, () => string> = {
   ink: () => m.studio_color_ink(),
@@ -37,7 +41,7 @@ export function CoverEditor({
       id={id}
       method="post"
       noValidate
-      className="flex flex-col gap-5 p-5 transition-colors duration-500 max-md:-mx-5 max-md:-mt-8 md:p-8 lg:sticky lg:top-24 lg:col-span-5 lg:min-h-[min(100dvh-8rem,48rem)] lg:self-start [&_label]:text-soft"
+      className={posterClass}
       style={{ backgroundColor: COVER_PALETTE[color] }}
       onSubmit={(event) => {
         event.preventDefault()

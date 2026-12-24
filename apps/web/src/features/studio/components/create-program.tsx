@@ -17,7 +17,7 @@ export function CreateProgram() {
         const program = await api.post<{ id: string }>('/programs', { title })
         await refresh()
         await navigate({
-          to: '/studio/programs/$programId',
+          to: '/programs/$programId/edit',
           params: { programId: program.id },
         })
       }}

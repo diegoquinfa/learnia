@@ -10,8 +10,8 @@ import { EmptyState, InlineError } from '#/shared/ui/feedback'
 import { PathBranch, PathLine, PathStop } from '#/shared/ui/path'
 import { courseQuery, useRefresh, type OutlineModule } from '../api/courses.queries'
 import { moveItem, moveLesson, nextPosition } from '../lib/rules'
-import { MoveButtons, moveButtonId } from './move-buttons'
-import { RowMenu, rowMenuId } from './row-menu'
+import { MoveButtons } from './move-buttons'
+import { RowMenu, focusMoved } from './row-menu'
 import { TitleDialog } from './title-dialog'
 
 type Move = (step: -1 | 1) => void
@@ -49,15 +49,11 @@ export function PathEditor({
     onSettled: refresh,
   })
 
-  // Moving a row in the DOM drops focus; a lesson that changes module is a new row.
+  // A lesson that changes module is a new row.
   useEffect(() => {
     if (!moved.current) return
-    const { id, step } = moved.current
+    focusMoved(moved.current.id, moved.current.step)
     moved.current = null
-    const arrow = document.getElementById(moveButtonId(id, step))
-    arrow?.focus()
-    // Phones hide the arrows and move from the menu.
-    if (document.activeElement !== arrow) document.getElementById(rowMenuId(id))?.focus()
   }, [modules])
 
   function apply(next: OutlineModule[], id: string, step: -1 | 1) {
@@ -309,7 +305,7 @@ function ModuleBlock({
   )
 }
 
-function RowActions({
+export function RowActions({
   place,
   ...menu
 }: {
@@ -343,7 +339,7 @@ export function AddRow({
       type="button"
       className={cn(
         rowClass,
-        'min-h-12 w-full cursor-pointer text-left text-sm text-muted-foreground transition-colors hover:text-ink',
+        'min-h-12 w-full cursor-pointer text-left text-sm text-muted-foreground transition-colors enabled:hover:text-ink disabled:cursor-default disabled:opacity-50',
         className,
       )}
       {...props}

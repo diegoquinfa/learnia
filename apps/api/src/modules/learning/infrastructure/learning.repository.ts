@@ -204,6 +204,9 @@ export function createLearningRepository(binding: D1Binding) {
           .select({
             course: schema.courses,
             programTitle: sql<string | null>`${schema.programs.title}`.as('program_title'),
+            programDescription: sql<string | null>`${schema.programs.description}`.as(
+              'program_description',
+            ),
             myRole: schema.courseAccess.role,
           })
           .from(schema.courseAccess)
@@ -371,7 +374,7 @@ export function createLearningRepository(binding: D1Binding) {
         recordActivity(row.lessonId, row.createdAt)
       }
 
-      const courses = memberships.map(({ course, programTitle, myRole }) => {
+      const courses = memberships.map(({ course, programTitle, programDescription, myRole }) => {
         const courseModules = allModules.filter((m) => m.courseId === course.id)
         const courseModuleIds = new Set(courseModules.map((m) => m.id))
         const courseLessons = allLessons.filter((l) =>
@@ -397,6 +400,7 @@ export function createLearningRepository(binding: D1Binding) {
         return {
           course,
           programTitle,
+          programDescription,
           myRole,
           orderedLessons,
           completedLessonIds,
