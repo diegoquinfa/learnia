@@ -3,7 +3,11 @@ export type Step = { kind: 'lesson' | 'quiz'; lessonId: string; title: string }
 export type OutlineModule = {
   id: string
   title: string
-  lessons: Array<{ id: string; title: string; quiz: { title: string } | null }>
+  lessons: Array<{
+    id: string
+    title: string
+    quiz: { title: string; questionCount: number } | null
+  }>
 }
 
 /** Every lesson, each followed by its quiz, in the order they are studied. */

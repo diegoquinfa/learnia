@@ -188,15 +188,22 @@ export function recentActivity(
   ].filter(({ at }) => at.getTime() >= since)
 }
 
-/** Quizzes whose latest attempt still has a mistake, weakest first. */
-export function quizzesToReview(attempts: QuizAttemptSummary[]) {
+/** The newest attempt of each quiz. */
+export function latestAttempts<T extends { lessonId: string; createdAt: Date }>(
+  attempts: T[],
+): T[] {
   // A lesson has one quiz.
-  const latest = new Map<string, QuizAttemptSummary>()
+  const latest = new Map<string, T>()
   for (const attempt of attempts) {
     const known = latest.get(attempt.lessonId)
     if (!known || attempt.createdAt > known.createdAt) latest.set(attempt.lessonId, attempt)
   }
   return [...latest.values()]
+}
+
+/** Quizzes whose latest attempt still has a mistake, weakest first. */
+export function quizzesToReview(attempts: QuizAttemptSummary[]) {
+  return latestAttempts(attempts)
     .filter(({ score, maxScore }) => score < maxScore)
     .toSorted((a, b) => a.score / a.maxScore - b.score / b.maxScore)
     .map(({ createdAt: _createdAt, ...quiz }) => quiz)

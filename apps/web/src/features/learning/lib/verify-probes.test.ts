@@ -11,12 +11,12 @@ const outlineModules: OutlineModule[] = [
     id: 'm1',
     title: 'One',
     lessons: [
-      { id: 'a', title: 'A', quiz: { title: 'QA' } },
+      { id: 'a', title: 'A', quiz: { title: 'QA', questionCount: 3 } },
       { id: 'b', title: 'B', quiz: null },
     ],
   },
   { id: 'm2', title: 'Empty', lessons: [] },
-  { id: 'm3', title: 'Three', lessons: [{ id: 'c', title: 'C', quiz: { title: 'QC' } }] },
+  { id: 'm3', title: 'Three', lessons: [{ id: 'c', title: 'C', quiz: { title: 'QC', questionCount: 3 } }] },
 ]
 
 const makeDeskCourse = (id: string, has: boolean) => ({
@@ -65,6 +65,7 @@ describe('S3 syllabusModules numbering (verify probe)', () => {
     const s = syllabusModules(outlineModules, {
       completedLessonIds: ['a'],
       attemptedQuizLessonIds: ['a'],
+      quizScores: [],
       next: { kind: 'quiz', lessonId: 'c', title: 'QC' },
     })
     expect(s[0]?.steps.map((x) => x.number)).toEqual(['1.1', null, '1.2'])

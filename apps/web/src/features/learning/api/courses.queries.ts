@@ -2,6 +2,7 @@ import type { CourseCoverColor, CourseRole } from '@learnia/domain'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { api } from '#/shared/api/client'
 import type { OutlineModule, Step } from '../lib/outline'
+import type { QuizScore } from '../lib/syllabus'
 import type { StudyEvent } from '../lib/study-rhythm'
 import { learningKeys } from './learning.keys'
 
@@ -56,6 +57,8 @@ export type CourseProgress = {
   totalLessons: number
   completedLessonIds: string[]
   attemptedQuizLessonIds: string[]
+  /** Latest attempt of each quiz. */
+  quizScores: QuizScore[]
   next: Step | null
 }
 

@@ -141,7 +141,7 @@ describe('courses integration (Course -> Module -> Lesson -> Quiz + RBAC)', () =
       modules: [
         {
           id: mod.id,
-          lessons: [{ id: lesson.id, quiz: { title: 'Boundaries Check' } }],
+          lessons: [{ id: lesson.id, quiz: { title: 'Boundaries Check', questionCount: 1 } }],
         },
       ],
     })

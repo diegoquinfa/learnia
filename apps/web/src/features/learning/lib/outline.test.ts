@@ -12,7 +12,7 @@ const modules: OutlineModule[] = [
     id: 'm1',
     title: 'One',
     lessons: [
-      { id: 'a', title: 'A', quiz: { title: 'Quiz A' } },
+      { id: 'a', title: 'A', quiz: { title: 'Quiz A', questionCount: 3 } },
       { id: 'b', title: 'B', quiz: null },
     ],
   },
