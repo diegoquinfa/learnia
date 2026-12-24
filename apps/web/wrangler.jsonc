@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "learnia",
-  "main": "@tanstack/react-start/server-entry",
+  "main": "src/server.ts",
   "compatibility_date": "2026-11-30",
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
@@ -10,6 +10,13 @@
       "database_name": "learnia-db",
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "../../packages/db/migrations"
+    }
+  ],
+  "workflows": [
+    {
+      "binding": "COURSE_WRITER",
+      "name": "learnia-course-writer",
+      "class_name": "CourseWriter"
     }
   ],
   "observability": {

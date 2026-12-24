@@ -19,7 +19,7 @@ Assumptions: drafts live in their own table, so no learner query changes; the AP
 
 - [x] T1 (S1): brief and lesson objectives, stored and used in every prompt - inline
 - [x] T2 (S2): refine the outline - inline
-- [ ] T3 (S3, S4, S5, S7): background writer, drafts table, routes and Workflow binding - inline, risk items 1, 4, 5
+- [x] T3 (S3, S4, S5, S7): background writer, drafts table, routes and Workflow binding - inline, risk items 1, 4, 5
 - [ ] T4 (S3-S6): progress, review and publish in the editors - inline
 - [ ] T5: docs, browser check with a simulated provider, independent verification
 
@@ -29,3 +29,4 @@ Assumptions: drafts live in their own table, so no learner query changes; the AP
 - L2 (2026-12-24): offered A (guided) or B (automatic, in the background, reviewed at the end): "La B, investiga que tanto se podria hacer con el plan free de cloudflare? Como es publico el proyecto, esperaba que pudiera desplegarse gratis, pero si esta funcion requiere plan paid, no tengo problema"
 - L3 (2026-12-24): asked whether to require Paid and start: "Implementala, luego medimos si funciona o no en plan free"
 - T1, T2 (2026-12-24): RED was 3 of 3 failing in `course-brief.routes.test.ts` (the objective reached students); GREEN 655 tests, types and lint. MCP and the tutor pick fields by name, so neither exposes the objective. The outline can be refined before the course is created; "por módulo" is covered by naming the module in the instruction.
+- T3 (2026-12-24): RED 12 of 12, GREEN 12. Real local run (built Worker, local Workflows engine, simulated provider): 10 lessons in 2 instances, 9 ready with quiz, 1 failed on purpose. That run showed a rejected request waiting 210 s of retries, so permanent 4xx errors now close the draft at once.

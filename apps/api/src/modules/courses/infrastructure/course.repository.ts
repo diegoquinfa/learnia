@@ -437,6 +437,8 @@ export function createCourseRepository(binding: D1Binding) {
     async upsertLessonQuiz(params: {
       courseId: string
       lessonId: string
+      /** For a quiz that does not exist yet: adding the same one twice fails. */
+      id?: string
       title: string
       questions: QuizQuestionInput[]
       now: Date
@@ -445,7 +447,7 @@ export function createCourseRepository(binding: D1Binding) {
       if (!existing) return null
 
       const existingQuizId = existing.quiz?.id
-      const quizId = existingQuizId ?? crypto.randomUUID()
+      const quizId = existingQuizId ?? params.id ?? crypto.randomUUID()
 
       const questionRows = params.questions.map((q, index) => ({
         id: crypto.randomUUID(),

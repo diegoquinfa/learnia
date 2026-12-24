@@ -92,6 +92,13 @@
       "when": 1798127374376,
       "tag": "0012_course_briefs",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1798127984579,
+      "tag": "0013_lesson_drafts",
+      "breakpoints": true
     }
   ]
 }
