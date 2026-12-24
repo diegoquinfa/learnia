@@ -84,7 +84,6 @@
   "learning_tutor_error": "El proveedor de IA no respondió. Inténtalo de nuevo o revisa la clave en Ajustes.",
   "learning_quiz_meta": "{count} preguntas",
   "learning_quiz_meta_one": "1 pregunta",
-  "learning_quiz_question": "Pregunta {number}",
   "learning_quiz_question_of": "Pregunta {number} / {total}",
   "learning_quiz_answered": "Preguntas respondidas",
   "learning_quiz_submit": "Enviar respuestas",

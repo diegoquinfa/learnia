@@ -2,12 +2,12 @@ import { m } from '@learnia/i18n/messages'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { progressQuery } from '#/features/learning/api/courses.queries'
+import { courseQuery, loadCourse, progressQuery } from '#/features/learning/api/courses.queries'
 import { CoursePlate } from '#/features/learning/components/course-plate'
 import { CourseTabs } from '#/features/learning/components/course-tabs'
 import { CoursePending } from '#/features/learning/components/states'
 import { courseMap } from '#/features/learning/lib/course-map'
-import { courseQuery, useRefresh } from '#/features/studio/api/courses.queries'
+import { useRefresh } from '#/features/studio/api/courses.queries'
 import { CoverEditor } from '#/features/studio/components/cover-editor'
 import { PathEditor } from '#/features/studio/components/path-editor'
 import { StudioError, StudioForbidden } from '#/features/studio/components/status'
@@ -22,11 +22,7 @@ import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { Page } from '#/shared/ui/page'
 
 export const Route = createFileRoute('/_app/courses/$courseId/edit')({
-  loader: ({ context, params: { courseId } }) =>
-    Promise.all([
-      context.queryClient.ensureQueryData(courseQuery(courseId)),
-      context.queryClient.ensureQueryData(progressQuery(courseId)),
-    ]),
+  loader: ({ context, params }) => loadCourse(context.queryClient, params.courseId),
   head: ({ loaderData }) => pageTitle(loaderData?.[0].course.title ?? m.common_course()),
   component: EditRoute,
   pendingComponent: CoursePending,

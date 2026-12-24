@@ -26,7 +26,7 @@ export function CourseLeaveDialog({
     onSuccess: async () => {
       // Leave the page first: its queries would refetch into a 403.
       await navigate({ to: '/courses' })
-      // Leaving as an editor can also close Studio.
+      // Leaving as an editor can also take away the last course to edit.
       await Promise.all([
         forgetCourse(queryClient, courseId),
         queryClient.invalidateQueries(meQuery),

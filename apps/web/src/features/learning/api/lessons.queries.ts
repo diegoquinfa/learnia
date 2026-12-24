@@ -3,8 +3,14 @@ import { api } from '#/shared/api/client'
 import { coursePath } from './courses.queries'
 import { learningKeys } from './learning.keys'
 
-/** The API also sends the answers to owners and editors; this slice never reads them. */
-export type QuizQuestion = { id: string; prompt: string; options: string[] }
+export type QuizQuestion = {
+  id: string
+  prompt: string
+  options: string[]
+  /** Only sent to owners and editors, for the quiz editor. */
+  correctIndex?: number
+  explanation?: string
+}
 
 export type Lesson = {
   id: string

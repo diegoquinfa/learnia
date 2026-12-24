@@ -84,7 +84,7 @@ Point MCP clients (Claude, Gemini, Antigravity, etc.) to `<BETTER_AUTH_URL>/api/
 In-app chat (`POST /api/ai/chat`) is read-only in all modes:
 
 - **Tutor mode** (`mode: "tutor"`, `tutorStyle: "socratic" | "qa"`): uses only the 5 read tools (`list_my_courses`, `get_course_outline`, `get_next_lesson`, `get_lesson_content`, `get_my_progress`). Quiz answer keys are never returned to students.
-- **Author mode** (`mode: "author"`): uses only 3 read tools (`list_my_courses`, `get_course_outline`, `get_lesson_content`). It only drafts outlines, lessons, and quizzes; the author reviews and saves them in Studio.
+- **Author mode** (`mode: "author"`): uses only 3 read tools (`list_my_courses`, `get_course_outline`, `get_lesson_content`). It only drafts outlines, lessons, and quizzes; the author reviews and saves them in the editors.
 
 ## Common Commands
 

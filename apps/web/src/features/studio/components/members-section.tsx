@@ -81,9 +81,7 @@ function MemberRow({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-base break-words">
           {member.name}
-          {isMe ? (
-            <span className="text-muted-foreground"> ({m.studio_member_you()})</span>
-          ) : null}
+          {isMe ? <span className="text-muted-foreground"> ({m.studio_member_you()})</span> : null}
         </span>
         {member.email ? (
           <span className="font-mono text-[11px] break-all text-muted-foreground">
@@ -160,7 +158,7 @@ function MemberRow({
           }}
           onConfirm={async () => {
             await api.delete(path)
-            // Studio may be closed to this user now.
+            // The course may be closed to this user now.
             if (isMe) await navigate({ to: '/', ignoreBlocker: true })
             await refresh()
           }}

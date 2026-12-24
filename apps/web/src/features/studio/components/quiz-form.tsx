@@ -10,8 +10,8 @@ import { ConfirmDialog } from '#/shared/ui/confirm-dialog'
 import { InlineError } from '#/shared/ui/feedback'
 import { focusBefore, focusInvalid } from '#/shared/ui/focus'
 import { submitThenChange, useAppForm } from '#/shared/ui/form'
+import type { Lesson } from '#/features/learning/api/lessons.queries'
 import { useRefresh } from '../api/courses.queries'
-import type { Quiz } from '../api/lessons.queries'
 import { useAiDraft } from '../hooks/use-ai-draft'
 import { parseQuizDraft, quizPrompt, type QuizDraft } from '../lib/ai-draft'
 import { correctIndexAfterRemoval } from '../lib/quiz-rules'
@@ -30,7 +30,7 @@ const EMPTY_QUESTION = {
   explanation: '',
 }
 
-function toValues(quiz: Quiz | null, lessonTitle: string): QuizDraft {
+function toValues(quiz: Lesson['quiz'], lessonTitle: string): QuizDraft {
   return {
     title: quiz?.title ?? lessonTitle,
     questions: (quiz?.questions ?? []).map((question) => ({

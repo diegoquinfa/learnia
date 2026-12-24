@@ -2,9 +2,10 @@ import { m } from '@learnia/i18n/messages'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import { courseQuery } from '#/features/learning/api/courses.queries'
+import { lessonQuery } from '#/features/learning/api/lessons.queries'
 import { ReadingPending } from '#/features/learning/components/states'
-import { courseQuery, useRefresh } from '#/features/studio/api/courses.queries'
-import { lessonQuery } from '#/features/studio/api/lessons.queries'
+import { loadLessonEditor, useRefresh } from '#/features/studio/api/courses.queries'
 import { EditorBreadcrumb } from '#/features/studio/components/editor-breadcrumb'
 import { LessonForm } from '#/features/studio/components/lesson-form'
 import { StudioError, StudioForbidden } from '#/features/studio/components/status'
@@ -20,10 +21,7 @@ import { PathStop } from '#/shared/ui/path'
 export const Route = createFileRoute('/_app/courses/$courseId/lessons/$lessonId/edit')({
   staticData: { reading: true },
   loader: ({ context, params: { courseId, lessonId } }) =>
-    Promise.all([
-      context.queryClient.ensureQueryData(courseQuery(courseId)),
-      context.queryClient.ensureQueryData(lessonQuery(courseId, lessonId)),
-    ]),
+    loadLessonEditor(context.queryClient, courseId, lessonId),
   head: ({ loaderData }) => pageTitle(loaderData?.[1].title ?? m.common_lesson()),
   pendingComponent: ReadingPending,
   errorComponent: StudioError,
