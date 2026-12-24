@@ -247,6 +247,10 @@ export function createCourseRepository(binding: D1Binding) {
             id: schema.quizzes.id,
             lessonId: schema.quizzes.lessonId,
             title: schema.quizzes.title,
+            questionCount: db.$count(
+              schema.quizQuestions,
+              eq(schema.quizQuestions.quizId, schema.quizzes.id),
+            ),
           })
           .from(schema.quizzes)
           .innerJoin(

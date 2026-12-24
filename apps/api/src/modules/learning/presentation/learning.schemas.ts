@@ -32,6 +32,11 @@ export const courseProgressResponseSchema = z
     percentage: z.number().int(),
     completedLessonIds: z.array(z.string()),
     attemptedQuizLessonIds: z.array(z.string()),
+    quizScores: z
+      .array(
+        z.object({ lessonId: z.string(), score: z.number().int(), maxScore: z.number().int() }),
+      )
+      .describe('Latest attempt of each quiz'),
     nextLessonId: z.string().nullable(),
     next: nextLearningItemSchema.nullable(),
   })

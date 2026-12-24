@@ -69,6 +69,7 @@ export const quizSummarySchema = z
     id: z.string(),
     lessonId: z.string(),
     title: z.string(),
+    questionCount: z.number().int(),
   })
   .openapi('QuizSummary')
 

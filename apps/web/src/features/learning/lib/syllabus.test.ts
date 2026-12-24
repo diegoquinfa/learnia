@@ -7,20 +7,21 @@ const modules: OutlineModule[] = [
     id: 'm1',
     title: 'One',
     lessons: [
-      { id: 'a', title: 'A', quiz: { title: 'Quiz A' } },
+      { id: 'a', title: 'A', quiz: { title: 'Quiz A', questionCount: 3 } },
       { id: 'b', title: 'B', quiz: null },
     ],
   },
   {
     id: 'm2',
     title: 'Two',
-    lessons: [{ id: 'c', title: 'C', quiz: { title: 'Quiz C' } }],
+    lessons: [{ id: 'c', title: 'C', quiz: { title: 'Quiz C', questionCount: 3 } }],
   },
 ]
 
 const progress = (over: Partial<Parameters<typeof syllabusModules>[1]> = {}) => ({
   completedLessonIds: ['a'],
   attemptedQuizLessonIds: ['c'],
+  quizScores: [{ lessonId: 'c', score: 2, maxScore: 3 }],
   next: { kind: 'lesson', lessonId: 'b', title: 'B' } as Step,
   ...over,
 })
@@ -43,6 +44,20 @@ describe('syllabus modules', () => {
     const [one, two] = syllabusModules(modules, progress())
     expect(one.steps.map((step) => step.done)).toEqual([true, false, false])
     expect(two.steps.map((step) => step.done)).toEqual([false, true])
+  })
+
+  it('gives quizzes their latest score and lessons none', () => {
+    const [one, two] = syllabusModules(modules, progress())
+    expect(one.steps.map((step) => step.score)).toEqual([null, null, null])
+    expect(two.steps.map((step) => step.score)).toEqual([
+      null,
+      { lessonId: 'c', score: 2, maxScore: 3 },
+    ])
+  })
+
+  it('tells how many questions each quiz has', () => {
+    const [one] = syllabusModules(modules, progress())
+    expect(one.steps.map((step) => step.questionCount)).toEqual([null, 3, null])
   })
 
   it('marks only the next step as current', () => {

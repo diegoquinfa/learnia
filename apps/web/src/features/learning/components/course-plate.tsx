@@ -1,6 +1,6 @@
 import { cn } from '#/shared/lib/utils'
 import { COVER_PALETTE, type CoverColor } from '#/shared/ui/course-cover'
-import { contourPath, foldRings, type Ring } from '../lib/course-rings'
+import { contourPath, foldRings, ringOf, type Ring } from '../lib/course-rings'
 
 const STROKE: Record<Ring, string> = {
   done: 'stroke-ink',
@@ -16,6 +16,9 @@ export function CoursePlate({
   course,
   rings,
   maxRings = 40,
+  lit = null,
+  onPoint,
+  onPick,
   morph = false,
   className,
   artClassName = 'inset-[8%]',
@@ -24,6 +27,11 @@ export function CoursePlate({
   rings: Ring[]
   /** Small plates share rings between lessons to stay legible. */
   maxRings?: number
+  /** Lesson index to single out. */
+  lit?: number | null
+  /** Pointer shortcuts for a plate used as a map; every lesson also needs a real link nearby. */
+  onPoint?: (lesson: number | null) => void
+  onPick?: (lesson: number) => void
   /** Travels between pages; at most one plate per course and page. */
   morph?: boolean
   className?: string
@@ -31,6 +39,9 @@ export function CoursePlate({
 }) {
   const path = contourPath(course.id)
   const shown = foldRings(rings, maxRings)
+  const litRing = lit === null ? -1 : ringOf(lit, rings.length, maxRings)
+  const lessonOf = (ring: number) =>
+    rings.findIndex((_, lesson) => ringOf(lesson, rings.length, maxRings) === ring)
   return (
     <div
       aria-hidden
@@ -41,17 +52,30 @@ export function CoursePlate({
       }}
     >
       <svg viewBox="-500 -500 1000 1000" className={cn('absolute fill-none', artClassName)}>
-        {shown.map((ring, index) => (
-          <path
-            // Rings never reorder.
-            // oxlint-disable-next-line react/no-array-index-key
-            key={index}
-            d={path}
-            vectorEffect="non-scaling-stroke"
-            className={cn('ring-contour', STROKE[ring])}
-            style={{ '--ring': (index + 1) / shown.length } as React.CSSProperties}
-          />
-        ))}
+        {/* Outermost first, so each ring takes the pointer over the ones around it. */}
+        {shown
+          .map((ring, index) => (
+            <path
+              // Rings never reorder.
+              // oxlint-disable-next-line react/no-array-index-key
+              key={index}
+              onMouseEnter={() => onPoint?.(lessonOf(index))}
+              onMouseLeave={() => onPoint?.(null)}
+              onClick={() => onPick?.(lessonOf(index))}
+              d={path}
+              vectorEffect="non-scaling-stroke"
+              className={cn(
+                'ring-contour',
+                // On small screens the plate is a banner, not a map.
+                onPick && 'pointer-events-none lg:cursor-pointer lg:[pointer-events:all]',
+                STROKE[ring],
+                litRing === index && 'stroke-signal stroke-2',
+                litRing !== -1 && litRing !== index && 'opacity-40',
+              )}
+              style={{ '--ring': (index + 1) / shown.length } as React.CSSProperties}
+            />
+          ))
+          .toReversed()}
       </svg>
     </div>
   )

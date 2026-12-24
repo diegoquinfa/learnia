@@ -45,7 +45,23 @@ function RowSkeletons() {
   )
 }
 
-/** Course list and course page: a large heading over rows. */
+/** Course page: the poster beside the path. */
+export function CoursePending() {
+  return (
+    <Page>
+      <div aria-busy className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
+        <span className="sr-only">{m.common_loading()}</span>
+        <Skeleton className="h-80 max-md:-mx-5 max-md:-mt-8 lg:col-span-5 lg:h-[calc(100dvh-8rem)] lg:max-h-192 lg:min-h-144" />
+        <div className="flex flex-col gap-6 lg:col-span-7">
+          <Skeleton className="h-11 w-1/2" />
+          <RowSkeletons />
+        </div>
+      </div>
+    </Page>
+  )
+}
+
+/** Course list: a large heading over rows. */
 export function ListPending() {
   return (
     <Page>

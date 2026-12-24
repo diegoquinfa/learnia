@@ -16,6 +16,7 @@ import {
   buildStoredAttemptResults,
   computeCourseProgress,
   gradeQuizSubmission,
+  latestAttempts,
   quizzesToReview,
   recentActivity,
   sortLearningOverviewCourses,
@@ -215,7 +216,12 @@ export const learningRoutes = createOpenApiApp()
 
     const learningRepo = createLearningRepository(c.env.DB)
     const data = await learningRepo.getCourseProgressData(courseId, authUser.id)
-    return c.json({ courseId, ...computeCourseProgress(data) }, 200)
+    const quizScores = latestAttempts(data.attempts).map(({ lessonId, score, maxScore }) => ({
+      lessonId,
+      score,
+      maxScore,
+    }))
+    return c.json({ courseId, ...computeCourseProgress(data), quizScores }, 200)
   })
   .openapi(setLessonProgressRoute, async (c) => {
     const authUser = c.get('authUser')

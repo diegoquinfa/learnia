@@ -96,6 +96,20 @@ it('reports which lessons are done, recent activity and quizzes to review, only 
     { courseId: course.id, lessonId: lessonIds[1], title: 'slipped', score: 2, maxScore: 3 },
   ])
 
+  const progress = await call<{ quizScores: unknown[] }>(
+    env,
+    admin,
+    'GET',
+    `/courses/${course.id}/progress`,
+  )
+  expect(progress.body.quizScores).toHaveLength(2)
+  expect(progress.body.quizScores).toEqual(
+    expect.arrayContaining([
+      { lessonId: lessonIds[0], score: 3, maxScore: 3 },
+      { lessonId: lessonIds[1], score: 2, maxScore: 3 },
+    ]),
+  )
+
   const stranger = await call<Overview>(env, student, 'GET', '/learning/overview')
   expect(stranger.body).toEqual({ courses: [], activity: [], review: [] })
 })

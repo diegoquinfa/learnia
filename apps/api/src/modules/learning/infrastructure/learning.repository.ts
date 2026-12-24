@@ -132,7 +132,12 @@ export function createLearningRepository(binding: D1Binding) {
               ),
             ),
           db
-            .select({ lessonId: schema.quizzes.lessonId })
+            .select({
+              lessonId: schema.quizzes.lessonId,
+              score: schema.quizAttempts.score,
+              maxScore: schema.quizAttempts.maxScore,
+              createdAt: schema.quizAttempts.createdAt,
+            })
             .from(schema.quizAttempts)
             .innerJoin(
               schema.quizzes,
@@ -159,6 +164,7 @@ export function createLearningRepository(binding: D1Binding) {
           orderedLessons: [] as OutlineLessonProgressItem[],
           completedLessonIds: new Set<string>(),
           attemptedQuizLessonIds: new Set<string>(),
+          attempts: attemptRows,
         }
       }
 
@@ -180,6 +186,7 @@ export function createLearningRepository(binding: D1Binding) {
         orderedLessons,
         completedLessonIds: new Set(progressRows.map((r) => r.lessonId)),
         attemptedQuizLessonIds: new Set(attemptRows.map((r) => r.lessonId)),
+        attempts: attemptRows,
       }
     },
 
