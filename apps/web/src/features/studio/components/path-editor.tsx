@@ -226,7 +226,7 @@ function ModuleBlock({
                     <PathStop kind="lesson" state={lit ? 'current' : 'todo'} />
                   </span>
                   <Link
-                    to="/studio/courses/$courseId/lessons/$lessonId"
+                    to="/courses/$courseId/lessons/$lessonId/edit"
                     params={{ courseId, lessonId: lesson.id }}
                     className={cn(
                       'flex min-h-12 min-w-0 items-center gap-2 transition-colors hover:text-ink',
@@ -261,13 +261,17 @@ function ModuleBlock({
                     <span aria-hidden className="relative -mb-3 self-stretch">
                       <PathLine />
                     </span>
-                    <span className="flex min-w-0 gap-2">
+                    <Link
+                      to="/courses/$courseId/lessons/$lessonId/quiz/edit"
+                      params={{ courseId, lessonId: lesson.id }}
+                      className="flex min-w-0 gap-2 transition-colors hover:text-ink"
+                    >
                       <span className="w-8 shrink-0">
                         <PathBranch />
                         <span className="sr-only">{m.common_quiz()}: </span>
                       </span>
                       <span className="min-w-0 break-words">{lesson.quiz.title}</span>
-                    </span>
+                    </Link>
                     <span className="label-mono pr-3 leading-5 whitespace-nowrap tabular-nums">
                       {lesson.quiz.questionCount === 1
                         ? m.learning_quiz_meta_one()
@@ -296,7 +300,7 @@ function ModuleBlock({
           })
           await refresh()
           await navigate({
-            to: '/studio/courses/$courseId/lessons/$lessonId',
+            to: '/courses/$courseId/lessons/$lessonId/edit',
             params: { courseId, lessonId: lesson.id },
           })
         }}

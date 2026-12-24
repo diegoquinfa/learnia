@@ -333,18 +333,15 @@
   --crepe-shadow-1: none;
   --crepe-shadow-2: none;
   position: relative;
-  border: 1px solid var(--color-line-strong);
+  background: none;
 }
 
-.lesson-editor .milkdown:focus-within {
-  border-color: var(--color-signal);
-}
-
-/* Room on the left for the add and drag handles. */
+/* The text keeps the reader's place; the add and drag handles use the page's margin. */
 .lesson-editor .milkdown .ProseMirror {
   box-sizing: content-box;
   min-height: 24rem;
-  padding: 1.5rem 1rem 1.5rem 6rem;
+  margin-left: -3rem;
+  padding: 0 0 1.5rem 5rem;
   outline: none;
 }
 
@@ -364,10 +361,17 @@
   z-index: 40;
 }
 
+@media (width >= 80rem) {
+  .lesson-editor .milkdown .ProseMirror {
+    margin-left: -5rem;
+  }
+}
+
 /* Phones: no add/drag handles (they need a pointer), so the text gets the width back. */
 @media (width < 48rem) {
   .lesson-editor .milkdown .ProseMirror {
-    padding-inline: 1rem;
+    margin-left: 0;
+    padding-inline: 0;
   }
 
   .lesson-editor .milkdown-block-handle {

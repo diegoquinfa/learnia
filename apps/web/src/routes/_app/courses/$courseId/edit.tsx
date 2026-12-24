@@ -76,7 +76,7 @@ function EditPage({ courseId }: { courseId: string }) {
                 const lesson = lessons[ring]
                 if (!lesson) return
                 void navigate({
-                  to: '/studio/courses/$courseId/lessons/$lessonId',
+                  to: '/courses/$courseId/lessons/$lessonId/edit',
                   params: { courseId, lessonId: lesson.id },
                 })
               }}
