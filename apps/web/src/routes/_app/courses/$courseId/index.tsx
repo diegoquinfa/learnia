@@ -1,18 +1,18 @@
 import { m } from '@learnia/i18n/messages'
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { courseQuery, loadCourse, progressQuery } from '#/features/learning/api/courses.queries'
-import { CourseInviteDialog } from '#/features/learning/components/course-invite-dialog'
 import { CourseLeaveDialog } from '#/features/learning/components/course-leave-dialog'
 import { CourseSummary } from '#/features/learning/components/course-summary'
 import { CourseSyllabus } from '#/features/learning/components/course-syllabus'
+import { CourseTabs } from '#/features/learning/components/course-tabs'
 import { CoursePending, LearningError } from '#/features/learning/components/states'
 import { canEdit } from '#/features/learning/lib/course-access'
-import { courseRings } from '#/features/learning/lib/course-rings'
+import { courseMap } from '#/features/learning/lib/course-map'
+import { CreateInvite } from '#/features/studio/components/invites-section'
 import { meQuery } from '#/shared/auth/session'
 import { pageTitle } from '#/shared/lib/page-title'
-import { Button } from '#/shared/ui/button'
 import { EmptyState } from '#/shared/ui/feedback'
 import { Page } from '#/shared/ui/page'
 
@@ -31,28 +31,11 @@ function CoursePage() {
   const { data: progress } = useSuspenseQuery(progressQuery(courseId))
   const { course, modules, myRole, canInvite, viaProgram } = data
   const [pointed, setPointed] = useState<string | null>(null)
-  const lessons = modules.flatMap((module, moduleIndex) =>
-    module.lessons.map(({ id, title }, index) => ({
-      id,
-      title,
-      number: `${moduleIndex + 1}.${index + 1}`,
-    })),
-  )
-  const rings = courseRings(
-    lessons.map(({ id }) => progress.completedLessonIds.includes(id)),
-    progress.next,
-  )
+  const { lessons, rings } = courseMap(modules, progress)
   const editable = canEdit(me, myRole)
   const actions = (
     <>
-      {editable ? (
-        <Button asChild variant="outline">
-          <Link to="/studio/courses/$courseId" params={{ courseId }}>
-            {m.learning_edit()}
-          </Link>
-        </Button>
-      ) : null}
-      {canInvite ? <CourseInviteDialog courseId={courseId} canManage={editable} /> : null}
+      {canInvite ? <CreateInvite target={{ courseId }} canManage={editable} /> : null}
       {/* Program access cannot be left course by course. */}
       {!viaProgram && (myRole === 'editor' || myRole === 'student') ? (
         <CourseLeaveDialog courseId={courseId} title={course.title} userId={me.user.id} />
@@ -73,6 +56,7 @@ function CoursePage() {
           onPoint={setPointed}
         />
         <section aria-labelledby="syllabus" className="flex min-w-0 flex-col gap-6 lg:col-span-7">
+          {editable ? <CourseTabs courseId={courseId} /> : null}
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <h2 id="syllabus" className="type-heading">
               {m.learning_outline()}

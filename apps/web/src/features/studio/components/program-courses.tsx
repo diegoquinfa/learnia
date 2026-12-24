@@ -73,7 +73,7 @@ export function ProgramCourses({
                 {String(index + 1).padStart(2, '0')}
               </span>
               <Link
-                to="/studio/courses/$courseId"
+                to="/courses/$courseId/edit"
                 params={{ courseId: course.id }}
                 className="min-w-0 flex-1 text-base break-words hover:text-signal"
               >

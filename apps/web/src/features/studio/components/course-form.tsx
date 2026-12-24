@@ -1,20 +1,11 @@
 import { m } from '@learnia/i18n/messages'
 import { useStore } from '@tanstack/react-form'
-import { useEffect, useState } from 'react'
-import { z } from 'zod'
 import { COVER_COLORS, CourseCover, type CoverColor } from '#/shared/ui/course-cover'
 import { InlineError } from '#/shared/ui/feedback'
-import { submitThenChange, useAppForm } from '#/shared/ui/form'
-import { courseSchema } from '../lib/course-schema'
+import { useCourseForm, type CourseFormOptions } from '../hooks/use-course-form'
 import { SaveStatus } from './status'
 
-export type CourseValues = {
-  title: string
-  description: string
-  coverColor: CoverColor
-}
-
-const COLOR_NAMES: Record<CoverColor, () => string> = {
+export const COLOR_NAMES: Record<CoverColor, () => string> = {
   ink: () => m.studio_color_ink(),
   signal: () => m.studio_color_signal(),
   sand: () => m.studio_color_sand(),
@@ -24,40 +15,11 @@ const COLOR_NAMES: Record<CoverColor, () => string> = {
 }
 
 export function CourseForm({
-  initial,
   submitLabel,
-  onSubmit,
-  onDirtyChange,
-}: {
-  initial: CourseValues
-  submitLabel: string
-  onSubmit: (value: CourseValues) => Promise<unknown>
-  onDirtyChange: (dirty: boolean) => void
-}) {
-  const [error, setError] = useState<unknown>()
-  const [saved, setSaved] = useState(false)
-  const form = useAppForm({
-    defaultValues: initial,
-    validationLogic: submitThenChange,
-    validators: {
-      onDynamic: courseSchema.extend({ coverColor: z.enum(COVER_COLORS) }),
-    },
-    onSubmit: async ({ value }) => {
-      setError(undefined)
-      setSaved(false)
-      try {
-        const clean = { ...value, title: value.title.trim() }
-        await onSubmit(clean)
-        form.reset(clean)
-        setSaved(true)
-      } catch (caught) {
-        setError(caught)
-      }
-    },
-  })
-  const dirty = useStore(form.store, (state) => !state.isDefaultValue)
+  ...options
+}: CourseFormOptions & { submitLabel: string }) {
+  const { form, error, saved, dirty } = useCourseForm(options)
   const title = useStore(form.store, (state) => state.values.title)
-  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
 
   return (
     <form
@@ -74,10 +36,7 @@ export function CourseForm({
       </form.AppField>
       <form.AppField name="description">
         {(field) => (
-          <field.TextareaField
-            label={m.studio_field_description()}
-            hint={m.common_optional()}
-          />
+          <field.TextareaField label={m.studio_field_description()} hint={m.common_optional()} />
         )}
       </form.AppField>
       <form.AppField name="coverColor">

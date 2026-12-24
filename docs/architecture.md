@@ -174,9 +174,10 @@ Instead of separate role-based dashboards, TanStack Start renders one unified wo
 
 - **My Learning (`/`)** — default view for all users: "Continue learning", enrolled courses with progress, and MCP/API setup.
 - **Courses (`/courses`)** — study and manage.
-- **Studio (`/studio/*`)** — the editors; `/studio` opens Courses. Needs `canAccessStudio`; guarded by `beforeLoad`.
+- **Course editing** — `/courses/:id/edit` and `/courses/:id/people`, for owners, editors and super admins; `/studio/courses/:id` redirects there.
+- **Studio (`/studio/*`)** — the new course, lesson and program editors; `/studio` opens Courses. Needs `canAccessStudio`; guarded by `beforeLoad`.
 - **Admin (`/admin/*`)** — visible only when `canManageInstance` (`super_admin`). Guarded by route `beforeLoad`.
-- **Course View (`/courses/:courseId`)** — unified lesson/quiz reader; exposes **Edit** mode for `owner`/`editor` and **Invite** action when permitted.
+- **Course View (`/courses/:courseId`)** — unified lesson/quiz reader; exposes the **Edit** and **People** tabs for `owner`/`editor` and **Invite** action when permitted.
 - **Security rule**: frontend hides UI for UX; Hono middleware and domain use cases enforce every permission check.
 
 ## Monorepo Layout
@@ -210,14 +211,3 @@ For authoring error codes and translations, follow the [errors and i18n standard
 
 - **Uniform API error envelope**: `{ error: { code, params?, message } }` where `message` is resolved via `@learnia/i18n` using `Accept-Language` (fallback `en`) for Scalar, logs, and MCP clients, while the Web UI translates `code + params` using the active Paraglide locale.
 - **Compile-time coverage**: `@learnia/i18n` maps `Record<ErrorCode, ...>` directly to Paraglide compiled message functions so missing translations fail TypeScript checks.
-
-## v1 Readiness Checklist
-
-- [x] Replace starter `apps/web` with TanStack Start (Cloudflare Workers) and remove unused starter `apps/docs`
-- [x] Configure `oxlint` and `oxfmt` at the monorepo root
-- [x] Create `packages/db` (Drizzle + local D1) and `packages/domain` (Zod + RBAC capabilities)
-- [x] Create `apps/api` (Hono + OpenAPI/Scalar + Better Auth + `@better-auth/mcp`) and mount it at `apps/web` `/api/$` and `/.well-known/$`
-- [x] Implement first-run Super Admin setup, `/api/me` (with `canAccessStudio`), unified `invites`, admin settings/users, and two-level RBAC middleware
-- [x] Build Course → Module → Lesson → Quiz CRUD, atomic outline reordering, course members, and per-user progress, persisted quiz attempts, and notes tracking
-- [x] Add encrypted BYOK / Instance AI layer (`@tanstack/ai`) with read-only in-app drafting + Socratic/Q&A tutor
-- [x] Expose shared `toolDefinition()` tools (all 15) via `@tanstack/ai-mcp` (`createMCPServer`) behind `@better-auth/mcp` with open PKCE DCR and explicit user consent

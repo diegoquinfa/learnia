@@ -18,11 +18,7 @@ import { outlineFormSchema } from '../lib/outline-schema'
 import { saveOutline } from '../lib/save-outline'
 
 /** Phase one: brief, editable outline, and only then the course is created. */
-export function OutlineGenerator({
-  onDirtyChange,
-}: {
-  onDirtyChange: (dirty: boolean) => void
-}) {
+export function OutlineGenerator({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const [brief, setBrief] = useState('')
   const ai = useAiDraft()
   const isDone = !ai.isLoading && ai.text !== ''
@@ -89,13 +85,7 @@ export function OutlineGenerator({
   )
 }
 
-function OutlineForm({
-  draft,
-  onDiscard,
-}: {
-  draft: OutlineDraft
-  onDiscard: () => void
-}) {
+function OutlineForm({ draft, onDiscard }: { draft: OutlineDraft; onDiscard: () => void }) {
   const navigate = useNavigate()
   const refresh = useRefresh()
   const [error, setError] = useState<unknown>()
@@ -109,7 +99,7 @@ function OutlineForm({
         const courseId = await saveOutline(api, outlineFormSchema.parse(value))
         await refresh()
         await navigate({
-          to: '/studio/courses/$courseId',
+          to: '/courses/$courseId/edit',
           params: { courseId },
           ignoreBlocker: true,
         })

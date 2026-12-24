@@ -3,7 +3,7 @@
 Open-source, self-hosted AI learning platform deployed as a single Cloudflare Worker with Cloudflare D1. Users create structured courses (reading/explanations and quizzes), study individually or in invited groups with independent per-user progress, and use either in-app AI (BYOK or an optional instance key) or an OAuth 2.1 MCP server connected to external AI clients.
 
 > [!NOTE]
-> **Learnia** is a working title. See [docs/architecture.md](./docs/architecture.md) for the RBAC model, D1 schema, AI/MCP design, and v1 checklist.
+> **Learnia** is a working title. See [docs/architecture.md](./docs/architecture.md) for the RBAC model, D1 schema, and AI/MCP design.
 
 ## Required Environment Variables & Secrets
 
@@ -110,4 +110,5 @@ In-app chat (`POST /api/ai/chat`) is read-only in all modes:
 | `packages/db` | `@learnia/db` | Drizzle ORM schema and Cloudflare D1 migrations |
 | `packages/i18n` | `@learnia/i18n` | Paraglide JS (`en`, `es`) message catalogs and compile-time `ErrorCode` translator |
 | `packages/ui` | `@repo/ui` | Shared React UI primitives |
-| [`docs/architecture.md`](./docs/architecture.md) | — | Product architecture, RBAC, D1 schema, AI/MCP design, and v1 checklist |
+| [`docs/architecture.md`](./docs/architecture.md) | — | Product architecture, RBAC, D1 schema, and AI/MCP design |
+| [`docs/v1-checklist.md`](./docs/v1-checklist.md) | — | What v1 had to include |

@@ -24,7 +24,7 @@ export type OutlineLesson = {
   id: string
   title: string
   position: number
-  quiz: { id: string; title: string } | null
+  quiz: { id: string; title: string; questionCount: number } | null
 }
 
 export type OutlineModule = {

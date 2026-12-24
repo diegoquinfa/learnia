@@ -97,7 +97,14 @@ export function InvitesList({ target }: { target: InviteTarget }) {
   )
 }
 
-export function CreateInvite({ target }: { target: InviteTarget }) {
+export function CreateInvite({
+  target,
+  canManage,
+}: {
+  target: InviteTarget
+  /** The API lets anyone else invite plain students only. */
+  canManage: boolean
+}) {
   const [open, setOpen] = useState(false)
   const [link, setLink] = useState<string>()
   return (
@@ -110,9 +117,7 @@ export function CreateInvite({ target }: { target: InviteTarget }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          {m.studio_invite_create()}
-        </Button>
+        <Button variant="outline">{m.learning_invite()}</Button>
       </DialogTrigger>
       <DialogContent
         title={link ? m.studio_invite_ready() : m.studio_invite_create()}
@@ -125,7 +130,7 @@ export function CreateInvite({ target }: { target: InviteTarget }) {
         {link ? (
           <InviteLink link={link} onDone={() => setOpen(false)} />
         ) : (
-          <InviteForm target={target} onCreated={setLink} />
+          <InviteForm target={target} canManage={canManage} onCreated={setLink} />
         )}
       </DialogContent>
     </Dialog>
@@ -156,9 +161,11 @@ function InviteLink({ link, onDone }: { link: string; onDone: () => void }) {
 
 function InviteForm({
   target,
+  canManage,
   onCreated,
 }: {
   target: InviteTarget
+  canManage: boolean
   onCreated: (link: string) => void
 }) {
   const queryClient = useQueryClient()
@@ -191,6 +198,7 @@ function InviteForm({
     },
   })
   const role = useStore(form.store, (state) => state.values.role)
+  const choosesRole = canManage && 'courseId' in target
   return (
     <form
       method="post"
@@ -201,7 +209,7 @@ function InviteForm({
         void form.handleSubmit()
       }}
     >
-      {'courseId' in target ? (
+      {choosesRole ? (
         <form.AppField name="role">
           {(field) => (
             <field.SelectField
@@ -215,7 +223,7 @@ function InviteForm({
           )}
         </form.AppField>
       ) : null}
-      {'courseId' in target && role === 'student' ? (
+      {choosesRole && role === 'student' ? (
         <form.AppField name="canInvite">
           {(field) => (
             <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-soft">
