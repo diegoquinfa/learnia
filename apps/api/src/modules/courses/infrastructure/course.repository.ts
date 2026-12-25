@@ -1,12 +1,4 @@
-import {
-  and,
-  asc,
-  createDb,
-  desc,
-  eq,
-  schema,
-  type D1Binding,
-} from '@learnia/db'
+import { and, asc, createDb, desc, eq, schema, sql, type D1Binding } from '@learnia/db'
 import type { CourseCoverColor, CourseRole } from '@learnia/domain'
 import { assertValidCourseOrder } from '../domain/course.policy'
 
@@ -24,27 +16,26 @@ export function createCourseRepository(binding: D1Binding) {
     async getCourseMembership(
       courseId: string,
       userId: string,
-    ): Promise<{ role: CourseRole; canInvite: boolean } | null> {
+    ): Promise<{
+      role: CourseRole
+      canInvite: boolean
+      viaProgram: boolean
+    } | null> {
       const [row] = await db
         .select({
-          role: schema.courseMembers.role,
-          canInvite: schema.courseMembers.canInvite,
+          role: schema.courseAccess.role,
+          canInvite: schema.courseAccess.canInvite,
+          viaProgram: schema.courseAccess.viaProgram,
         })
-        .from(schema.courseMembers)
+        .from(schema.courseAccess)
         .where(
-          and(
-            eq(schema.courseMembers.courseId, courseId),
-            eq(schema.courseMembers.userId, userId),
-          ),
+          and(eq(schema.courseAccess.courseId, courseId), eq(schema.courseAccess.userId, userId)),
         )
         .limit(1)
       return row ?? null
     },
 
-    async getCourseRole(
-      courseId: string,
-      userId: string,
-    ): Promise<CourseRole | null> {
+    async getCourseRole(courseId: string, userId: string): Promise<CourseRole | null> {
       const membership = await this.getCourseMembership(courseId, userId)
       return membership?.role ?? null
     },
@@ -52,19 +43,21 @@ export function createCourseRepository(binding: D1Binding) {
     async listCourseMembers(courseId: string) {
       return db
         .select({
-          userId: schema.courseMembers.userId,
+          userId: schema.courseAccess.userId,
           name: schema.user.name,
           email: schema.user.email,
-          role: schema.courseMembers.role,
-          canInvite: schema.courseMembers.canInvite,
-          joinedAt: schema.courseMembers.joinedAt,
+          role: schema.courseAccess.role,
+          canInvite: schema.courseAccess.canInvite,
+          viaProgram: schema.courseAccess.viaProgram,
+          joinedAt: schema.courseAccess.joinedAt,
         })
-        .from(schema.courseMembers)
-        .innerJoin(schema.user, eq(schema.courseMembers.userId, schema.user.id))
-        .where(eq(schema.courseMembers.courseId, courseId))
-        .orderBy(asc(schema.courseMembers.joinedAt))
+        .from(schema.courseAccess)
+        .innerJoin(schema.user, eq(schema.courseAccess.userId, schema.user.id))
+        .where(eq(schema.courseAccess.courseId, courseId))
+        .orderBy(asc(schema.courseAccess.joinedAt))
     },
 
+    /** Direct members only: program access is managed from the program. */
     async findCourseMember(courseId: string, userId: string) {
       const [row] = await db
         .select({
@@ -78,10 +71,7 @@ export function createCourseRepository(binding: D1Binding) {
         .from(schema.courseMembers)
         .innerJoin(schema.user, eq(schema.courseMembers.userId, schema.user.id))
         .where(
-          and(
-            eq(schema.courseMembers.courseId, courseId),
-            eq(schema.courseMembers.userId, userId),
-          ),
+          and(eq(schema.courseMembers.courseId, courseId), eq(schema.courseMembers.userId, userId)),
         )
         .limit(1)
       return row ?? null
@@ -106,17 +96,11 @@ export function createCourseRepository(binding: D1Binding) {
       return this.findCourseMember(courseId, userId)
     },
 
-    async removeCourseMember(
-      courseId: string,
-      userId: string,
-    ): Promise<boolean> {
+    async removeCourseMember(courseId: string, userId: string): Promise<boolean> {
       const deleted = await db
         .delete(schema.courseMembers)
         .where(
-          and(
-            eq(schema.courseMembers.courseId, courseId),
-            eq(schema.courseMembers.userId, userId),
-          ),
+          and(eq(schema.courseMembers.courseId, courseId), eq(schema.courseMembers.userId, userId)),
         )
         .returning({ userId: schema.courseMembers.userId })
       return deleted.length > 0
@@ -134,6 +118,8 @@ export function createCourseRepository(binding: D1Binding) {
         title: params.title,
         description: params.description,
         coverColor: params.coverColor ?? ('ink' as const),
+        programId: null,
+        position: 0,
         createdByUserId: params.userId,
         createdAt: params.now,
         updatedAt: params.now,
@@ -153,21 +139,20 @@ export function createCourseRepository(binding: D1Binding) {
       const rows = await db
         .select({
           course: schema.courses,
-          role: schema.courseMembers.role,
-          canInvite: schema.courseMembers.canInvite,
+          role: schema.courseAccess.role,
+          canInvite: schema.courseAccess.canInvite,
+          viaProgram: schema.courseAccess.viaProgram,
         })
-        .from(schema.courseMembers)
-        .innerJoin(
-          schema.courses,
-          eq(schema.courseMembers.courseId, schema.courses.id),
-        )
-        .where(eq(schema.courseMembers.userId, userId))
+        .from(schema.courseAccess)
+        .innerJoin(schema.courses, eq(schema.courseAccess.courseId, schema.courses.id))
+        .where(eq(schema.courseAccess.userId, userId))
         .orderBy(desc(schema.courses.updatedAt))
 
       return rows.map((row) => ({
         ...row.course,
         myRole: row.role,
         canInvite: row.canInvite,
+        viaProgram: row.viaProgram,
       }))
     },
 
@@ -175,14 +160,15 @@ export function createCourseRepository(binding: D1Binding) {
       const rows = await db
         .select({
           course: schema.courses,
-          role: schema.courseMembers.role,
+          role: schema.courseAccess.role,
+          viaProgram: schema.courseAccess.viaProgram,
         })
         .from(schema.courses)
         .leftJoin(
-          schema.courseMembers,
+          schema.courseAccess,
           and(
-            eq(schema.courseMembers.courseId, schema.courses.id),
-            eq(schema.courseMembers.userId, userId),
+            eq(schema.courseAccess.courseId, schema.courses.id),
+            eq(schema.courseAccess.userId, userId),
           ),
         )
         .orderBy(desc(schema.courses.updatedAt))
@@ -191,6 +177,7 @@ export function createCourseRepository(binding: D1Binding) {
         ...row.course,
         myRole: row.role ?? null,
         canInvite: true,
+        viaProgram: row.viaProgram ?? false,
       }))
     },
 
@@ -201,6 +188,25 @@ export function createCourseRepository(binding: D1Binding) {
         .where(eq(schema.courses.id, courseId))
         .limit(1)
       return course ?? null
+    },
+
+    async getBrief(courseId: string): Promise<string> {
+      const [row] = await db
+        .select({ brief: schema.courseBriefs.brief })
+        .from(schema.courseBriefs)
+        .where(eq(schema.courseBriefs.courseId, courseId))
+        .limit(1)
+      return row?.brief ?? ''
+    },
+
+    async setBrief(courseId: string, brief: string, now: Date): Promise<void> {
+      await db
+        .insert(schema.courseBriefs)
+        .values({ courseId, brief, updatedAt: now })
+        .onConflictDoUpdate({
+          target: schema.courseBriefs.courseId,
+          set: { brief, updatedAt: now },
+        })
     },
 
     async getCourseOutline(courseId: string) {
@@ -218,15 +224,18 @@ export function createCourseRepository(binding: D1Binding) {
             id: schema.lessons.id,
             moduleId: schema.lessons.moduleId,
             title: schema.lessons.title,
+            objective: schema.lessons.objective,
+            // SQLite trims only spaces unless told otherwise.
+            hasContent:
+              sql`trim(${schema.lessons.contentMarkdown}, char(9, 10, 13, 32)) <> ''`.mapWith(
+                Boolean,
+              ),
             position: schema.lessons.position,
             createdAt: schema.lessons.createdAt,
             updatedAt: schema.lessons.updatedAt,
           })
           .from(schema.lessons)
-          .innerJoin(
-            schema.modules,
-            eq(schema.lessons.moduleId, schema.modules.id),
-          )
+          .innerJoin(schema.modules, eq(schema.lessons.moduleId, schema.modules.id))
           .where(eq(schema.modules.courseId, courseId))
           .orderBy(asc(schema.lessons.position)),
         db
@@ -234,16 +243,14 @@ export function createCourseRepository(binding: D1Binding) {
             id: schema.quizzes.id,
             lessonId: schema.quizzes.lessonId,
             title: schema.quizzes.title,
+            questionCount: db.$count(
+              schema.quizQuestions,
+              eq(schema.quizQuestions.quizId, schema.quizzes.id),
+            ),
           })
           .from(schema.quizzes)
-          .innerJoin(
-            schema.lessons,
-            eq(schema.quizzes.lessonId, schema.lessons.id),
-          )
-          .innerJoin(
-            schema.modules,
-            eq(schema.lessons.moduleId, schema.modules.id),
-          )
+          .innerJoin(schema.lessons, eq(schema.quizzes.lessonId, schema.lessons.id))
+          .innerJoin(schema.modules, eq(schema.lessons.moduleId, schema.modules.id))
           .where(eq(schema.modules.courseId, courseId)),
       ])
 
@@ -288,12 +295,7 @@ export function createCourseRepository(binding: D1Binding) {
       return deleted.length > 0
     },
 
-    async createModule(params: {
-      courseId: string
-      title: string
-      position: number
-      now: Date
-    }) {
+    async createModule(params: { courseId: string; title: string; position: number; now: Date }) {
       const mod = {
         id: crypto.randomUUID(),
         courseId: params.courseId,
@@ -313,12 +315,7 @@ export function createCourseRepository(binding: D1Binding) {
       const [updated] = await db
         .update(schema.modules)
         .set(patch)
-        .where(
-          and(
-            eq(schema.modules.id, moduleId),
-            eq(schema.modules.courseId, courseId),
-          ),
-        )
+        .where(and(eq(schema.modules.id, moduleId), eq(schema.modules.courseId, courseId)))
         .returning()
       return updated ?? null
     },
@@ -326,29 +323,16 @@ export function createCourseRepository(binding: D1Binding) {
     async deleteModule(courseId: string, moduleId: string): Promise<boolean> {
       const deleted = await db
         .delete(schema.modules)
-        .where(
-          and(
-            eq(schema.modules.id, moduleId),
-            eq(schema.modules.courseId, courseId),
-          ),
-        )
+        .where(and(eq(schema.modules.id, moduleId), eq(schema.modules.courseId, courseId)))
         .returning({ id: schema.modules.id })
       return deleted.length > 0
     },
 
-    async moduleBelongsToCourse(
-      courseId: string,
-      moduleId: string,
-    ): Promise<boolean> {
+    async moduleBelongsToCourse(courseId: string, moduleId: string): Promise<boolean> {
       const [row] = await db
         .select({ id: schema.modules.id })
         .from(schema.modules)
-        .where(
-          and(
-            eq(schema.modules.id, moduleId),
-            eq(schema.modules.courseId, courseId),
-          ),
-        )
+        .where(and(eq(schema.modules.id, moduleId), eq(schema.modules.courseId, courseId)))
         .limit(1)
       return Boolean(row)
     },
@@ -356,6 +340,7 @@ export function createCourseRepository(binding: D1Binding) {
     async createLesson(params: {
       moduleId: string
       title: string
+      objective?: string
       contentMarkdown: string
       position: number
       now: Date
@@ -364,6 +349,7 @@ export function createCourseRepository(binding: D1Binding) {
         id: crypto.randomUUID(),
         moduleId: params.moduleId,
         title: params.title,
+        objective: params.objective ?? '',
         contentMarkdown: params.contentMarkdown,
         position: params.position,
         createdAt: params.now,
@@ -377,16 +363,8 @@ export function createCourseRepository(binding: D1Binding) {
       const [row] = await db
         .select({ lesson: schema.lessons })
         .from(schema.lessons)
-        .innerJoin(
-          schema.modules,
-          eq(schema.lessons.moduleId, schema.modules.id),
-        )
-        .where(
-          and(
-            eq(schema.lessons.id, lessonId),
-            eq(schema.modules.courseId, courseId),
-          ),
-        )
+        .innerJoin(schema.modules, eq(schema.lessons.moduleId, schema.modules.id))
+        .where(and(eq(schema.lessons.id, lessonId), eq(schema.modules.courseId, courseId)))
         .limit(1)
 
       if (!row) return null
@@ -426,7 +404,12 @@ export function createCourseRepository(binding: D1Binding) {
     async updateLesson(
       courseId: string,
       lessonId: string,
-      patch: { title?: string; contentMarkdown?: string; position?: number },
+      patch: {
+        title?: string
+        objective?: string
+        contentMarkdown?: string
+        position?: number
+      },
       now: Date,
     ) {
       const existing = await this.getLessonDetail(courseId, lessonId)
@@ -454,18 +437,17 @@ export function createCourseRepository(binding: D1Binding) {
     async upsertLessonQuiz(params: {
       courseId: string
       lessonId: string
+      /** For a quiz that does not exist yet: adding the same one twice fails. */
+      id?: string
       title: string
       questions: QuizQuestionInput[]
       now: Date
     }) {
-      const existing = await this.getLessonDetail(
-        params.courseId,
-        params.lessonId,
-      )
+      const existing = await this.getLessonDetail(params.courseId, params.lessonId)
       if (!existing) return null
 
       const existingQuizId = existing.quiz?.id
-      const quizId = existingQuizId ?? crypto.randomUUID()
+      const quizId = existingQuizId ?? params.id ?? crypto.randomUUID()
 
       const questionRows = params.questions.map((q, index) => ({
         id: crypto.randomUUID(),
@@ -490,12 +472,8 @@ export function createCourseRepository(binding: D1Binding) {
               .update(schema.quizzes)
               .set({ title: params.title })
               .where(eq(schema.quizzes.id, quizId)),
-            db
-              .delete(schema.quizQuestions)
-              .where(eq(schema.quizQuestions.quizId, quizId)),
-            ...questionChunks.map((chunk) =>
-              db.insert(schema.quizQuestions).values(chunk),
-            ),
+            db.delete(schema.quizQuestions).where(eq(schema.quizQuestions.quizId, quizId)),
+            ...questionChunks.map((chunk) => db.insert(schema.quizQuestions).values(chunk)),
           ]
         : [
             db.insert(schema.quizzes).values({
@@ -504,9 +482,7 @@ export function createCourseRepository(binding: D1Binding) {
               title: params.title,
               createdAt: params.now,
             }),
-            ...questionChunks.map((chunk) =>
-              db.insert(schema.quizQuestions).values(chunk),
-            ),
+            ...questionChunks.map((chunk) => db.insert(schema.quizQuestions).values(chunk)),
           ]
 
       const [firstStatement, ...restStatements] = statements
@@ -529,10 +505,7 @@ export function createCourseRepository(binding: D1Binding) {
       }
     },
 
-    async deleteLessonQuiz(
-      courseId: string,
-      lessonId: string,
-    ): Promise<boolean> {
+    async deleteLessonQuiz(courseId: string, lessonId: string): Promise<boolean> {
       const existing = await this.getLessonDetail(courseId, lessonId)
       if (!existing?.quiz) return false
 
@@ -559,10 +532,7 @@ export function createCourseRepository(binding: D1Binding) {
         db
           .select({ id: schema.lessons.id })
           .from(schema.lessons)
-          .innerJoin(
-            schema.modules,
-            eq(schema.lessons.moduleId, schema.modules.id),
-          )
+          .innerJoin(schema.modules, eq(schema.lessons.moduleId, schema.modules.id))
           .where(eq(schema.modules.courseId, courseId)),
       ])
 
@@ -576,12 +546,7 @@ export function createCourseRepository(binding: D1Binding) {
         db
           .update(schema.modules)
           .set({ position: modIndex })
-          .where(
-            and(
-              eq(schema.modules.id, mod.id),
-              eq(schema.modules.courseId, courseId),
-            ),
-          ),
+          .where(and(eq(schema.modules.id, mod.id), eq(schema.modules.courseId, courseId))),
         ...mod.lessonIds.map((lessonId, lessonIndex) =>
           db
             .update(schema.lessons)

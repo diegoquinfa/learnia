@@ -1,16 +1,10 @@
 import { m } from '@learnia/i18n/messages'
 import { linkOptions } from '@tanstack/react-router'
-import {
-  BookOpenIcon,
-  LibraryIcon,
-  PencilRulerIcon,
-  SettingsIcon,
-  ShieldIcon,
-} from 'lucide-react'
-import { canAccessStudio, type Me } from '../auth/session'
+import { BookOpenIcon, LibraryIcon, SettingsIcon, ShieldIcon } from 'lucide-react'
+import type { Me } from '../auth/session'
 
 /** Every destination this user can open, in order. `bar`: also in the mobile bottom bar. */
-export function navItems(me: Me) {
+export function navItems(me: Me, pathname: string) {
   return [
     {
       link: linkOptions({ to: '/', activeOptions: { exact: true } }),
@@ -20,18 +14,15 @@ export function navItems(me: Me) {
       show: true,
     },
     {
-      link: linkOptions({ to: '/courses' }),
+      link: linkOptions({
+        to: '/courses',
+        // The program editor belongs to Courses.
+        'aria-current': pathname.startsWith('/programs/') ? 'page' : undefined,
+      }),
       label: m.common_nav_courses(),
       icon: LibraryIcon,
       bar: true,
       show: true,
-    },
-    {
-      link: linkOptions({ to: '/studio' }),
-      label: m.common_nav_studio(),
-      icon: PencilRulerIcon,
-      bar: true,
-      show: canAccessStudio(me),
     },
     {
       link: linkOptions({ to: '/admin' }),

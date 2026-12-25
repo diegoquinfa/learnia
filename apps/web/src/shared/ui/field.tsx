@@ -11,18 +11,24 @@ export function Field({
   label,
   hint,
   error,
+  hideLabel,
   children,
 }: {
   label: ReactNode
   hint?: ReactNode
   error?: ReactNode
+  /** Keeps the label for assistive tech when the control's surroundings already name it. */
+  hideLabel?: boolean
   children: (control: ControlProps) => ReactNode
 }) {
   const id = useId()
   const note = error ?? hint
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="label-mono text-muted-foreground">
+      <label
+        htmlFor={id}
+        className={hideLabel ? 'sr-only' : 'label-mono text-muted-foreground'}
+      >
         {label}
       </label>
       {children({

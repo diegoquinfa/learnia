@@ -34,7 +34,7 @@ it('refreshes only the overview after the saved note is put into the cache', asy
   const note = noteQuery('course', 'lesson').queryKey
   const saved = { contentMarkdown: 'Saved note', updatedAt: '2026-01-01T00:00:00Z' }
   client.setQueryData(note, saved)
-  client.setQueryData(overviewQuery.queryKey, { courses: [] })
+  client.setQueryData(overviewQuery.queryKey, { courses: [], activity: [], review: [] })
 
   await invalidateOverview(client)
 

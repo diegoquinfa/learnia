@@ -1,15 +1,8 @@
 import { createRoute } from '@hono/zod-openapi'
 import { canEditCourse, DomainError, ERROR_CODES } from '@learnia/domain'
-import {
-  apiErrorSchema,
-  createOpenApiApp,
-  jsonContent,
-} from '../../../shared/openapi'
+import { apiErrorSchema, createOpenApiApp, jsonContent } from '../../../shared/openapi'
 import { requireAuth } from '../../auth/presentation/auth.middleware'
-import {
-  assertCanEditCourse,
-  assertCanReadCourse,
-} from '../domain/course.policy'
+import { assertCanEditCourse, assertCanReadCourse } from '../domain/course.policy'
 import { createCourseRepository } from '../infrastructure/course.repository'
 import {
   courseIdParamSchema,
@@ -236,10 +229,7 @@ export const courseContentRoutes = createOpenApiApp()
     if (!updated) {
       throw new DomainError(ERROR_CODES.COURSE_NOT_FOUND, 404)
     }
-    return c.json(
-      { ...updated, createdAt: updated.createdAt.toISOString() },
-      200,
-    )
+    return c.json({ ...updated, createdAt: updated.createdAt.toISOString() }, 200)
   })
   .openapi(deleteModuleRoute, async (c) => {
     const authUser = c.get('authUser')
@@ -277,6 +267,7 @@ export const courseContentRoutes = createOpenApiApp()
     const lesson = await repo.createLesson({
       moduleId,
       title: body.title,
+      objective: body.objective,
       contentMarkdown: body.contentMarkdown,
       position: body.position,
       now: new Date(),
@@ -308,12 +299,13 @@ export const courseContentRoutes = createOpenApiApp()
     }
 
     const canSeeAnswers =
-      authUser.instanceRole === 'super_admin' ||
-      (courseRole !== null && canEditCourse(courseRole))
+      authUser.instanceRole === 'super_admin' || (courseRole !== null && canEditCourse(courseRole))
 
+    const { objective, ...lesson } = detail.lesson
     return c.json(
       {
-        ...detail.lesson,
+        ...lesson,
+        ...(canSeeAnswers ? { objective } : {}),
         createdAt: detail.lesson.createdAt.toISOString(),
         updatedAt: detail.lesson.updatedAt.toISOString(),
         quiz: detail.quiz

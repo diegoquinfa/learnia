@@ -6,10 +6,12 @@ import { authKeys } from './auth.keys'
 
 export type InvitePreview = {
   valid: true
-  type: 'instance' | 'course'
+  type: 'instance' | 'course' | 'program'
   instanceRole: 'creator' | 'learner'
   courseId: string | null
   courseTitle: string | null
+  programId: string | null
+  programTitle: string | null
   courseRole: 'editor' | 'student' | null
   expiresAt: string
 }
@@ -32,20 +34,29 @@ export const inviteQuery = (token: string) =>
     },
   })
 
-/** Accepting as a member would spend a use for nothing. */
+/**
+ * Accepting as a member would spend a use for nothing. Program access does not count:
+ * a direct invite can still grant a higher role or keep the course after the program.
+ */
 export const inviteMembershipQuery = (courseId: string) =>
   queryOptions({
     queryKey: authKeys.inviteMembership(courseId),
     queryFn: async () => {
-      const { courses } = await api.get<{ courses: Array<{ id: string }> }>('/courses')
-      return courses.some((course) => course.id === courseId)
+      const { courses } = await api.get<{
+        courses: Array<{ id: string; viaProgram: boolean }>
+      }>('/courses')
+      return courses.some((course) => course.id === courseId && !course.viaProgram)
     },
   })
 
 export const acceptInvite = (
   token: string,
   account?: { name: string; email: string; password: string },
-) => api.post<{ courseId: string | null }>(`/invites/${encodeURIComponent(token)}/accept`, account)
+) => 
+  api.post<{ courseId: string | null; programId: string | null }>(
+    `/invites/${encodeURIComponent(token)}/accept`,
+    account,
+  )
 
 /** Null when the client does not exist or is disabled. */
 export const oauthClientQuery = (clientId: string) =>

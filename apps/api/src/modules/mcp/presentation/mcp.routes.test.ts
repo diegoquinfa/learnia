@@ -53,20 +53,20 @@ describe('MCP server & @better-auth/mcp OAuth 2.1 protection', () => {
     expect(wwwAuth).toContain('resource_metadata=')
   })
 
-  it('lists all 12 Learnia tools and executes authoring + learning tools against D1 with RBAC', async () => {
+  it('lists all 15 Learnia tools and executes authoring + learning tools against D1 with RBAC', async () => {
     const env = createTestEnv()
     const creatorServer = createLearniaMcpServer(env.DB, {
       id: 'creator-1',
       instanceRole: 'creator',
     })
 
-    // 1. tools/list exposes all 12 tools
+    // 1. tools/list exposes all 15 tools
     const listRes = await mcpJsonRpc(creatorServer, 'tools/list')
     expect(listRes.status).toBe(200)
     const toolNames = (
       listRes.body.result.tools as Array<{ name: string }>
     ).map((t) => t.name)
-    expect(toolNames).toHaveLength(12)
+    expect(toolNames).toHaveLength(15)
     expect(toolNames).toEqual(
       expect.arrayContaining([
         'list_my_courses',
@@ -81,6 +81,9 @@ describe('MCP server & @better-auth/mcp OAuth 2.1 protection', () => {
         'upsert_module',
         'upsert_lesson',
         'upsert_quiz',
+        'list_my_programs',
+        'upsert_program',
+        'add_course_to_program',
       ]),
     )
 

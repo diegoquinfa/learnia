@@ -45,14 +45,47 @@ function RowSkeletons() {
   )
 }
 
-/** Home, course list and course page: a large heading over rows. */
+/** Course page: the poster beside the path. */
+export function CoursePending() {
+  return (
+    <Page>
+      <div aria-busy className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
+        <span className="sr-only">{m.common_loading()}</span>
+        <Skeleton className="h-80 max-md:-mx-5 max-md:-mt-8 lg:col-span-5 lg:h-[calc(100dvh-8rem)] lg:max-h-192 lg:min-h-144" />
+        <div className="flex flex-col gap-6 lg:col-span-7">
+          <Skeleton className="h-11 w-1/2" />
+          <RowSkeletons />
+        </div>
+      </div>
+    </Page>
+  )
+}
+
+/** Course list: a large heading over shelves. */
 export function ListPending() {
   return (
     <Page>
       <div aria-busy className="flex flex-col gap-12">
         <span className="sr-only">{m.common_loading()}</span>
         <Skeleton className="h-16 w-2/3" />
-        <RowSkeletons />
+        <Skeleton className="h-64 w-full md:h-112" />
+        <Skeleton className="h-64 w-full md:h-112" />
+      </div>
+    </Page>
+  )
+}
+
+/** My Learning: the hero beside its queue, then a section. */
+export function HomePending() {
+  return (
+    <Page>
+      <div aria-busy className="flex flex-col gap-12 md:py-12">
+        <span className="sr-only">{m.common_loading()}</span>
+        <div className="grid gap-12 lg:grid-cols-12">
+          <Skeleton className="h-80 max-md:-mx-5 max-md:-mt-8 md:h-112 lg:col-span-8" />
+          <Skeleton className="h-64 max-md:hidden lg:col-span-4" />
+        </div>
+        <Skeleton className="h-56 w-full" />
       </div>
     </Page>
   )
@@ -81,7 +114,7 @@ export function NoCourses() {
       action={
         canCreate ? (
           <Button asChild>
-            <Link to="/studio/new">{m.common_new_course()}</Link>
+            <Link to="/courses/new">{m.common_new_course()}</Link>
           </Button>
         ) : undefined
       }

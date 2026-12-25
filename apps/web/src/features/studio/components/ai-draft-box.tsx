@@ -1,5 +1,5 @@
 import { m } from '@learnia/i18n/messages'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '#/shared/ui/button'
 import { InlineError } from '#/shared/ui/feedback'
 import { Field } from '#/shared/ui/field'
@@ -7,12 +7,12 @@ import { focusStatic } from '#/shared/ui/focus'
 import { Textarea } from '#/shared/ui/input'
 import type { useAiDraft } from '../hooks/use-ai-draft'
 
-/** Phase two: generates on demand, shows the draft, and copies it into the form only when asked. */
+/** Phase two: generates on demand and copies the draft into the form only when asked. The page shows it. */
 export function AiDraftBox({
   ai,
   generateLabel,
   blockedReason,
-  preview,
+  readable,
   useLabel,
   onGenerate,
   onUse,
@@ -21,8 +21,8 @@ export function AiDraftBox({
   generateLabel: string
   /** Why generating is not possible yet. */
   blockedReason?: string
-  /** The readable draft, or null when the finished answer could not be read. */
-  preview: ReactNode
+  /** False when the finished answer could not be read. */
+  readable: boolean
   useLabel: string
   onGenerate: (instructions: string) => void
   onUse: () => void
@@ -41,10 +41,7 @@ export function AiDraftBox({
   }
 
   return (
-    <div
-      ref={box}
-      className="flex flex-col items-start gap-6 border border-line-strong p-5 md:p-6"
-    >
+    <div ref={box} className="flex flex-col items-start gap-4">
       {isDone ? null : (
         <div className="w-full">
           <Field label={m.studio_ai_instructions()} hint={m.common_optional()}>
@@ -61,22 +58,19 @@ export function AiDraftBox({
           </Field>
         </div>
       )}
-      <div aria-live="polite" aria-busy={ai.isLoading} className="w-full empty:hidden">
-        {ai.isLoading || isDone ? (
-          <p className="label-mono mb-4 text-muted-foreground">
-            {ai.isLoading ? m.studio_ai_busy() : m.studio_ai_draft()}
-          </p>
+      <div aria-live="polite" className="w-full text-muted-foreground empty:hidden">
+        {ai.isLoading ? (
+          <p className="label-mono">{m.studio_ai_busy()}</p>
+        ) : isDone && readable ? (
+          <p>{m.studio_ai_review()}</p>
         ) : null}
-        {preview}
       </div>
       {ai.error ? <InlineError>{ai.error}</InlineError> : null}
-      {isDone && !preview && !ai.error ? (
+      {isDone && !readable && !ai.error ? (
         <InlineError>{m.studio_ai_unreadable()}</InlineError>
       ) : null}
-      {blockedReason ? (
-        <p className="text-sm text-muted-foreground">{blockedReason}</p>
-      ) : null}
-      <div className="flex flex-wrap gap-3">
+      {blockedReason ? <p className="text-sm text-muted-foreground">{blockedReason}</p> : null}
+      <div className="flex w-full flex-wrap gap-3">
         {/* Keys: a reused DOM button would turn Stop into "Replace" under the user's finger. */}
         {ai.isLoading ? (
           <Button
@@ -91,9 +85,10 @@ export function AiDraftBox({
           </Button>
         ) : isDone ? (
           <>
-            {preview ? (
+            {readable ? (
               <Button
                 key="use"
+                className="h-auto min-h-11 w-full py-2 whitespace-normal"
                 onClick={() => {
                   onUse()
                   close()
@@ -102,7 +97,7 @@ export function AiDraftBox({
                 {useLabel}
               </Button>
             ) : null}
-            <Button key="discard" variant="outline" onClick={close}>
+            <Button key="discard" variant="outline" className="w-full" onClick={close}>
               {m.studio_ai_discard()}
             </Button>
           </>
@@ -110,6 +105,7 @@ export function AiDraftBox({
           <Button
             key="generate"
             variant="outline"
+            className="h-auto min-h-11 w-full py-2 whitespace-normal"
             disabled={Boolean(blockedReason)}
             onClick={() => {
               focusStatic(box.current)

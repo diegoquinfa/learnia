@@ -1,5 +1,8 @@
 import type { CourseRole } from '@learnia/domain'
-import { queryOptions, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { courseQuery } from '#/features/learning/api/courses.queries'
+import { learningKeys } from '#/features/learning/api/learning.keys'
+import { lessonQuery } from '#/features/learning/api/lessons.queries'
 import { api } from '#/shared/api/client'
 import { meQuery } from '#/shared/auth/session'
 import type { CoverColor } from '#/shared/ui/course-cover'
@@ -14,27 +17,10 @@ export type Course = {
 }
 
 /** `myRole` is null only in the list of every course. */
-export type ListedCourse = Course & { myRole: CourseRole | null }
-
-export type OutlineLesson = {
-  id: string
-  title: string
-  position: number
-  quiz: { id: string; title: string } | null
-}
-
-export type OutlineModule = {
-  id: string
-  title: string
-  position: number
-  lessons: OutlineLesson[]
-}
-
-export type CourseOutline = {
-  course: Course
+export type ListedCourse = Course & {
   myRole: CourseRole | null
-  canInvite: boolean
-  modules: OutlineModule[]
+  programId: string | null
+  position: number
 }
 
 export const myCoursesQuery = queryOptions({
@@ -48,19 +34,21 @@ export const allCoursesQuery = queryOptions({
   queryFn: () => api.get<{ courses: ListedCourse[] }>('/courses?scope=all'),
 })
 
-export const courseQuery = (courseId: string) =>
-  queryOptions({
-    queryKey: studioKeys.course(courseId),
-    queryFn: () => api.get<CourseOutline>(`/courses/${encodeURIComponent(courseId)}`),
-  })
+/** Loader for the lesson and quiz editors. Always a fresh lesson: saving over an old copy undoes the work of others. */
+export function loadLessonEditor(queryClient: QueryClient, courseId: string, lessonId: string) {
+  return Promise.all([
+    queryClient.ensureQueryData(courseQuery(courseId)),
+    queryClient.fetchQuery({ ...lessonQuery(courseId, lessonId), staleTime: 0 }),
+  ])
+}
 
-/** Studio edits can affect Learning views and the capabilities returned by `/me`. */
+/** Edits can affect Learning views and the capabilities returned by `/me`. */
 export function useRefresh() {
   const queryClient = useQueryClient()
   return async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: studioKeys.all }),
-      queryClient.invalidateQueries({ queryKey: ['learning'] }),
+      queryClient.invalidateQueries({ queryKey: learningKeys.all }),
       queryClient.invalidateQueries({ queryKey: meQuery.queryKey }),
     ])
   }

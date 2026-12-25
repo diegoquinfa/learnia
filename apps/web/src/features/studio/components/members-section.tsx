@@ -74,16 +74,14 @@ function MemberRow({
     onSettled: refresh,
   })
   const isOwner = member.role === 'owner'
-  const canEditRow = canManage && !isOwner
+  const canEditRow = canManage && !isOwner && !member.viaProgram
 
   return (
     <li className="flex flex-col gap-4 py-5 sm:flex-row sm:flex-wrap sm:items-center">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-base break-words">
           {member.name}
-          {isMe ? (
-            <span className="text-muted-foreground"> ({m.studio_member_you()})</span>
-          ) : null}
+          {isMe ? <span className="text-muted-foreground"> ({m.studio_member_you()})</span> : null}
         </span>
         {member.email ? (
           <span className="font-mono text-[11px] break-all text-muted-foreground">
@@ -124,6 +122,14 @@ function MemberRow({
       ) : (
         <span className="label-mono text-muted-foreground">
           {courseRoleName(member.role)}
+          {member.viaProgram ? (
+            <>
+              <span aria-hidden className="text-faint">
+                {' / '}
+              </span>
+              {m.programs_via_program()}
+            </>
+          ) : null}
           {member.role === 'student' && member.canInvite ? (
             <>
               <span aria-hidden className="text-faint">
@@ -134,7 +140,7 @@ function MemberRow({
           ) : null}
         </span>
       )}
-      {!isOwner && (canManage || isMe) ? (
+      {!isOwner && !member.viaProgram && (canManage || isMe) ? (
         <ConfirmDialog
           destructive
           trigger={
@@ -152,7 +158,7 @@ function MemberRow({
           }}
           onConfirm={async () => {
             await api.delete(path)
-            // Studio may be closed to this user now.
+            // The course may be closed to this user now.
             if (isMe) await navigate({ to: '/', ignoreBlocker: true })
             await refresh()
           }}

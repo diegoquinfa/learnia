@@ -15,11 +15,14 @@ export const SheetClose = Primitive.Close
 type PanelProps = Omit<ComponentProps<typeof Primitive.Content>, 'title'> & {
   title: ReactNode
   description?: ReactNode
+  /** Controls beside the close button, in the title row. */
+  actions?: ReactNode
 }
 
 function Panel({
   title,
   description,
+  actions,
   className,
   children,
   ...props
@@ -36,7 +39,7 @@ function Panel({
         {...props}
       >
         <div className="flex items-start justify-between gap-6">
-          <div className="flex flex-col gap-2">
+          <div className="flex min-w-0 flex-col gap-2">
             <Primitive.Title className="type-heading-sm">{title}</Primitive.Title>
             {description ? (
               <Primitive.Description className="text-sm text-muted-foreground">
@@ -44,10 +47,13 @@ function Panel({
               </Primitive.Description>
             ) : null}
           </div>
-          <Primitive.Close className="-m-3 p-3 text-muted-foreground transition-colors hover:text-ink">
-            <XIcon aria-hidden className="size-5" />
-            <span className="sr-only">{m.common_close()}</span>
-          </Primitive.Close>
+          <div className="flex shrink-0 items-center gap-3">
+            {actions}
+            <Primitive.Close className="-m-3 p-3 text-muted-foreground transition-colors hover:text-ink">
+              <XIcon aria-hidden className="size-5" />
+              <span className="sr-only">{m.common_close()}</span>
+            </Primitive.Close>
+          </div>
         </div>
         {children}
       </Primitive.Content>

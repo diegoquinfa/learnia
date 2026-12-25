@@ -10,6 +10,7 @@ export type InviteRecord = {
   id: string
   tokenHash: string
   courseId: string | null
+  programId: string | null
   instanceRole: Exclude<InstanceRole, 'super_admin'>
   courseRole: Exclude<CourseRole, 'owner'> | null
   canInvite: boolean
@@ -148,9 +149,11 @@ export function assertCanRevokeInvite(params: {
   actorRole: InstanceRole
   invite: InviteRecord
   membership: CourseMembership | null
+  managesProgram: boolean
 }): void {
   if (params.actorRole === 'super_admin') return
   if (params.invite.createdByUserId === params.actorId) return
+  if (params.invite.programId !== null && params.managesProgram) return
   if (
     params.invite.courseId !== null &&
     params.membership &&

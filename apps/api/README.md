@@ -15,7 +15,8 @@ src/
     courses/          # Course -> Module -> Lesson -> Quiz CRUD, outline ordering, course members
     learning/         # Per-user lesson progress, quiz attempts (with stored result snapshots), notes, overview
     ai/               # Encrypted BYOK/instance key config and read-only in-app AI chat (tutor + author drafting)
-    mcp/              # @tanstack/ai-mcp server (all 12 tools) + /.well-known discovery handler
+    programs/         # Optional course containers: ordering, members, live access to their courses
+    mcp/              # @tanstack/ai-mcp server (all 15 tools) + /.well-known discovery handler
   index.ts            # Composition root: mounts module routes, OpenAPI, Scalar, and exports handleWellKnownRequest
 ```
 
@@ -48,14 +49,15 @@ Provided per request via Cloudflare Worker `c.env`:
 | `GET /api/me` | Current user profile and capabilities (`canCreateCourses`, `canManageInstance`, `canAccessStudio`, `hasInAppAi`) |
 | `GET\|PATCH /api/admin/settings` | Instance registration mode (`super_admin`) |
 | `GET /api/admin/users`, `PATCH /api/admin/users/{userId}` | User listing, role changes, and banning with session revocation (`super_admin`) |
-| `POST\|GET /api/invites`, `DELETE /api/invites/{id}`, `GET /api/invites/{token}`, `POST /api/invites/{token}/accept` | Instance and course invite lifecycle |
+| `POST\|GET /api/invites`, `DELETE /api/invites/{id}`, `GET /api/invites/{token}`, `POST /api/invites/{token}/accept` | Instance, course, and program invite lifecycle (`programId` excludes `courseId` and only grants `student`) |
 | `GET\|POST /api/courses`, `GET\|PATCH\|DELETE /api/courses/{courseId}`, `PUT /api/courses/{courseId}/order` | Course CRUD, `scope=all` for `super_admin`, and atomic outline reordering |
+| `GET\|POST /api/programs`, `GET\|PATCH\|DELETE /api/programs/{programId}`, `PUT .../courses`, `GET .../members`, `DELETE .../members/{userId}` | Program CRUD, complete ordered course list, and program members |
 | `GET\|PATCH\|DELETE /api/courses/{courseId}/members` | Course member listing (student email redaction), updates, and self-leave |
 | `POST\|PATCH\|DELETE` modules, lessons, and `PUT\|DELETE` quizzes under `/api/courses/{courseId}/...` | Course content authoring |
 | `GET /api/learning/overview`, `GET /api/courses/{courseId}/progress`, `PUT .../progress`, `POST\|GET .../quiz/attempts`, `GET\|PUT .../note` | Per-user learning state and persisted quiz attempt snapshots |
 | `GET\|PUT\|DELETE /api/ai/config`, `/api/admin/ai-config` | Encrypted BYOK and instance AI configuration |
 | `POST /api/ai/chat` | Read-only SSE chat (`mode: "tutor" \| "author"`, `tutorStyle: "socratic" \| "qa"`). Author mode drafts only; no write tools are registered in-app. |
-| `ALL /api/mcp` | OAuth 2.1 MCP server exposing all 12 tools; rejects banned users with `401` on every request |
+| `ALL /api/mcp` | OAuth 2.1 MCP server exposing all 15 tools; rejects banned users with `401` on every request |
 | `GET\|HEAD\|OPTIONS /.well-known/*` | Mounted by `apps/web` via `handleWellKnownRequest`; serves Better Auth protected-resource, AS, and OIDC discovery metadata with public CORS; unknown paths return `404` |
 
 ## Error & i18n Contract

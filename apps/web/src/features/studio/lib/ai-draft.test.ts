@@ -1,25 +1,37 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   draftText,
-  parseLessonDraft,
+  outlinePrompt,
   parseOutlineDraft,
-  parseQuizDraft,
-  quizPrompt,
+  refinePrompt,
+  streamedModules,
 } from './ai-draft'
+import { briefText, EMPTY_BRIEF } from './brief'
+import { courseFormSchema, withoutBlanks } from './outline-schema'
 import { saveOutline } from './save-outline'
-
-const quiz = (correctIndex: number) =>
-  JSON.stringify({
-    title: 'Q',
-    questions: [{ prompt: 'p', options: ['a', 'b'], correctIndex }],
-  })
 
 describe('AI drafts', () => {
   const outline = {
     title: 'HTTP',
     description: 'Basics',
-    modules: [{ title: 'One', lessons: [{ title: 'A' }, { title: 'B' }] }],
+    modules: [
+      {
+        title: 'One',
+        lessons: [
+          { title: 'A', objective: 'Do A' },
+          { title: 'B', objective: '' },
+        ],
+      },
+    ],
   }
+
+  it('keeps an outline whose objectives are missing or too long', () => {
+    const lessons = [{ title: 'A' }, { title: 'B', objective: 'x'.repeat(900) }]
+    const draft = parseOutlineDraft(
+      JSON.stringify({ title: 'x', modules: [{ title: 'm', lessons }] }),
+    )
+    expect(draft?.modules[0]?.lessons.map((lesson) => lesson.objective.length)).toEqual([0, 500])
+  })
 
   it('reads an outline inside a fence and rejects cut or empty ones', () => {
     const json = JSON.stringify(outline)
@@ -29,16 +41,38 @@ describe('AI drafts', () => {
     expect(parseOutlineDraft('no json')).toBeNull()
   })
 
-  it('rejects a quiz whose answer points outside its options', () => {
-    expect(parseQuizDraft(quiz(1))?.questions[0]?.explanation).toBe('')
-    expect(parseQuizDraft(quiz(2))).toBeNull()
+  it('shows the modules of an outline while it is being written', () => {
+    const json = JSON.stringify(outline)
+    expect(streamedModules('Here it is: ')).toEqual([])
+    expect(streamedModules(json.slice(0, json.indexOf('"A"') + 3))).toEqual([
+      { title: 'One', lessons: [{ title: 'A', objective: '' }] },
+    ])
+    expect(streamedModules(json)).toEqual(outline.modules)
   })
 
-  it('unwraps only a fence around the whole lesson', () => {
-    expect(parseLessonDraft('```markdown\n## A\n```js\n1\n```\n```')).toBe(
-      '## A\n```js\n1\n```',
-    )
-    expect(parseLessonDraft('```js\n1\n```')).toBe('```js\n1\n```')
+  it('drops the lessons left blank but not a module without a title', () => {
+    const course = (title: string) => ({
+      ...outline,
+      coverColor: 'moss',
+      modules: [
+        {
+          title,
+          lessons: [
+            { title: ' A ', objective: 'Do' },
+            { title: '  ', objective: '' },
+          ],
+        },
+      ],
+    })
+    expect(withoutBlanks(courseFormSchema.parse(course('One'))).modules).toEqual([
+      { title: 'One', lessons: [{ title: 'A', objective: 'Do' }] },
+    ])
+    expect(courseFormSchema.safeParse(course(' ')).success).toBe(false)
+    const cleared = {
+      ...course('One'),
+      modules: [{ title: 'One', lessons: [{ title: '', objective: 'Do' }] }],
+    }
+    expect(withoutBlanks(courseFormSchema.parse(cleared)).modules[0]?.lessons).toEqual([])
   })
 
   it('keeps only the text after the last tool call of an assistant message', () => {
@@ -52,43 +86,52 @@ describe('AI drafts', () => {
     expect(draftText([{ role: 'user', parts }])).toBe('')
   })
 
-  it('keeps the quiz prompt under the API message limit', () => {
-    const lessons = Array.from({ length: 200 }, () => ({ title: 'x'.repeat(200) }))
-    const prompt = quizPrompt(
-      {
-        courseTitle: 'x'.repeat(200),
-        outline: [{ title: 'm', lessons }],
-        lessonTitle: 'x'.repeat(200),
-        instructions: 'x'.repeat(2000),
-      },
-      'x'.repeat(100_000),
-    )
-    expect(prompt.length).toBeLessThan(32_000)
+  it('asks for the size, level and goal of the brief', () => {
+    const brief = briefText({ ...EMPTY_BRIEF, topic: ' Bread ', goal: 'Bake', level: 'beginner' })
+    expect(brief.split('\n')).toHaveLength(3)
+    expect(brief).toMatch(/^Bread\n.*Bake\n/)
+    const prompt = outlinePrompt(brief, 'short')
+    expect(prompt).toContain(brief)
+    expect(prompt).toContain('2 or 3 modules')
+    expect(briefText(EMPTY_BRIEF)).toBe('')
+  })
+
+  it('refines the outline on the page, objectives included', () => {
+    const prompt = refinePrompt('', outline, 'More practice')
+    expect(prompt).toContain(JSON.stringify(outline))
+    expect(prompt).toContain('More practice')
   })
 
   it('saves a confirmed outline in order', async () => {
     let id = 0
     const post = vi.fn(async () => ({ id: `id${id++}` }))
     const client = { post, delete: vi.fn() } as never
-    expect(await saveOutline(client, outline)).toBe('id0')
+    expect(await saveOutline(client, { ...outline, coverColor: 'moss' }, 'For beginners')).toBe(
+      'id0',
+    )
     expect(post.mock.calls.map((call: unknown[]) => call[0])).toEqual([
       '/courses',
       '/courses/id0/modules',
       '/courses/id0/modules/id1/lessons',
       '/courses/id0/modules/id1/lessons',
     ])
-    expect(post).toHaveBeenLastCalledWith(expect.anything(), { title: 'B', position: 1 })
+    expect(post).toHaveBeenCalledWith(
+      '/courses',
+      expect.objectContaining({ title: 'HTTP', coverColor: 'moss', brief: 'For beginners' }),
+    )
+    expect(post).toHaveBeenLastCalledWith(expect.anything(), {
+      title: 'B',
+      objective: '',
+      position: 1,
+    })
   })
 
   it('deletes the half-made course when a step fails', async () => {
     const failure = new Error('INTERNAL_ERROR')
-    const post = vi
-      .fn()
-      .mockResolvedValueOnce({ id: 'c' })
-      .mockRejectedValueOnce(failure)
+    const post = vi.fn().mockResolvedValueOnce({ id: 'c' }).mockRejectedValueOnce(failure)
     const remove = vi.fn().mockRejectedValue(new Error('offline'))
     await expect(
-      saveOutline({ post, delete: remove } as never, outline),
+      saveOutline({ post, delete: remove } as never, { ...outline, coverColor: 'moss' }),
     ).rejects.toBe(failure)
     expect(remove).toHaveBeenCalledWith('/courses/c')
   })

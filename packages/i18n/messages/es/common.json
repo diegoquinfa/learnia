@@ -4,7 +4,6 @@
   "common_nav_label": "Navegación principal",
   "common_nav_learning": "Mi aprendizaje",
   "common_nav_courses": "Cursos",
-  "common_nav_studio": "Estudio",
   "common_nav_admin": "Administración",
   "common_nav_settings": "Ajustes",
   "common_nav_menu": "Menú",
@@ -29,7 +28,6 @@
   "common_optional": "Opcional",
   "common_lesson": "Lección",
   "common_quiz": "Cuestionario",
-  "common_attempts": "Intentos",
   "common_course": "Curso",
   "common_users": "Usuarios",
   "common_invites": "Invitaciones"

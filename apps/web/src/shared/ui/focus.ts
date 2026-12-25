@@ -9,3 +9,11 @@ export function focusStatic(element: Element | null | undefined) {
 export function focusBefore(row: Element | null | undefined) {
   focusStatic(row?.previousElementSibling ?? row?.parentElement)
 }
+
+/** After a rejected submit: the error may be far from the button that sent it. */
+export function focusInvalid(form: Element | null) {
+  // The errors are on the page from the next frame.
+  requestAnimationFrame(() =>
+    form?.querySelector<HTMLElement>('[aria-invalid=true], [data-invalid]')?.focus(),
+  )
+}

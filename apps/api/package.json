@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./course-writer": "./src/modules/ai/application/write-lesson-drafts.ts"
   },
   "scripts": {
     "lint": "oxlint",
@@ -28,7 +29,6 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
-    "typescript": "^5.8.3",
-    "wrangler": "^4.110.0"
+    "typescript": "^5.8.3"
   }
 }

@@ -39,30 +39,21 @@ export function PageHeader({
 }
 
 export function Section({
-  index,
   title,
   action,
   children,
 }: {
-  /** Sequential per page from 1. */
-  index: number
   title: ReactNode
   action?: ReactNode
   children: ReactNode
 }) {
   return (
-    <section className="grid gap-y-6 py-8 md:py-12 lg:grid-cols-12 lg:gap-x-12">
-      <div className="flex items-end justify-between gap-6 lg:col-span-3 lg:flex-col lg:items-start lg:justify-start">
-        <h2 className="type-heading min-w-0">
-          <span aria-hidden className="label-mono mb-2 block text-muted-foreground">
-            {'// '}
-            <span className="text-signal">{String(index).padStart(2, '0')}</span>
-          </span>
-          {title}
-        </h2>
+    <section className="flex flex-col gap-6 py-8 md:py-12">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3">
+        <h2 className="type-heading min-w-0">{title}</h2>
         {action}
       </div>
-      <div className="min-w-0 lg:col-span-9">{children}</div>
+      <div className="min-w-0">{children}</div>
     </section>
   )
 }

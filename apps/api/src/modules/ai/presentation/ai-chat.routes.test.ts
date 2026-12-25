@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { chat } from '@tanstack/ai'
+import { describe, expect, it, vi } from 'vitest'
 import { api } from '../../../index'
 import { createTestEnv } from '../../../test-utils/memory-d1'
 import { createLearniaTools } from '../../mcp/presentation/learnia-tools'
@@ -18,11 +19,61 @@ describe('AI chat integration & adapter factory', () => {
       const adapter = createAiTextAdapter({
         source: 'user',
         provider: item.provider,
+        baseUrl: null,
         model: item.model,
         apiKey: 'test-api-key-123456',
       })
       expect(adapter.kind).toBe('text')
       expect(adapter.model).toBe(item.model)
+    }
+  })
+
+  it('sends chat requests to the custom base URL of each compatible API', async () => {
+    const cases = [
+      { provider: 'openai', baseUrl: 'https://llm.example.com/v1' },
+      { provider: 'anthropic', baseUrl: 'https://llm.example.com/anthropic' },
+      { provider: 'gemini', baseUrl: 'https://llm.example.com/gemini' },
+      // Built-in providers keep their default hosts.
+      { provider: 'openai', baseUrl: null, host: 'https://api.openai.com/' },
+      { provider: 'anthropic', baseUrl: null, host: 'https://api.anthropic.com/' },
+      {
+        provider: 'gemini',
+        baseUrl: null,
+        host: 'https://generativelanguage.googleapis.com/',
+      },
+    ] as const
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 418 }))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      for (const item of cases) {
+        fetchMock.mockClear()
+        const adapter = createAiTextAdapter({
+          source: 'user',
+          provider: item.provider,
+          baseUrl: item.baseUrl,
+          model: 'custom-model',
+          apiKey: 'test-api-key-123456',
+        })
+        await (async () => {
+          for await (const _ of chat({
+            adapter,
+            threadId: 'thread-1',
+            messages: [{ role: 'user', content: 'Hi' }],
+          }));
+        })().catch(() => undefined)
+        const urls = fetchMock.mock.calls.map((call) =>
+          String((call as unknown[])[0] instanceof Request
+            ? ((call as unknown[])[0] as Request).url
+            : (call as unknown[])[0]),
+        )
+        expect(urls.length, item.provider).toBeGreaterThan(0)
+        const expected = item.baseUrl ?? ('host' in item ? item.host : '')
+        for (const url of urls) {
+          expect(url.startsWith(expected), `${item.provider}: ${url}`).toBe(true)
+        }
+      }
+    } finally {
+      vi.unstubAllGlobals()
     }
   })
 
@@ -492,7 +543,7 @@ describe('AI chat integration & adapter factory', () => {
       binding: env.DB,
       actor: { id: acc.userId, instanceRole: 'learner' },
     })
-    expect(allTools).toHaveLength(12)
+    expect(allTools).toHaveLength(15)
 
     const authorTools = selectInAppChatTools(allTools, 'author')
     expect(authorTools.map((t) => t.name).toSorted()).toEqual([
@@ -525,5 +576,51 @@ describe('AI chat integration & adapter factory', () => {
       expect(serialized, tool.name).not.toContain('correctIndex')
       expect(serialized, tool.name).not.toContain('SecretExplanation')
     }
+  })
+
+  it('accepts activityMode practice/assess/review/chat and rejects invalid values', async () => {
+    const env = createTestEnv()
+    const adminRes = await api.request(
+      '/api/auth/sign-up/email',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Admin',
+          email: 'admin@learnia.dev',
+          password: 'password-123456',
+        }),
+      },
+      env,
+    )
+    const cookie = adminRes.headers.get('set-cookie')!.split(';')[0]!
+    const post = (activityMode?: string) =>
+      api.request(
+        '/api/ai/chat',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: cookie },
+          body: JSON.stringify({
+            mode: 'tutor',
+            ...(activityMode ? { activityMode } : {}),
+            messages: [{ role: 'user', content: 'Practice me' }],
+          }),
+        },
+        env,
+      )
+
+    // Valid modes pass validation and fail only on missing AI config.
+    for (const mode of ['practice', 'assess', 'review', 'chat', undefined]) {
+      const res = await post(mode)
+      expect(res.status, mode).toBe(400)
+      expect(await res.json()).toMatchObject({
+        error: { code: 'AI_NOT_CONFIGURED' },
+      })
+    }
+    const invalid = await post('lecture')
+    expect(invalid.status).toBe(400)
+    expect(await invalid.json()).toMatchObject({
+      error: { code: 'VALIDATION_ERROR' },
+    })
   })
 })

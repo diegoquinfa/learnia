@@ -17,7 +17,7 @@ it('keeps the raw course ID in the member cache key and encodes it in the reques
 })
 
 it('uses the shared course invite key and encodes the course ID in the search parameter', async () => {
-  const query = invitesQuery('course/&?')
+  const query = invitesQuery({ courseId: 'course/&?' })
   const data = { invites: [] }
   vi.mocked(api.get).mockResolvedValueOnce(data)
 

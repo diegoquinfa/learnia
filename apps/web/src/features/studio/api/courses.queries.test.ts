@@ -3,8 +3,9 @@ import { expect, it, vi } from 'vitest'
 import { api } from '#/shared/api/client'
 import { meQuery } from '#/shared/auth/session'
 import { inviteKeys } from '#/shared/invites'
-import { allCoursesQuery, courseQuery, myCoursesQuery, useRefresh } from './courses.queries'
-import { lessonQuery } from './lessons.queries'
+import { courseQuery } from '#/features/learning/api/courses.queries'
+import { lessonQuery } from '#/features/learning/api/lessons.queries'
+import { allCoursesQuery, loadLessonEditor, myCoursesQuery, useRefresh } from './courses.queries'
 import { membersQuery } from './members.queries'
 
 vi.mock('#/shared/api/client', () => ({ api: { get: vi.fn() } }))
@@ -31,14 +32,17 @@ it('fetches all courses under a distinct cache key', async () => {
   expect(api.get).toHaveBeenLastCalledWith('/courses?scope=all')
 })
 
-it('keeps the raw course ID in the cache key and encodes it in the request path', async () => {
-  const query = courseQuery('course/one?#%')
-  const data = { modules: [] }
-  vi.mocked(api.get).mockResolvedValueOnce(data)
+it('opens the lesson editor with a fresh lesson, in the cache the reader uses', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  const { queryKey } = lessonQuery('course', 'lesson')
+  const outline = { modules: [] }
+  client.setQueryData<unknown>(courseQuery('course').queryKey, outline)
+  client.setQueryData<unknown>(queryKey, { title: 'Read a while ago' })
+  const fresh = { title: 'Edited since' }
+  vi.mocked(api.get).mockResolvedValueOnce(fresh)
 
-  expect(query.queryKey).toEqual(['studio', 'course', 'course/one?#%'])
-  await expect(new QueryClient().fetchQuery(query)).resolves.toEqual(data)
-  expect(api.get).toHaveBeenLastCalledWith('/courses/course%2Fone%3F%23%25')
+  await expect(loadLessonEditor(client, 'course', 'lesson')).resolves.toEqual([outline, fresh])
+  expect(client.getQueryData(queryKey)).toEqual(fresh)
 })
 
 it('refreshes only Studio, Learning, and the session', async () => {
@@ -51,7 +55,6 @@ it('refreshes only Studio, Learning, and the session', async () => {
     courseQuery('course-1').queryKey,
     lessonQuery('course-1', 'lesson-1').queryKey,
     membersQuery('course-1').queryKey,
-    ['learning', 'course', 'course-1'],
     meQuery.queryKey,
   ]
   const unaffected = [['admin', 'users'], inviteKeys.course('course-1')]

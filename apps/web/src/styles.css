@@ -60,6 +60,14 @@
 
   --animate-fill: fill 600ms var(--ease-out-expo) both;
 
+  --animate-rise: rise 600ms var(--ease-out-expo) both;
+
+  @keyframes rise {
+    from {
+      transform: scaleY(0);
+    }
+  }
+
   @keyframes fill {
     from {
       transform: scaleX(0);
@@ -155,6 +163,26 @@
   text-transform: uppercase;
 }
 
+/* A ring of a course plate. Outer rings turn further, so the relief winds up as a whole. */
+@utility ring-contour {
+  transform: rotate(calc(var(--ring) * var(--turn, 30deg))) scale(var(--ring));
+  transition:
+    transform 600ms var(--ease-out-expo),
+    stroke 300ms,
+    opacity 300ms;
+  animation: unwind 900ms var(--ease-out-expo);
+
+  :is(.group:hover, .group:focus-visible, .rings-host:has(a:hover)) & {
+    --turn: 50deg;
+  }
+}
+
+@keyframes unwind {
+  from {
+    transform: rotate(0deg) scale(calc(var(--ring) * 0.9));
+  }
+}
+
 /* Use through <Markdown>: `prose prose-learnia`. */
 @utility prose-learnia {
   --tw-prose-body: var(--color-ink);
@@ -211,20 +239,54 @@
     padding: 0.15em 0.35em;
   }
 
-  & :is(.hljs-comment, .hljs-quote, .hljs-meta) {
+  & :is(.th-comment, .th-meta) {
     color: var(--color-muted-foreground);
   }
 
-  & :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-tag, .hljs-name) {
+  & :is(.th-keyword, .th-literal, .th-tag, .th-selector) {
     color: var(--color-signal);
   }
 
-  & :is(.hljs-string, .hljs-regexp, .hljs-addition) {
+  & :is(.th-string, .th-inserted) {
     color: var(--color-correct);
   }
 
-  & :is(.hljs-title, .hljs-type, .hljs-built_in, .hljs-number) {
+  & .th-deleted {
+    color: var(--color-destructive);
+  }
+
+  & :is(.th-function, .th-type, .th-number, .th-command, .th-property, .th-attr, .th-variable) {
     color: var(--color-ink);
+  }
+
+  & .tm-code-frame figcaption {
+    margin-bottom: 0.5em;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+
+  & pre[data-meta*='lineNumbers' i] .th-line::before {
+    content: attr(data-line);
+    display: inline-block;
+    width: 2ch;
+    margin-right: 2ch;
+    text-align: right;
+    color: var(--color-faint);
+  }
+
+  /* Marked lines from the fence metadata or `[!code ++]` comments. */
+  & .th-line[class*='th-line--'] {
+    display: inline-block;
+    min-width: 100%;
+    background: color-mix(in oklab, var(--tone, var(--color-signal)) 12%, transparent);
+  }
+
+  & .th-line--inserted {
+    --tone: var(--color-correct);
+  }
+
+  & :is(.th-line--deleted, .th-line--error) {
+    --tone: var(--color-destructive);
   }
 }
 
@@ -232,9 +294,87 @@
   *,
   ::before,
   ::after {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* The lesson editor (Milkdown Crepe), painted with our tokens. */
+.lesson-editor .milkdown {
+  --crepe-color-background: var(--color-raised);
+  --crepe-color-on-background: var(--color-ink);
+  --crepe-color-surface: var(--color-raised);
+  --crepe-color-surface-low: var(--color-surface);
+  --crepe-color-on-surface: var(--color-ink);
+  --crepe-color-on-surface-variant: var(--color-muted-foreground);
+  --crepe-color-outline: var(--color-muted-foreground);
+  --crepe-color-primary: var(--color-signal);
+  --crepe-color-secondary: var(--color-surface);
+  --crepe-color-on-secondary: var(--color-ink);
+  --crepe-color-inverse: var(--color-ink);
+  --crepe-color-on-inverse: var(--color-canvas);
+  --crepe-color-inline-code: var(--color-ink);
+  --crepe-color-error: var(--color-destructive);
+  --crepe-color-hover: var(--color-surface);
+  --crepe-color-selected: var(--color-line-strong);
+  --crepe-color-inline-area: var(--color-surface);
+  --crepe-font-title: var(--font-sans);
+  --crepe-font-default: var(--font-sans);
+  --crepe-font-code: var(--font-mono);
+  --crepe-shadow-1: none;
+  --crepe-shadow-2: none;
+  position: relative;
+  background: none;
+}
+
+/* The text keeps the reader's place; the add and drag handles use the page's margin. */
+.lesson-editor .milkdown .ProseMirror {
+  box-sizing: content-box;
+  min-height: 24rem;
+  margin-left: -3rem;
+  padding: 0 0 1.5rem 5rem;
+  outline: none;
+}
+
+/* One row per item, spaced like the reader's lists. */
+.lesson-editor .milkdown .milkdown-list-item-block p {
+  margin-block: 0.25em;
+}
+
+/* Square corners (DESIGN.md) on every menu and control Crepe draws. */
+.lesson-editor .milkdown * {
+  border-radius: 0;
+}
+
+/* Floating menus go over the sticky top bar (z-30). */
+.lesson-editor .milkdown-toolbar,
+.lesson-editor .milkdown-slash-menu {
+  z-index: 40;
+}
+
+@media (width >= 80rem) {
+  .lesson-editor .milkdown .ProseMirror {
+    margin-left: -5rem;
+  }
+}
+
+/* Phones: no add/drag handles (they need a pointer), so the text gets the width back. */
+@media (width < 48rem) {
+  .lesson-editor .milkdown .ProseMirror {
+    margin-left: 0;
+    padding-inline: 0;
+  }
+
+  .lesson-editor .milkdown-block-handle {
+    display: none;
   }
 }

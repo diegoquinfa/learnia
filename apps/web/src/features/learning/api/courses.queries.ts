@@ -1,7 +1,9 @@
 import type { CourseCoverColor, CourseRole } from '@learnia/domain'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { api } from '#/shared/api/client'
-import type { OutlineModule, Step } from '../lib/outline'
+import type { Step } from '../lib/outline'
+import type { QuizScore } from '../lib/syllabus'
+import type { StudyEvent } from '../lib/study-rhythm'
 import { learningKeys } from './learning.keys'
 
 export type OverviewCourse = {
@@ -9,11 +11,47 @@ export type OverviewCourse = {
   title: string
   description: string
   coverColor: CourseCoverColor
+  programId: string | null
+  programTitle: string | null
+  programDescription: string | null
+  /** Order inside the program. */
+  position: number
   myRole: CourseRole
   completedCount: number
   totalLessons: number
+  /** One flag per lesson, in course order. */
+  lessonsDone: boolean[]
   next: Step | null
   lastActivityAt: string | null
+}
+
+export type Overview = {
+  courses: OverviewCourse[]
+  /** Last 12 weeks. */
+  activity: StudyEvent[]
+  /** Quizzes whose latest attempt has a mistake, weakest first. */
+  review: Array<{
+    courseId: string
+    lessonId: string
+    title: string
+    score: number
+    maxScore: number
+  }>
+}
+
+export type CourseModule = {
+  id: string
+  title: string
+  position: number
+  lessons: Array<{
+    id: string
+    title: string
+    position: number
+    /** Only sent to owners and editors. */
+    objective?: string
+    hasContent?: boolean
+    quiz: { id: string; title: string; questionCount: number } | null
+  }>
 }
 
 export type CourseOutline = {
@@ -26,7 +64,10 @@ export type CourseOutline = {
   /** Null for a super admin who is not a member. */
   myRole: CourseRole | null
   canInvite: boolean
-  modules: OutlineModule[]
+  viaProgram: boolean
+  /** What the author told the AI about the course. Only sent to owners and editors. */
+  brief?: string
+  modules: CourseModule[]
 }
 
 export type CourseProgress = {
@@ -34,6 +75,8 @@ export type CourseProgress = {
   totalLessons: number
   completedLessonIds: string[]
   attemptedQuizLessonIds: string[]
+  /** Latest attempt of each quiz. */
+  quizScores: QuizScore[]
   next: Step | null
 }
 
@@ -41,7 +84,7 @@ export const coursePath = (courseId: string) => `/courses/${encodeURIComponent(c
 
 export const overviewQuery = queryOptions({
   queryKey: learningKeys.overview,
-  queryFn: () => api.get<{ courses: OverviewCourse[] }>('/learning/overview'),
+  queryFn: () => api.get<Overview>('/learning/overview'),
 })
 
 export const courseQuery = (courseId: string) =>

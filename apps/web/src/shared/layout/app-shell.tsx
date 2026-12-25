@@ -17,6 +17,8 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // The lesson editor takes Ctrl+B for bold.
+      if (event.defaultPrevented) return
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'b') return
       event.preventDefault()
       setRail((state) => ({ ...state, [mode]: !state[mode] }))

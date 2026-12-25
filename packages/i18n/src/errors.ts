@@ -9,24 +9,27 @@ const ERROR_TRANSLATORS: Record<ErrorCode, ErrorTranslator> = {
   VALIDATION_ERROR: (_, locale) => m.error_validation({}, { locale }),
   AUTH_UNAUTHORIZED: (_, locale) => m.error_auth_unauthorized({}, { locale }),
   AUTH_FORBIDDEN: (_, locale) => m.error_auth_forbidden({}, { locale }),
-  AUTH_REGISTRATION_CLOSED: (_, locale) =>
-    m.error_auth_registration_closed({}, { locale }),
+  AUTH_REGISTRATION_CLOSED: (_, locale) => m.error_auth_registration_closed({}, { locale }),
   INVITE_NOT_FOUND: (_, locale) => m.error_invite_not_found({}, { locale }),
   INVITE_EXPIRED: (_, locale) => m.error_invite_expired({}, { locale }),
   INVITE_REVOKED: (_, locale) => m.error_invite_revoked({}, { locale }),
   INVITE_MAX_USES_REACHED: (params, locale) =>
-    m.error_invite_max_uses_reached(
-      { maxUses: String(params?.maxUses ?? '') },
-      { locale },
-    ),
-  INVITE_REQUIRES_NEW_ACCOUNT: (_, locale) =>
-    m.error_invite_requires_new_account({}, { locale }),
+    m.error_invite_max_uses_reached({ maxUses: String(params?.maxUses ?? '') }, { locale }),
+  INVITE_REQUIRES_NEW_ACCOUNT: (_, locale) => m.error_invite_requires_new_account({}, { locale }),
   COURSE_NOT_FOUND: (_, locale) => m.error_course_not_found({}, { locale }),
   COURSE_FORBIDDEN: (_, locale) => m.error_course_forbidden({}, { locale }),
+  PROGRAM_NOT_FOUND: (_, locale) => m.error_program_not_found({}, { locale }),
+  PROGRAM_FORBIDDEN: (_, locale) => m.error_program_forbidden({}, { locale }),
   LESSON_NOT_FOUND: (_, locale) => m.error_lesson_not_found({}, { locale }),
   USER_NOT_FOUND: (_, locale) => m.error_user_not_found({}, { locale }),
   MEMBER_NOT_FOUND: (_, locale) => m.error_member_not_found({}, { locale }),
   AI_NOT_CONFIGURED: (_, locale) => m.error_ai_not_configured({}, { locale }),
+  AI_PROVIDER_UNREACHABLE: (_, locale) => m.error_ai_provider_unreachable({}, { locale }),
+  AI_WRITER_UNAVAILABLE: (_, locale) => m.error_ai_writer_unavailable({}, { locale }),
+  LESSON_DRAFT_NOT_FOUND: (_, locale) => m.error_lesson_draft_not_found({}, { locale }),
+  LESSON_HAS_CONTENT: (_, locale) => m.error_lesson_has_content({}, { locale }),
+  TUTOR_FOCUS_STALE: (_, locale) => m.error_tutor_focus_stale({}, { locale }),
+  TUTOR_FOCUS_TOO_LONG: (_, locale) => m.error_tutor_focus_too_long({}, { locale }),
 }
 
 export function translateError(

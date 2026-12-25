@@ -5,6 +5,7 @@ import {
   desc,
   eq,
   schema,
+  sql,
   type D1Binding,
 } from '@learnia/db'
 import {
@@ -131,7 +132,12 @@ export function createLearningRepository(binding: D1Binding) {
               ),
             ),
           db
-            .select({ lessonId: schema.quizzes.lessonId })
+            .select({
+              lessonId: schema.quizzes.lessonId,
+              score: schema.quizAttempts.score,
+              maxScore: schema.quizAttempts.maxScore,
+              createdAt: schema.quizAttempts.createdAt,
+            })
             .from(schema.quizAttempts)
             .innerJoin(
               schema.quizzes,
@@ -158,6 +164,7 @@ export function createLearningRepository(binding: D1Binding) {
           orderedLessons: [] as OutlineLessonProgressItem[],
           completedLessonIds: new Set<string>(),
           attemptedQuizLessonIds: new Set<string>(),
+          attempts: attemptRows,
         }
       }
 
@@ -179,6 +186,7 @@ export function createLearningRepository(binding: D1Binding) {
         orderedLessons,
         completedLessonIds: new Set(progressRows.map((r) => r.lessonId)),
         attemptedQuizLessonIds: new Set(attemptRows.map((r) => r.lessonId)),
+        attempts: attemptRows,
       }
     },
 
@@ -195,14 +203,19 @@ export function createLearningRepository(binding: D1Binding) {
         db
           .select({
             course: schema.courses,
-            myRole: schema.courseMembers.role,
+            programTitle: sql<string | null>`${schema.programs.title}`.as('program_title'),
+            programDescription: sql<string | null>`${schema.programs.description}`.as(
+              'program_description',
+            ),
+            myRole: schema.courseAccess.role,
           })
-          .from(schema.courseMembers)
+          .from(schema.courseAccess)
           .innerJoin(
             schema.courses,
-            eq(schema.courseMembers.courseId, schema.courses.id),
+            eq(schema.courseAccess.courseId, schema.courses.id),
           )
-          .where(eq(schema.courseMembers.userId, userId)),
+          .leftJoin(schema.programs, eq(schema.courses.programId, schema.programs.id))
+          .where(eq(schema.courseAccess.userId, userId)),
         db
           .select({
             id: schema.modules.id,
@@ -211,10 +224,10 @@ export function createLearningRepository(binding: D1Binding) {
           })
           .from(schema.modules)
           .innerJoin(
-            schema.courseMembers,
-            eq(schema.modules.courseId, schema.courseMembers.courseId),
+            schema.courseAccess,
+            eq(schema.modules.courseId, schema.courseAccess.courseId),
           )
-          .where(eq(schema.courseMembers.userId, userId)),
+          .where(eq(schema.courseAccess.userId, userId)),
         db
           .select({
             id: schema.lessons.id,
@@ -228,10 +241,10 @@ export function createLearningRepository(binding: D1Binding) {
             eq(schema.lessons.moduleId, schema.modules.id),
           )
           .innerJoin(
-            schema.courseMembers,
-            eq(schema.modules.courseId, schema.courseMembers.courseId),
+            schema.courseAccess,
+            eq(schema.modules.courseId, schema.courseAccess.courseId),
           )
-          .where(eq(schema.courseMembers.userId, userId)),
+          .where(eq(schema.courseAccess.userId, userId)),
         db
           .select({
             id: schema.quizzes.id,
@@ -248,14 +261,15 @@ export function createLearningRepository(binding: D1Binding) {
             eq(schema.lessons.moduleId, schema.modules.id),
           )
           .innerJoin(
-            schema.courseMembers,
-            eq(schema.modules.courseId, schema.courseMembers.courseId),
+            schema.courseAccess,
+            eq(schema.modules.courseId, schema.courseAccess.courseId),
           )
-          .where(eq(schema.courseMembers.userId, userId)),
+          .where(eq(schema.courseAccess.userId, userId)),
         db
           .select({
             lessonId: schema.lessonProgress.lessonId,
             completed: schema.lessonProgress.completed,
+            completedAt: schema.lessonProgress.completedAt,
             updatedAt: schema.lessonProgress.updatedAt,
           })
           .from(schema.lessonProgress)
@@ -268,13 +282,13 @@ export function createLearningRepository(binding: D1Binding) {
             eq(schema.lessons.moduleId, schema.modules.id),
           )
           .innerJoin(
-            schema.courseMembers,
-            eq(schema.modules.courseId, schema.courseMembers.courseId),
+            schema.courseAccess,
+            eq(schema.modules.courseId, schema.courseAccess.courseId),
           )
           .where(
             and(
               eq(schema.lessonProgress.userId, userId),
-              eq(schema.courseMembers.userId, userId),
+              eq(schema.courseAccess.userId, userId),
             ),
           ),
         db
@@ -292,18 +306,22 @@ export function createLearningRepository(binding: D1Binding) {
             eq(schema.lessons.moduleId, schema.modules.id),
           )
           .innerJoin(
-            schema.courseMembers,
-            eq(schema.modules.courseId, schema.courseMembers.courseId),
+            schema.courseAccess,
+            eq(schema.modules.courseId, schema.courseAccess.courseId),
           )
           .where(
             and(
               eq(schema.lessonNotes.userId, userId),
-              eq(schema.courseMembers.userId, userId),
+              eq(schema.courseAccess.userId, userId),
             ),
           ),
         db
           .select({
+            courseId: schema.modules.courseId,
             lessonId: schema.quizzes.lessonId,
+            title: schema.quizzes.title,
+            score: schema.quizAttempts.score,
+            maxScore: schema.quizAttempts.maxScore,
             createdAt: schema.quizAttempts.createdAt,
           })
           .from(schema.quizAttempts)
@@ -320,18 +338,16 @@ export function createLearningRepository(binding: D1Binding) {
             eq(schema.lessons.moduleId, schema.modules.id),
           )
           .innerJoin(
-            schema.courseMembers,
-            eq(schema.modules.courseId, schema.courseMembers.courseId),
+            schema.courseAccess,
+            eq(schema.modules.courseId, schema.courseAccess.courseId),
           )
           .where(
             and(
               eq(schema.quizAttempts.userId, userId),
-              eq(schema.courseMembers.userId, userId),
+              eq(schema.courseAccess.userId, userId),
             ),
           ),
       ])
-
-      if (memberships.length === 0) return []
 
       const quizByLesson = new Map(allQuizzes.map((q) => [q.lessonId, q]))
       const completedLessonIds = new Set(
@@ -358,7 +374,7 @@ export function createLearningRepository(binding: D1Binding) {
         recordActivity(row.lessonId, row.createdAt)
       }
 
-      return memberships.map(({ course, myRole }) => {
+      const courses = memberships.map(({ course, programTitle, programDescription, myRole }) => {
         const courseModules = allModules.filter((m) => m.courseId === course.id)
         const courseModuleIds = new Set(courseModules.map((m) => m.id))
         const courseLessons = allLessons.filter((l) =>
@@ -383,6 +399,8 @@ export function createLearningRepository(binding: D1Binding) {
 
         return {
           course,
+          programTitle,
+          programDescription,
           myRole,
           orderedLessons,
           completedLessonIds,
@@ -390,6 +408,7 @@ export function createLearningRepository(binding: D1Binding) {
           lastActivityAt,
         }
       })
+      return { courses, completions: progressRows, attempts: attemptRows }
     },
 
     async getQuizWithQuestions(lessonId: string) {

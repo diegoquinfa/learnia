@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { globalInvitesQuery } from '../../features/admin/api/admin.queries'
 import { invitesQuery } from '../../features/studio/api/members.queries'
 import {
-  invalidateCourseInvites,
   invalidateInstanceInvites,
+  invalidateInvites,
   inviteMaxUsesSchema,
   inviteStatus,
 } from './index'
@@ -47,8 +47,8 @@ describe('invite max uses', () => {
 })
 
 describe('invite query keys and invalidation', () => {
-  const course = invitesQuery('course-1').queryKey
-  const otherCourse = invitesQuery('course-2').queryKey
+  const course = invitesQuery({ courseId: 'course-1' }).queryKey
+  const otherCourse = invitesQuery({ courseId: 'course-2' }).queryKey
   const instance = globalInvitesQuery.queryKey
   const keys = [course, otherCourse, instance, ['courses', 'course-1']] as const
 
@@ -58,7 +58,7 @@ describe('invite query keys and invalidation', () => {
   })
 
   it.each([
-    ['course', course, (client: QueryClient) => invalidateCourseInvites(client, 'course-1')],
+    ['course', course, (client: QueryClient) => invalidateInvites(client, { courseId: 'course-1' })],
     ['instance', instance, invalidateInstanceInvites],
   ] as const)('invalidates only the %s invite list', async (_, target, invalidate) => {
     const client = new QueryClient()

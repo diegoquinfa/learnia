@@ -1,34 +1,33 @@
-import {
-  createFormHook,
-  createFormHookContexts,
-  revalidateLogic,
-} from '@tanstack/react-form'
+import { createFormHook, createFormHookContexts, revalidateLogic } from '@tanstack/react-form'
 import type { ComponentProps, ReactNode } from 'react'
 import { Button } from './button'
 import { Field } from './field'
 import { Input, Textarea } from './input'
 import { Select } from './select'
 
-const { fieldContext, formContext, useFieldContext, useFormContext } =
-  createFormHookContexts()
+const { fieldContext, formContext, useFieldContext, useFormContext } = createFormHookContexts()
 
-type FieldText = { label: ReactNode; hint?: ReactNode }
+type FieldText = { label: ReactNode; hint?: ReactNode; hideLabel?: boolean }
 
 function firstError(errors: unknown[]): string | undefined {
   const error = errors.find(Boolean)
-  return typeof error === 'string'
-    ? error
-    : (error as { message?: string } | undefined)?.message
+  return typeof error === 'string' ? error : (error as { message?: string } | undefined)?.message
 }
 
 function TextField({
   label,
   hint,
+  hideLabel,
   ...props
 }: FieldText & Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'onBlur'>) {
   const field = useFieldContext<string>()
   return (
-    <Field label={label} hint={hint} error={firstError(field.state.meta.errors)}>
+    <Field
+      label={label}
+      hint={hint}
+      hideLabel={hideLabel}
+      error={firstError(field.state.meta.errors)}
+    >
       {(control) => (
         <Input
           {...props}
@@ -46,11 +45,17 @@ function TextField({
 function TextareaField({
   label,
   hint,
+  hideLabel,
   ...props
 }: FieldText & Omit<ComponentProps<'textarea'>, 'value' | 'onChange' | 'onBlur'>) {
   const field = useFieldContext<string>()
   return (
-    <Field label={label} hint={hint} error={firstError(field.state.meta.errors)}>
+    <Field
+      label={label}
+      hint={hint}
+      hideLabel={hideLabel}
+      error={firstError(field.state.meta.errors)}
+    >
       {(control) => (
         <Textarea
           {...props}

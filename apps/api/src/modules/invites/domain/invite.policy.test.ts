@@ -16,6 +16,7 @@ function makeInvite(overrides: Partial<InviteRecord> = {}): InviteRecord {
     id: 'inv-1',
     tokenHash: 'abc',
     courseId: null,
+    programId: null,
     instanceRole: 'learner',
     courseRole: null,
     canInvite: false,
@@ -121,6 +122,7 @@ describe('invite.policy', () => {
 
     expect(() =>
       assertCanRevokeInvite({
+        managesProgram: false,
         actorId: 'student-1',
         actorRole: 'learner',
         invite: courseInvite,
@@ -130,6 +132,7 @@ describe('invite.policy', () => {
 
     expect(() =>
       assertCanRevokeInvite({
+        managesProgram: false,
         actorId: 'editor-1',
         actorRole: 'creator',
         invite: courseInvite,
@@ -144,6 +147,7 @@ describe('invite.policy', () => {
 
     expect(() =>
       assertCanRevokeInvite({
+        managesProgram: false,
         actorId: 'stranger',
         actorRole: 'learner',
         invite: courseInvite,

@@ -14,14 +14,13 @@ const IGNORED_EXACT_NAMES = new Set([
   'bun.lockb',
   'skills-lock.json',
   'routeTree.gen.ts',
-  'worker-configuration.d.ts',
 ])
 
 const IGNORED_PATH_SEGMENTS = [
   '.agents/',
   '.claude/',
   'dist/',
-  '.wrangler/',
+  '.cloudflare/',
   'src/paraglide/',
   'migrations/',
   'node_modules/',

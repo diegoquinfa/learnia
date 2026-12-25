@@ -7,6 +7,7 @@ import { lessonQuery, type QuizQuestion } from '#/features/learning/api/lessons.
 import type { QuizResult } from '#/features/learning/api/quizzes.queries'
 import { QuizForm } from '#/features/learning/components/quiz-form'
 import { QuizResults } from '#/features/learning/components/quiz-results'
+import { ReadingBreadcrumb } from '#/features/learning/components/reading-breadcrumb'
 import { ReadingPage } from '#/features/learning/components/reading-page'
 import { LearningError, NoQuiz, ReadingPending } from '#/features/learning/components/states'
 import { StepNav } from '#/features/learning/components/step-nav'
@@ -44,8 +45,11 @@ function QuizPage({ courseId, lessonId }: { courseId: string; lessonId: string }
   }>()
   const current = { kind: 'quiz', lessonId } as const
   return (
-    <ReadingPage courseId={courseId} open={current}>
+    <ReadingPage>
       <Page>
+        <div className="pb-8">
+          <ReadingBreadcrumb courseId={courseId} current={current} />
+        </div>
         <div className="flex max-w-prose flex-col gap-12 md:text-lg">
           {finished ? (
             <QuizResults
