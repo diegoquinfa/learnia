@@ -57,7 +57,8 @@ pnpm --filter web exec cf auth whoami
 # 1. Create a D1 database
 pnpm --filter web exec cf d1 create --name learnia-db
 
-# 2. Paste the returned ID into DATABASE_ID in apps/web/cloudflare.config.ts
+# 2. Paste the returned ID into DATABASE_ID in apps/web/cloudflare.config.ts,
+#    and replace the hostname in `domains` with yours (its zone must be in the same account)
 
 # 3. Apply D1 migrations to the remote database
 pnpm --filter web exec cf d1 migrations apply <DATABASE_ID> --dir ../../packages/db/migrations

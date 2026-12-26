@@ -6,12 +6,13 @@ const writer = 'learnia-course-writer'
 /** `pnpm dev` applies the migrations to this one. Changing it leaves the local data behind. */
 const LOCAL_DATABASE_ID = '00000000-0000-4000-8000-000000000000'
 /** Replace it with the ID that `cf d1 create` returns. */
-const DATABASE_ID = '00000000-0000-0000-0000-000000000000'
+const DATABASE_ID = '6c444bec-13fd-4e79-8c68-359d5356e26a'
 
 export default defineConfig(({ mode }) => ({
   worker: {
     name,
     entrypoint: 'src/server.ts',
+    domains: ['learnia.diegoquinfa.dev'],
     compatibilityDate: '2026-11-30',
     compatibilityFlags: ['nodejs_compat'],
     env: {
