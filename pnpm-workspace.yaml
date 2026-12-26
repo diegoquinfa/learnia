@@ -1,6 +1,8 @@
 packages:
   - "apps/*"
   - "packages/*"
+  # Video tooling: its own lockfile, so it never changes what the app deploys.
+  - "!apps/trailer"
 allowBuilds:
   '@google/genai': true
   '@openrouter/sdk': false

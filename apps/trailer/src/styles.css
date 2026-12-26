@@ -1,0 +1,12 @@
+/* The app's own tokens, type scale and fonts. */
+@import '../../web/src/styles.css';
+@source './';
+
+/* The app's metadata voice, sized for a video. */
+@utility label-hud {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  line-height: 1.4;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
