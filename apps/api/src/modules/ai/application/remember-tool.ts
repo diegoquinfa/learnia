@@ -18,6 +18,15 @@ export const REMEMBER_TOPICS = [
 
 const NOTE_TOPIC = 'learning/note'
 
+/**
+ * What the tutor may say while memory is off. The chat always shows its card for a request, but
+ * only once for facts said in passing, so the button is named only when it is certainly there.
+ */
+const memoryOffReply = (explicit: boolean) =>
+  explicit
+    ? 'Say in one short sentence that it was not saved because memory is off, and that the button shown in this reply turns it on and saves it.'
+    : 'Do not mention memory, saving or any button.'
+
 // Unknown keys (a scope, a course) are dropped: the tool only ever writes learner-scope memory.
 const rememberInputSchema = z.object({
   topic: z.enum(REMEMBER_TOPICS),
@@ -74,7 +83,13 @@ export function createRememberTool(params: {
         const proposal = { topic, content }
         return settings.memoryEnabled
           ? { saved: false, reason: 'confirmation_required', proposal }
-          : { saved: false, reason: 'memory_disabled', explicit, proposal }
+          : {
+              saved: false,
+              reason: 'memory_disabled',
+              explicit,
+              proposal,
+              reply: memoryOffReply(explicit),
+            }
       }
       const { record } = await memory.remember(params.actor, {
         ...candidate,
