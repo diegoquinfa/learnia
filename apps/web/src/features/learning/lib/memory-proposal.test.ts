@@ -20,6 +20,13 @@ it('reads the proposals of the memory tool only', () => {
   ])
 })
 
+it('marks what was not saved because memory is off, and whether the learner asked for it', () => {
+  const off = { saved: false, reason: 'memory_disabled', explicit: true, proposal }
+  expect(memoryProposals([call('a', 'save_learner_memory'), result('a', off)])).toEqual([
+    { id: 'a', ...proposal, off: { asked: true } },
+  ])
+})
+
 it('ignores other tools, saved results and unreadable content', () => {
   expect(
     memoryProposals([

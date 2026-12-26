@@ -166,11 +166,30 @@ it('respects the memory switches and the sensitive-data filter, telling the mode
 
   await t.send('/api/memory/settings', { memoryEnabled: false }, t.studentCookie, 'PATCH')
   calls.length = 0
-  toolArgs = { topic: 'profile/name', content: 'Diego', explicit: true }
-  await t.ask('Soy diego, guardalo')
-  expect(toolResult()).toContain('memory_disabled')
-  expect(await t.learnerMemories()).toEqual([])
+  toolArgs = { topic: 'learning/note', content: 'my password is hunter2', explicit: true }
+  await t.ask('guardalo')
+  expect(toolResult()).toContain('sensitive')
+  expect(toolResult()).not.toContain('proposal')
 })
+
+it.each([true, false])(
+  'offers to turn memory on instead of saving while it is off (explicit: %s)',
+  async (explicit) => {
+    const t = await tutor()
+    await t.send('/api/memory/settings', { memoryEnabled: false }, t.studentCookie, 'PATCH')
+    toolArgs = { topic: 'profile/name', content: 'Diego', explicit }
+    await t.ask('Hola, me llamo diego')
+    const [result] = calls.flatMap((call) => call.messages.filter((m) => m.role === 'tool'))
+    expect(JSON.parse(result!.content as string)).toEqual({
+      saved: false,
+      reason: 'memory_disabled',
+      explicit,
+      proposal: { topic: 'profile/name', content: 'Diego' },
+    })
+    expect(systemText(calls[0])).toContain('On memory_disabled, do not mention memory')
+    expect(await t.learnerMemories()).toEqual([])
+  },
+)
 
 it.each([true, false])(
   'only proposes a memory while automatic capture is off (explicit: %s)',

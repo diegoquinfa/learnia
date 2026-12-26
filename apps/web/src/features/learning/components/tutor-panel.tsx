@@ -33,7 +33,7 @@ import {
   TutorPracticeExercise,
   TutorSavedFlashcards,
 } from './tutor-practice-exercise'
-import { TutorMemoryProposal } from './tutor-memory-proposal'
+import { TutorMemoryProposals } from './tutor-memory-proposal'
 import { focusText, isFocusError, PassageUsed } from './tutor-source'
 import type { TutorHistoryItem } from '../api/tutor-thread.queries'
 import { ContinuedConversation } from './tutor-history-sheet'
@@ -385,9 +385,7 @@ function Tutor({
                         />
                       ),
                     )}
-                    {proposals.map((proposal) => (
-                      <TutorMemoryProposal key={proposal.id} proposal={proposal} />
-                    ))}
+                    <TutorMemoryProposals turn={message.id} proposals={proposals} />
                     {plain ? (
                       <SaveToNotesButton
                         courseId={courseId}
