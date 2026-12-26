@@ -35,8 +35,8 @@ async function eventKey(...parts: string[]) {
 /**
  * The in-app tutor's only write: the learner's own memory, through the same service, settings
  * and sensitive-data policy as the memory panel. Refusals return a reason instead of throwing.
- * With automatic capture off nothing is written: the model's `explicit` is not consent, so the
- * learner gets a proposal to confirm in the chat.
+ * With memory or automatic capture off nothing is written: the model's `explicit` is not consent,
+ * so the learner gets a proposal to confirm in the chat.
  */
 export function createRememberTool(params: {
   binding: D1Binding
@@ -63,14 +63,18 @@ export function createRememberTool(params: {
     } as const
     try {
       const settings = await memory.getSettings(params.actor)
-      if (settings.memoryEnabled && !settings.automaticCaptureEnabled) {
-        const decision = evaluateMemoryCandidate(
-          { ...candidate, userId: params.actor.id, captureMode: 'confirmed' },
-          settings,
-        )
-        return decision.action === 'reject'
-          ? { saved: false, reason: decision.reason }
-          : { saved: false, reason: 'confirmation_required', proposal: { topic, content } }
+      if (!settings.memoryEnabled || !settings.automaticCaptureEnabled) {
+        // Only the content is judged here: a proposal must be savable once the learner accepts it.
+        const decision = evaluateMemoryCandidate({
+          ...candidate,
+          userId: params.actor.id,
+          captureMode: 'confirmed',
+        })
+        if (decision.action === 'reject') return { saved: false, reason: decision.reason }
+        const proposal = { topic, content }
+        return settings.memoryEnabled
+          ? { saved: false, reason: 'confirmation_required', proposal }
+          : { saved: false, reason: 'memory_disabled', explicit, proposal }
       }
       const { record } = await memory.remember(params.actor, {
         ...candidate,

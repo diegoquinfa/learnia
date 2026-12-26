@@ -2,11 +2,18 @@ import type { UIMessage } from '@tanstack/ai-react'
 import { z } from 'zod'
 
 const proposalSchema = z.object({
-  reason: z.literal('confirmation_required'),
+  reason: z.enum(['confirmation_required', 'memory_disabled']),
+  explicit: z.boolean().optional(),
   proposal: z.object({ topic: z.string(), content: z.string() }),
 })
 
-export type MemoryProposal = { id: string; topic: string; content: string }
+export type MemoryProposal = {
+  id: string
+  topic: string
+  content: string
+  /** Set when memory is off; `asked` when the learner asked the tutor to remember it. */
+  off?: { asked: boolean }
+}
 
 const parseJson = (text: string): unknown => {
   try {
@@ -27,6 +34,9 @@ export function memoryProposals(parts: UIMessage['parts']): MemoryProposal[] {
     if (part.type !== 'tool-result' || !calls.has(part.toolCallId)) return []
     if (typeof part.content !== 'string') return []
     const parsed = proposalSchema.safeParse(parseJson(part.content))
-    return parsed.success ? [{ id: part.toolCallId, ...parsed.data.proposal }] : []
+    if (!parsed.success) return []
+    const { reason, explicit, proposal } = parsed.data
+    const off = reason === 'memory_disabled' ? { off: { asked: explicit === true } } : {}
+    return [{ id: part.toolCallId, ...proposal, ...off }]
   })
 }
