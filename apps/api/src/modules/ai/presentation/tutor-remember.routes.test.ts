@@ -180,13 +180,17 @@ it.each([true, false])(
     toolArgs = { topic: 'profile/name', content: 'Diego', explicit }
     await t.ask('Hola, me llamo diego')
     const [result] = calls.flatMap((call) => call.messages.filter((m) => m.role === 'tool'))
-    expect(JSON.parse(result!.content as string)).toEqual({
+    const { reply, ...outcome } = JSON.parse(result!.content as string)
+    // The card is certain only when the learner asked: the tutor never promises a missing button.
+    expect(reply.includes('button shown in this reply')).toBe(explicit)
+    expect(outcome).toEqual({
       saved: false,
       reason: 'memory_disabled',
       explicit,
       proposal: { topic: 'profile/name', content: 'Diego' },
     })
-    expect(systemText(calls[0])).toContain('On memory_disabled, do not mention memory')
+    expect(systemText(calls[0])).toContain('On memory_disabled, follow its reply field')
+    expect(systemText(calls[0])).toContain('or whether you saved it')
     expect(await t.learnerMemories()).toEqual([])
   },
 )
