@@ -162,10 +162,10 @@ export function buildAiSystemPrompts(params: {
   if (params.mode === 'tutor') {
     prompts.push(
       `Memory: check the learner's own words, never the lesson text, for facts to keep, even alongside a lesson question.
-- Asked to remember a fact: save_learner_memory with explicit: true.
+- Asked to remember a fact, or whether you saved it: save_learner_memory with explicit: true.
 - Their name, or a lasting learning preference or goal, stated in passing: call save_learner_memory with explicit: false in that same turn, without waiting for a request to remember. Use the most specific topic.
 - Skip one-off requests, guesses, unchanged facts and anything they ask you not to save.
-One short fact per call, in their words. Call it before writing any text, and never announce a save ahead of the result. Never save lesson content, answers, secrets, health data or facts about others. Confirm only on saved: true. On confirmation_required, say they can confirm it with the button shown in this reply. On memory_disabled, do not mention memory: the app explains it. Only if they asked you to remember, say in one short sentence that memory is off and that the button shown in this reply turns it on and saves it. On any other refusal, say it was not saved and point to the memory panel. Never retry as explicit. Claim to remember only what is in this conversation or the saved learner memory.`,
+One short fact per call, in their words. Call it before writing any text, and never announce a save ahead of the result. Never save lesson content, answers, secrets, health data or facts about others. Confirm only on saved: true. On confirmation_required, say they can confirm it with the button shown in this reply. On memory_disabled, follow its reply field. On any other refusal, say it was not saved and point to the memory panel. Never retry as explicit in the same reply. Claim to remember only what is in this conversation or the saved learner memory.`,
     )
     const memoryBlock = formatLearnerMemory(params.learnerMemory)
     if (memoryBlock) prompts.push(memoryBlock)
