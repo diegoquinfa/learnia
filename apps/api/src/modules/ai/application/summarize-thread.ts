@@ -4,6 +4,7 @@ import type {
   TutorThreadRow,
 } from '../../memory/infrastructure/tutor-thread.repository'
 import type { ApiBindings } from '../../../shared/types'
+import { extractUsageFromChunks } from '../domain/ai-usage.policy'
 import {
   parseSummary,
   serializeSummary,
@@ -12,6 +13,7 @@ import {
   summaryDue,
 } from '../domain/tutor-window.policy'
 import { createAiTextAdapter } from '../infrastructure/ai-adapter.factory'
+import { AiUsageRepository } from '../infrastructure/ai-usage.repository'
 import { resolveAiProviderConfig } from './resolve-ai-provider'
 
 /**
@@ -30,13 +32,27 @@ export async function refreshThreadSummary(
   const resolved = await resolveAiProviderConfig(env, userId)
   if (!resolved) return
   const messages = await repo.listRange(thread.id, due.from, due.to)
-  const { text } = await chat({
+  const { text, chunks } = await chat({
     adapter: createAiTextAdapter(resolved),
     threadId: `${thread.id}:summary`,
     systemPrompts: [SUMMARIZER_PROMPT],
     messages: summarizerTurns(summary?.text ?? null, messages),
     stream: false,
   })
+  if (env.DB) {
+    await new AiUsageRepository(env.DB)
+      .recordUsage({
+        userId,
+        keySource: resolved.source,
+        provider: resolved.provider,
+        model: resolved.model,
+        feature: 'summary',
+        courseId: thread.courseId,
+        lessonId: thread.lessonId,
+        usage: extractUsageFromChunks(chunks),
+      })
+      .catch(() => {})
+  }
   if (!text.trim()) return
   await repo.setSummary(thread.id, serializeSummary({ text, through: due.to }), thread.summary)
 }

@@ -14,7 +14,9 @@ import { chat } from '@tanstack/ai'
 import type { ApiBindings, CourseWriterParams } from '../../../shared/types'
 import { createCourseRepository } from '../../courses/infrastructure/course.repository'
 import { buildAiSystemPrompts } from '../domain/ai-prompt.policy'
+import { extractUsageFromChunks } from '../domain/ai-usage.policy'
 import { createAiTextAdapter } from '../infrastructure/ai-adapter.factory'
+import { AiUsageRepository } from '../infrastructure/ai-usage.repository'
 import { createLessonDraftRepository } from '../infrastructure/lesson-draft.repository'
 import { isOpenCodeGo, openCodeGoSessionId } from '../infrastructure/opencode-go'
 import { resolveAiProviderConfig } from './resolve-ai-provider'
@@ -75,7 +77,7 @@ export async function writeLessonDrafts(
   }
 
   /** The key is read here, in the step that uses it: Workflows stores its parameters and results. */
-  async function ask(prompt: string): Promise<string> {
+  async function ask(prompt: string, lessonId: string): Promise<string> {
     const provider = await resolveAiProviderConfig(env, userId)
     if (!provider) throw new DomainError(ERROR_CODES.AI_NOT_CONFIGURED, 400)
     const goSessionId = isOpenCodeGo(provider.provider, provider.baseUrl)
@@ -88,6 +90,20 @@ export async function writeLessonDrafts(
       messages: [{ role: 'user', content: prompt }],
       stream: false,
     })
+    if (env.DB) {
+      await new AiUsageRepository(env.DB)
+        .recordUsage({
+          userId,
+          keySource: provider.source,
+          provider: provider.provider,
+          model: provider.model,
+          feature: 'course_writing',
+          courseId,
+          lessonId,
+          usage: extractUsageFromChunks(chunks),
+        })
+        .catch(() => {})
+    }
     const cut = chunks.some(
       (chunk) => chunk.type === 'RUN_FINISHED' && chunk.finishReason === 'length',
     )
@@ -99,7 +115,7 @@ export async function writeLessonDrafts(
     if (!(await drafts.advance(runId, lessonId, { status: 'writing' }))) return false
     const context = await contextOf(lessonId)
     if (!context) return false
-    const contentMarkdown = parseLessonDraft(await ask(lessonPrompt(context)))
+    const contentMarkdown = parseLessonDraft(await ask(lessonPrompt(context), lessonId))
     if (!contentMarkdown) throw new Error('The model returned an empty lesson')
     return drafts.advance(runId, lessonId, { contentMarkdown })
   }
@@ -115,7 +131,9 @@ export async function writeLessonDrafts(
   async function reviewLesson(lessonId: string): Promise<boolean> {
     const lesson = await writtenLesson(lessonId)
     if (!lesson) return false
-    const edits = parseReview(await ask(reviewPrompt(lesson.context, lesson.contentMarkdown)))
+    const edits = parseReview(
+      await ask(reviewPrompt(lesson.context, lesson.contentMarkdown), lessonId),
+    )
     if (!edits) throw new Error('The model did not return a valid review')
     const contentMarkdown = applyEdits(lesson.contentMarkdown, edits)
     return drafts.advance(runId, lessonId, { contentMarkdown })
@@ -124,7 +142,9 @@ export async function writeLessonDrafts(
   async function writeQuiz(lessonId: string): Promise<boolean> {
     const lesson = await writtenLesson(lessonId)
     if (!lesson) return false
-    const quiz = parseQuizDraft(await ask(quizPrompt(lesson.context, lesson.contentMarkdown)))
+    const quiz = parseQuizDraft(
+      await ask(quizPrompt(lesson.context, lesson.contentMarkdown), lessonId),
+    )
     if (!quiz) throw new Error('The model did not return a valid quiz')
     return drafts.advance(runId, lessonId, { quiz, status: 'ready' })
   }

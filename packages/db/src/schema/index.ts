@@ -10,6 +10,7 @@ import {
 } from 'drizzle-orm/sqlite-core'
 
 export * from './adapt.schema'
+export * from './ai-usage.schema'
 export * from './auth.schema'
 export * from './course-writing.schema'
 export * from './memory.schema'
