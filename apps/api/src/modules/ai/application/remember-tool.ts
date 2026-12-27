@@ -29,9 +29,24 @@ const memoryOffReply = (explicit: boolean) =>
 
 // Unknown keys (a scope, a course) are dropped: the tool only ever writes learner-scope memory.
 const rememberInputSchema = z.object({
-  topic: z.enum(REMEMBER_TOPICS),
-  content: z.string().trim().min(1).max(400),
-  explicit: z.boolean(),
+  topic: z
+    .enum(REMEMBER_TOPICS)
+    .describe(
+      'Most specific memory slot: profile/name (name), learning/language (preferred language), learning/style (socratic/direct/tone), learning/pace (fast/slow), learning/method (exercises/theory/visual), learning/examples (favorite domains/analogies), learning/goal (long-term objective), learning/note (durable background, interests, or recurring struggles).',
+    ),
+  content: z
+    .string()
+    .trim()
+    .min(1)
+    .max(400)
+    .describe(
+      'One short, self-contained fact in the learner’s own words (never lesson content or secrets).',
+    ),
+  explicit: z
+    .boolean()
+    .describe(
+      'true only when the learner explicitly asked to remember or save it; false when capturing a durable fact mentioned in passing.',
+    ),
 })
 
 /** Hashed, so long or colon-bearing parts never collide inside the 256-character key. */
@@ -57,7 +72,7 @@ export function createRememberTool(params: {
   return toolDefinition({
     name: 'save_learner_memory',
     description:
-      "Save one fact to the learner's memory across conversations: their name, a learning preference, or a short note.",
+      'Proactively save one durable fact about the learner across conversations (name, learning preference, preferred example domain, goal, or useful background/interest note). Call this in the same turn with explicit: false whenever the learner mentions such a fact in passing—do not wait for them to ask—or with explicit: true when they explicitly ask you to remember it.',
     inputSchema: rememberInputSchema,
   }).server(async (rawInput) => {
     const parsed = rememberInputSchema.safeParse(rawInput)
