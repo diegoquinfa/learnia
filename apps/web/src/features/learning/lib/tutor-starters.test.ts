@@ -1,6 +1,6 @@
 import { getLocale, overwriteGetLocale } from '@learnia/i18n/runtime'
 import { afterEach, expect, it } from 'vitest'
-import { tutorStarters } from './tutor-starters'
+import { needsPersonalizeStarter, tutorStarters } from './tutor-starters'
 
 const locale = getLocale
 afterEach(() => overwriteGetLocale(locale))
@@ -37,4 +37,32 @@ it('speaks the learner language', () => {
     ['Dame un ejemplo', 'Dame un ejemplo que aplique la lección “El verbo ser”.'],
     ['Guíame con una pregunta', 'Guíame por la lección “El verbo ser” con una pregunta a la vez.'],
   ])
+})
+
+it('shows the personalize starter only when core preferences are missing', () => {
+  expect(needsPersonalizeStarter([])).toBe(true)
+  expect(
+    needsPersonalizeStarter([
+      { topicKey: 'learning/examples' },
+      { topicKey: 'learning/style' },
+      { topicKey: 'learning/pace' },
+    ]),
+  ).toBe(true)
+  expect(
+    needsPersonalizeStarter([
+      { topicKey: 'learning/examples' },
+      { topicKey: 'learning/style' },
+      { topicKey: 'learning/pace' },
+      { topicKey: 'learning/goal' },
+    ]),
+  ).toBe(false)
+
+  const withPersonalize = tutorStarters(title, { showPersonalize: true })
+  expect(withPersonalize.at(-1)).toEqual({
+    id: 'personalize',
+    style: 'socratic',
+    label: 'Personalize how you teach me',
+    prompt:
+      "Let's personalize how you teach me. Ask me a couple of quick questions about what you don't know yet.",
+  })
 })

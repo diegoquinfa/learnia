@@ -23,7 +23,11 @@ import { createTutorThreadRepository } from '../../memory/infrastructure/tutor-t
 import { buildTutorContext } from '../application/build-tutor-context'
 import { createRememberTool } from '../application/remember-tool'
 import { resolveAiProviderConfig } from '../application/resolve-ai-provider'
-import { buildAiSystemPrompts, selectInAppChatTools } from '../domain/ai-prompt.policy'
+import {
+  buildAiSystemPrompts,
+  missingOnboardingTopics,
+  selectInAppChatTools,
+} from '../domain/ai-prompt.policy'
 import { attachLessonReference } from '../domain/tutor-context.policy'
 import { parseSummary, windowTurns } from '../domain/tutor-window.policy'
 import { createAiTextAdapter } from '../infrastructure/ai-adapter.factory'
@@ -208,6 +212,12 @@ export const aiChatRoutes = createOpenApiApp().openapi(aiChatRoute, async (c) =>
     once: true,
   })
 
+  const userTurnCount = body.messages.filter((m) => m.role === 'user').length
+  const onboardingTopics =
+    body.mode === 'tutor' && body.activityMode === 'chat' && !summary && userTurnCount <= 2
+      ? missingOnboardingTopics(learnerMemory)
+      : null
+
   const stream = chat({
     adapter,
     messages: (lessonTurns ?? recent) as ModelMessage[],
@@ -219,7 +229,9 @@ export const aiChatRoutes = createOpenApiApp().openapi(aiChatRoute, async (c) =>
       courseId: body.courseId,
       lessonId: body.lessonId,
       lessonReference: lessonTurns !== null,
+      accountName: body.mode === 'tutor' ? authUser.name : undefined,
       learnerMemory,
+      missingOnboardingTopics: onboardingTopics,
       adaptiveRecommendation,
       conversationSummary: summary?.text,
     }),
