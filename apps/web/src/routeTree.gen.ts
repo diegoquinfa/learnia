@@ -21,6 +21,7 @@ import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AppAdminIndexRouteImport } from './routes/_app/admin/index'
+import { Route as AppAdminAnalyticsRouteImport } from './routes/_app/admin/analytics'
 import { Route as AppAdminInvitesRouteImport } from './routes/_app/admin/invites'
 import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
 import { Route as AppCoursesIndexRouteImport } from './routes/_app/courses/index'
@@ -93,6 +94,11 @@ const InviteTokenRoute = InviteTokenRouteImport.update({
 const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppAdminRouteRoute,
+} as any)
+const AppAdminAnalyticsRoute = AppAdminAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
   getParentRoute: () => AppAdminRouteRoute,
 } as any)
 const AppAdminInvitesRoute = AppAdminInvitesRouteImport.update({
@@ -184,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppSettingsRoute
   '/api/$': typeof ApiSplatRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/admin/analytics': typeof AppAdminAnalyticsRoute
   '/admin/invites': typeof AppAdminInvitesRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/courses/new': typeof AppCoursesNewRoute
@@ -210,6 +217,7 @@ export interface FileRoutesByTo {
   '/api/$': typeof ApiSplatRoute
   '/invite/$token': typeof InviteTokenRoute
   '/': typeof AppIndexRoute
+  '/admin/analytics': typeof AppAdminAnalyticsRoute
   '/admin/invites': typeof AppAdminInvitesRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/courses/new': typeof AppCoursesNewRoute
@@ -239,6 +247,7 @@ export interface FileRoutesById {
   '/api/$': typeof ApiSplatRoute
   '/invite/$token': typeof InviteTokenRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/admin/analytics': typeof AppAdminAnalyticsRoute
   '/_app/admin/invites': typeof AppAdminInvitesRoute
   '/_app/admin/users': typeof AppAdminUsersRoute
   '/_app/courses/new': typeof AppCoursesNewRoute
@@ -268,6 +277,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/$'
     | '/invite/$token'
+    | '/admin/analytics'
     | '/admin/invites'
     | '/admin/users'
     | '/courses/new'
@@ -294,6 +304,7 @@ export interface FileRouteTypes {
     | '/api/$'
     | '/invite/$token'
     | '/'
+    | '/admin/analytics'
     | '/admin/invites'
     | '/admin/users'
     | '/courses/new'
@@ -322,6 +333,7 @@ export interface FileRouteTypes {
     | '/api/$'
     | '/invite/$token'
     | '/_app/'
+    | '/_app/admin/analytics'
     | '/_app/admin/invites'
     | '/_app/admin/users'
     | '/_app/courses/new'
@@ -436,6 +448,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminIndexRouteImport
       parentRoute: typeof AppAdminRouteRoute
     }
+    '/_app/admin/analytics': {
+      id: '/_app/admin/analytics'
+      path: '/analytics'
+      fullPath: '/admin/analytics'
+      preLoaderRoute: typeof AppAdminAnalyticsRouteImport
+      parentRoute: typeof AppAdminRouteRoute
+    }
     '/_app/admin/invites': {
       id: '/_app/admin/invites'
       path: '/invites'
@@ -538,12 +557,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppAdminRouteRouteChildren {
+  AppAdminAnalyticsRoute: typeof AppAdminAnalyticsRoute
   AppAdminInvitesRoute: typeof AppAdminInvitesRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
   AppAdminIndexRoute: typeof AppAdminIndexRoute
 }
 
 const AppAdminRouteRouteChildren: AppAdminRouteRouteChildren = {
+  AppAdminAnalyticsRoute: AppAdminAnalyticsRoute,
   AppAdminInvitesRoute: AppAdminInvitesRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
   AppAdminIndexRoute: AppAdminIndexRoute,

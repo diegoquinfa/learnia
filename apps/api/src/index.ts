@@ -2,6 +2,7 @@ import { Scalar } from '@scalar/hono-api-reference'
 import { adminRoutes } from './modules/admin/presentation/admin.routes'
 import { aiChatRoutes } from './modules/ai/presentation/ai-chat.routes'
 import { aiConfigRoutes } from './modules/ai/presentation/ai-config.routes'
+import { aiUsageRoutes } from './modules/ai/presentation/ai-usage.routes'
 import { courseWritingRoutes } from './modules/ai/presentation/course-writing.routes'
 import { authRoutes } from './modules/auth/presentation/auth.routes'
 import { courseContentRoutes } from './modules/courses/presentation/course-content.routes'
@@ -36,6 +37,7 @@ export const api = createOpenApiApp()
   .route('/', adaptRoutes)
   .route('/', aiConfigRoutes)
   .route('/', aiChatRoutes)
+  .route('/', aiUsageRoutes)
   .route('/', courseWritingRoutes)
   .route('/', memoryRoutes)
   .route('/', tutorThreadRoutes)

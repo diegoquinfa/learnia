@@ -31,7 +31,9 @@ import {
 import { attachLessonReference } from '../domain/tutor-context.policy'
 import { parseSummary, windowTurns } from '../domain/tutor-window.policy'
 import { createAiTextAdapter } from '../infrastructure/ai-adapter.factory'
+import { AiUsageRepository } from '../infrastructure/ai-usage.repository'
 import { isOpenCodeGo, openCodeGoSessionId } from '../infrastructure/opencode-go'
+import { extractUsageFromChunk } from '../domain/ai-usage.policy'
 
 const aiChatMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -240,9 +242,49 @@ export const aiChatRoutes = createOpenApiApp().openapi(aiChatRoute, async (c) =>
     abortController,
   })
 
+  const trackedStream = (async function* () {
+    let promptTokens = 0
+    let completionTokens = 0
+    let totalTokens = 0
+    let sawChunk = false
+    try {
+      for await (const chunk of stream) {
+        sawChunk = true
+        const usage = extractUsageFromChunk(chunk)
+        if (usage) {
+          promptTokens += usage.promptTokens
+          completionTokens += usage.completionTokens
+          totalTokens += usage.totalTokens
+        }
+        yield chunk
+      }
+    } finally {
+      if (sawChunk && c.env.DB) {
+        const task = new AiUsageRepository(c.env.DB)
+          .recordUsage({
+            userId: authUser.id,
+            keySource: resolved.source,
+            provider: resolved.provider,
+            model: resolved.model,
+            feature: body.mode,
+            courseId: body.courseId,
+            lessonId: body.lessonId,
+            conversationCount: userTurnCount === 1 ? 1 : 0,
+            usage: { promptTokens, completionTokens, totalTokens },
+          })
+          .catch(() => {})
+        try {
+          c.executionCtx.waitUntil(task)
+        } catch {
+          await task
+        }
+      }
+    }
+  })()
+
   // The verified locator belongs to this turn's response, never to client-supplied text.
   const locator = lessonTurns ? tutorContext?.locator : null
-  return toServerSentEventsResponse(stream, {
+  return toServerSentEventsResponse(trackedStream, {
     abortController,
     headers: locator ? { [TUTOR_FOCUS_HEADER]: JSON.stringify(locator) } : undefined,
   })
