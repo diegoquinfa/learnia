@@ -59,9 +59,7 @@ function SettingsPage() {
       <Section title={m.settings_ai()}>
         <AiSection />
       </Section>
-      <Section title={m.analytics_user_title()}>
-        <AiUsagePanel scope="me" />
-      </Section>
+      <AiUsagePanel scope="me" title={m.analytics_user_title()} />
       <Section title={m.settings_mcp()}>
         <McpSection />
       </Section>

@@ -47,7 +47,7 @@ Two weights, 400 and 500. Emphasis raises the tone (`muted-foreground` → `ink`
 
 | Utility | Use |
 | --- | --- |
-| `type-display` | One statement that owns the page: the all-done state |
+| `type-display` | One statement that owns the page: the all-done state, the total in AI analytics |
 | `type-title` | Page h1, a lesson title, the next step in the "Continue learning" card, a quiz score, the auth statement |
 | `type-heading` | A quiz question, a course title in its summary column, section labels, menu links |
 | `type-heading-sm` | Dialog and panel titles, module names, program names, row names from `sm` up |
@@ -62,7 +62,7 @@ The scale is `@utility type-*`, not `--text-*` theme sizes: `cn` (tailwind-merge
 - **Container.** One `container-page` (max 1360px, gutters 20 / 48 / 80px), 12 columns with `gap-x-12` from `lg`.
 - **Section.** Every section of every page reads top to bottom: a heading row with the title in `type-heading` (an `h2`) and its action, if any ("View all →", "New course"), aligned right on the same baseline; the content spans the full width below it. The `Section` component (`shared/ui/page.tsx`) is the one way to build it; sections carry no numbers.
 - **Group.** A titled subset inside a section (a program and its courses) stacks the same way at a smaller scale: an optional `label-mono` kind ("Program") above the title in `type-heading-sm` (an `h3`), its total progress aligned right on the title row, and its hairline rows below.
-- **Page columns.** Side-by-side columns are reserved for a page whose two parts work together: the course page (poster beside path), the "Continue learning" card beside its queue, and the reading margin.
+- **Page columns.** Side-by-side columns are reserved for a page whose two parts work together: the course page (poster beside path), the "Continue learning" card beside its queue, the AI usage total beside its timeline, and the reading margin.
 - **Hairline rows.** Lists (courses, modules, lessons, members, invites, attempts) are rows separated by `line` (`rowsClass`: a line above every row and one closing the list). The bordered boxes are three: quiz answer targets, the current-step blocks, and the lesson tutor block.
 - **Margin.** Reading screens put tools beside the text: from `xl`, a 20rem column to the right of the 65ch prose, sticky under the top bar and scrolling on its own. Below `xl` it stacks under the text.
 - **Spacing.** Sections are separated by space (`py-8 md:py-12`); alternating backgrounds and divider lines between sections stay out.
@@ -77,6 +77,10 @@ The cover is the progress. `CoursePlate` draws a relief on the course's cover co
 - The plate is decorative (`aria-hidden`); the title and "3 / 12" always sit beside it as text.
 - Long courses share rings between neighbouring lessons (40 at most); a shared ring is inked only when all of its lessons are done.
 - Hovering the plate's link winds the rings up, and opening the course carries the plate to the next page (a view transition: `morph`, once per course and page).
+
+## Charts
+
+Flat columns on hairlines, two tones at most: `faint` for the base and `signal` for the part that matters. The numbers beside the chart carry the same two swatches as its key. Every value a pointer can read is reachable with the keyboard and announced.
 
 ## Shell
 
