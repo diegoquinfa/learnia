@@ -292,7 +292,9 @@ describe('ai-prompt.policy', () => {
     expect(tutor).toContain('saved profile/name always wins')
     expect(tutor).toContain('Do not call save_learner_memory for profile/name if it matches')
 
-    const author = buildAiSystemPrompts({ mode: 'author', accountName: 'Diego Quintero' }).join('\n')
+    const author = buildAiSystemPrompts({ mode: 'author', accountName: 'Diego Quintero' }).join(
+      '\n',
+    )
     expect(author).not.toContain('<account_name>')
     expect(formatAccountName('   ')).toBeNull()
 
@@ -341,5 +343,24 @@ describe('ai-prompt.policy', () => {
     expect(
       buildAiSystemPrompts({ mode: 'tutor', missingOnboardingTopics: complete }).join('\n'),
     ).not.toContain('Onboarding:')
+  })
+
+  it('instructs tutor modes to invent original examples and proactively capture durable context', () => {
+    const qa = buildAiSystemPrompts({
+      mode: 'tutor',
+      tutorStyle: 'qa',
+      lessonReference: true,
+    }).join('\n')
+    const socratic = buildAiSystemPrompts({ mode: 'tutor', tutorStyle: 'socratic' }).join('\n')
+    const practice = buildAiSystemPrompts({ mode: 'tutor', activityMode: 'practice' }).join('\n')
+
+    expect(qa).toContain('invent fresh, realistic examples instead of reusing or paraphrasing')
+    expect(qa).toContain('while using fresh original examples to explain')
+    expect(socratic).toContain('original examples')
+    expect(practice).toContain(
+      "Write original scenarios and examples for exercises rather than copying the lesson's examples verbatim",
+    )
+    expect(qa).toContain('preferred example domains')
+    expect(qa).toContain('useful durable context')
   })
 })
