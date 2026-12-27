@@ -4,6 +4,24 @@ All notable changes to Learnia are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0](https://github.com/diegoquinfa/learnia/compare/v0.3.0...v0.4.0) (2026-12-27)
+
+
+### Features
+
+* **ai:** add hourly AI usage analytics ([c304012](https://github.com/diegoquinfa/learnia/commit/c304012aebc9aa4893113e1b6bb6d03087186adc))
+* **ai:** add hourly AI usage analytics ([50b66af](https://github.com/diegoquinfa/learnia/commit/50b66af4c0483ca25c124d82d3ca33f42762f359))
+* **ai:** instruct original tutor examples and proactive memory capture ([b74d0cd](https://github.com/diegoquinfa/learnia/commit/b74d0cd1a38f21e26ec45a129331aca643c63705))
+* **ai:** instruct original tutor examples and proactive memory capture ([9609417](https://github.com/diegoquinfa/learnia/commit/9609417193c6f2960f308e819b84e8c8b7c8125e))
+* **tutor:** add account name context and conversational preference onboarding ([a304936](https://github.com/diegoquinfa/learnia/commit/a3049368db2b9e92c2aa22e66fb93bf3e045acd1))
+* **tutor:** add account name context and conversational preference onboarding ([7db4741](https://github.com/diegoquinfa/learnia/commit/7db47417a42b85da0386a6e6ae1b88bd9a026018))
+
+
+### Bug Fixes
+
+* **ai:** count conversations once, reject bad dates and list every user in usage reports ([362d066](https://github.com/diegoquinfa/learnia/commit/362d0666868d626ec7513f94d13d841a9a82409d))
+* **tutor:** name the memory button only when it is shown ([ce47814](https://github.com/diegoquinfa/learnia/commit/ce478144b12372a198f85b53ac228609ea52bb06))
+
 ## [0.3.0](https://github.com/diegoquinfa/learnia/compare/v0.2.0...v0.3.0) (2026-12-26)
 
 
