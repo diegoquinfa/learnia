@@ -247,9 +247,13 @@ export const aiChatRoutes = createOpenApiApp().openapi(aiChatRoute, async (c) =>
     let completionTokens = 0
     let totalTokens = 0
     let sawChunk = false
+    let finished = false
+    let failed = false
     try {
       for await (const chunk of stream) {
         sawChunk = true
+        if (chunk.type === 'RUN_FINISHED') finished = true
+        if (chunk.type === 'RUN_ERROR') failed = true
         const usage = extractUsageFromChunk(chunk)
         if (usage) {
           promptTokens += usage.promptTokens
@@ -269,7 +273,8 @@ export const aiChatRoutes = createOpenApiApp().openapi(aiChatRoute, async (c) =>
             feature: body.mode,
             courseId: body.courseId,
             lessonId: body.lessonId,
-            conversationCount: userTurnCount === 1 ? 1 : 0,
+            // A failed or cancelled first turn gets retried, so only a completed one counts.
+            conversationCount: userTurnCount === 1 && finished && !failed ? 1 : 0,
             usage: { promptTokens, completionTokens, totalTokens },
           })
           .catch(() => {})

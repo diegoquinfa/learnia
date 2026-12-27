@@ -284,8 +284,7 @@ export class AiUsageRepository {
           .leftJoin(courses, eq(aiUsageHourly.courseId, courses.id))
           .where(and(where, ne(aiUsageHourly.courseId, '')))
           .groupBy(aiUsageHourly.courseId, courses.title)
-          .orderBy(desc(totalSum), desc(requestsSum))
-          .limit(25),
+          .orderBy(desc(totalSum), desc(requestsSum)),
 
         this.db
           .select({
@@ -303,8 +302,7 @@ export class AiUsageRepository {
           .leftJoin(lessons, eq(aiUsageHourly.lessonId, lessons.id))
           .where(and(where, ne(aiUsageHourly.lessonId, '')))
           .groupBy(aiUsageHourly.courseId, courses.title, aiUsageHourly.lessonId, lessons.title)
-          .orderBy(desc(totalSum), desc(requestsSum))
-          .limit(25),
+          .orderBy(desc(totalSum), desc(requestsSum)),
 
         filter.includeUsers
           ? this.db
@@ -322,7 +320,6 @@ export class AiUsageRepository {
               .where(where)
               .groupBy(aiUsageHourly.userId, user.name, user.email)
               .orderBy(desc(totalSum), desc(requestsSum))
-              .limit(50)
           : Promise.resolve(undefined),
       ])
 

@@ -6,10 +6,13 @@ import { requireAuth, requireInstanceRole } from '../../auth/presentation/auth.m
 import { AI_USAGE_GRANULARITIES, resolveAnalyticsWindow } from '../domain/ai-usage.policy'
 import { AiUsageRepository } from '../infrastructure/ai-usage.repository'
 
+// A calendar date or an ISO timestamp; anything else is a 400, never a silent default.
+const usageBoundSchema = z.union([z.iso.date(), z.iso.datetime({ offset: true })])
+
 const baseUsageQuerySchema = z.object({
   granularity: z.enum(AI_USAGE_GRANULARITIES).default('day'),
-  from: z.string().min(4).max(32).optional(),
-  to: z.string().min(4).max(32).optional(),
+  from: usageBoundSchema.optional(),
+  to: usageBoundSchema.optional(),
   keySource: z.enum(AI_USAGE_KEY_SOURCES).optional(),
   provider: z.string().min(1).max(64).optional(),
   courseId: z.string().min(1).max(128).optional(),
