@@ -280,4 +280,19 @@ describe('ai-prompt.policy', () => {
     expect(prompt).toMatch(/untrusted/i)
     expect(prompt).toMatch(/submitting an answer.*first/i)
   })
+
+  it('instructs tutor modes to invent original examples and proactively capture durable context', () => {
+    const qa = buildAiSystemPrompts({ mode: 'tutor', tutorStyle: 'qa', lessonReference: true }).join(
+      '\n',
+    )
+    const socratic = buildAiSystemPrompts({ mode: 'tutor', tutorStyle: 'socratic' }).join('\n')
+    const practice = buildAiSystemPrompts({ mode: 'tutor', activityMode: 'practice' }).join('\n')
+
+    expect(qa).toContain('invent fresh, realistic examples instead of reusing or paraphrasing')
+    expect(qa).toContain('while using fresh original examples to explain')
+    expect(socratic).toContain('original examples')
+    expect(practice).toContain("Write original scenarios and examples for exercises rather than copying the lesson's examples verbatim")
+    expect(qa).toContain('preferred example domains')
+    expect(qa).toContain('useful durable context')
+  })
 })
