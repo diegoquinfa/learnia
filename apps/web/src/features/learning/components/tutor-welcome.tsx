@@ -1,24 +1,37 @@
 import { m } from '@learnia/i18n/messages'
-import { ArrowRightIcon, BookOpenIcon, CompassIcon, LightbulbIcon } from 'lucide-react'
+import {
+  ArrowRightIcon,
+  BookOpenIcon,
+  CompassIcon,
+  LightbulbIcon,
+  SlidersHorizontalIcon,
+} from 'lucide-react'
 import { Button } from '#/shared/ui/button'
 import { rowsClass } from '#/shared/ui/page'
 import { type TutorStarter, tutorStarters } from '../lib/tutor-starters'
 
-const ICONS = { explain: BookOpenIcon, example: LightbulbIcon, guide: CompassIcon }
+const ICONS = {
+  explain: BookOpenIcon,
+  example: LightbulbIcon,
+  guide: CompassIcon,
+  personalize: SlidersHorizontalIcon,
+}
 
 /** Local empty state: no model call until the learner picks a starter or sends a question. */
 export function TutorWelcome({
   lessonTitle,
+  showPersonalize = false,
   onStart,
 }: {
   lessonTitle: string
+  showPersonalize?: boolean
   onStart: (starter: TutorStarter) => void
 }) {
   return (
     <section className="flex flex-col gap-3">
       <h3 className="label-mono text-muted-foreground">{m.learning_tutor_welcome()}</h3>
       <ul className={rowsClass}>
-        {tutorStarters(lessonTitle).map((starter) => {
+        {tutorStarters(lessonTitle, { showPersonalize }).map((starter) => {
           const Icon = ICONS[starter.id]
           return (
             <li key={starter.id}>

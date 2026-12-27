@@ -23,11 +23,17 @@ import { createTutorThreadRepository } from '../../memory/infrastructure/tutor-t
 import { buildTutorContext } from '../application/build-tutor-context'
 import { createRememberTool } from '../application/remember-tool'
 import { resolveAiProviderConfig } from '../application/resolve-ai-provider'
-import { buildAiSystemPrompts, selectInAppChatTools } from '../domain/ai-prompt.policy'
+import {
+  buildAiSystemPrompts,
+  missingOnboardingTopics,
+  selectInAppChatTools,
+} from '../domain/ai-prompt.policy'
 import { attachLessonReference } from '../domain/tutor-context.policy'
 import { parseSummary, windowTurns } from '../domain/tutor-window.policy'
 import { createAiTextAdapter } from '../infrastructure/ai-adapter.factory'
+import { AiUsageRepository } from '../infrastructure/ai-usage.repository'
 import { isOpenCodeGo, openCodeGoSessionId } from '../infrastructure/opencode-go'
+import { extractUsageFromChunk } from '../domain/ai-usage.policy'
 
 const aiChatMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -208,6 +214,12 @@ export const aiChatRoutes = createOpenApiApp().openapi(aiChatRoute, async (c) =>
     once: true,
   })
 
+  const userTurnCount = body.messages.filter((m) => m.role === 'user').length
+  const onboardingTopics =
+    body.mode === 'tutor' && body.activityMode === 'chat' && !summary && userTurnCount <= 2
+      ? missingOnboardingTopics(learnerMemory)
+      : null
+
   const stream = chat({
     adapter,
     messages: (lessonTurns ?? recent) as ModelMessage[],
@@ -219,7 +231,9 @@ export const aiChatRoutes = createOpenApiApp().openapi(aiChatRoute, async (c) =>
       courseId: body.courseId,
       lessonId: body.lessonId,
       lessonReference: lessonTurns !== null,
+      accountName: body.mode === 'tutor' ? authUser.name : undefined,
       learnerMemory,
+      missingOnboardingTopics: onboardingTopics,
       adaptiveRecommendation,
       conversationSummary: summary?.text,
     }),
@@ -228,9 +242,54 @@ export const aiChatRoutes = createOpenApiApp().openapi(aiChatRoute, async (c) =>
     abortController,
   })
 
+  const trackedStream = (async function* () {
+    let promptTokens = 0
+    let completionTokens = 0
+    let totalTokens = 0
+    let sawChunk = false
+    let finished = false
+    let failed = false
+    try {
+      for await (const chunk of stream) {
+        sawChunk = true
+        if (chunk.type === 'RUN_FINISHED') finished = true
+        if (chunk.type === 'RUN_ERROR') failed = true
+        const usage = extractUsageFromChunk(chunk)
+        if (usage) {
+          promptTokens += usage.promptTokens
+          completionTokens += usage.completionTokens
+          totalTokens += usage.totalTokens
+        }
+        yield chunk
+      }
+    } finally {
+      if (sawChunk && c.env.DB) {
+        const task = new AiUsageRepository(c.env.DB)
+          .recordUsage({
+            userId: authUser.id,
+            keySource: resolved.source,
+            provider: resolved.provider,
+            model: resolved.model,
+            feature: body.mode,
+            courseId: body.courseId,
+            lessonId: body.lessonId,
+            // A failed or cancelled first turn gets retried, so only a completed one counts.
+            conversationCount: userTurnCount === 1 && finished && !failed ? 1 : 0,
+            usage: { promptTokens, completionTokens, totalTokens },
+          })
+          .catch(() => {})
+        try {
+          c.executionCtx.waitUntil(task)
+        } catch {
+          await task
+        }
+      }
+    }
+  })()
+
   // The verified locator belongs to this turn's response, never to client-supplied text.
   const locator = lessonTurns ? tutorContext?.locator : null
-  return toServerSentEventsResponse(stream, {
+  return toServerSentEventsResponse(trackedStream, {
     abortController,
     headers: locator ? { [TUTOR_FOCUS_HEADER]: JSON.stringify(locator) } : undefined,
   })

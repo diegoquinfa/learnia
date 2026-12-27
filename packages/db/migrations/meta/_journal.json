@@ -99,6 +99,13 @@
       "when": 1798127984579,
       "tag": "0013_lesson_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798393219856,
+      "tag": "0014_ai_usage_hourly",
+      "breakpoints": true
     }
   ]
 }

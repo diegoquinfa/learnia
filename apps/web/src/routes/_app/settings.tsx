@@ -1,6 +1,8 @@
 import { m } from '@learnia/i18n/messages'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
+import { aiUsageReportQuery } from '#/features/ai-usage/api/ai-usage.queries'
+import { AiUsagePanel } from '#/features/ai-usage/components/ai-usage-panel'
 import { aiConfigQuery } from '#/features/settings/api/settings.queries'
 import { AiSection } from '#/features/settings/components/ai-section'
 import { McpSection } from '#/features/settings/components/mcp-section'
@@ -14,7 +16,11 @@ import { Page, PageHeader, Section } from '#/shared/ui/page'
 import { Select } from '#/shared/ui/select'
 
 export const Route = createFileRoute('/_app/settings')({
-  loader: ({ context }) => context.queryClient.ensureQueryData(aiConfigQuery),
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData(aiConfigQuery),
+      context.queryClient.ensureQueryData(aiUsageReportQuery('me', { granularity: 'day' })),
+    ]),
   head: () => pageTitle(m.common_nav_settings()),
   component: SettingsPage,
 })
@@ -52,6 +58,9 @@ function SettingsPage() {
       </Section>
       <Section title={m.settings_ai()}>
         <AiSection />
+      </Section>
+      <Section title={m.analytics_user_title()}>
+        <AiUsagePanel scope="me" />
       </Section>
       <Section title={m.settings_mcp()}>
         <McpSection />

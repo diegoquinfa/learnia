@@ -23,6 +23,7 @@ import { focusLabel, sameFocus } from '../lib/tutor-focus'
 import { buildPracticeEventId, parsePracticeExercises, segmentsText } from '../lib/tutor-practice'
 import type { TutorStarter } from '../lib/tutor-starters'
 import { useLessonPracticeSummary } from '../hooks/use-lesson-practice-summary'
+import { usePersonalizeStarter } from '../hooks/use-personalize-starter'
 import { useTutorThread } from '../hooks/use-tutor-thread'
 import { useTutorWidth } from '../hooks/use-tutor-width'
 import { TutorAdaptiveCard } from './tutor-adaptive-card'
@@ -131,6 +132,7 @@ function Tutor({
   // The earlier conversation this one continues, until the conversation is replaced.
   const [continued, setContinued] = useState<TutorHistoryItem | null>(null)
   const { evidenceByEvent, savedCardEvents } = useLessonPracticeSummary(courseId, lessonId, open)
+  const showPersonalize = usePersonalizeStarter(open, conversationId)
   const { messages, sendMessage, setMessages, isLoading, error, stop, reload } = useChat({
     threadId: conversationId,
     // useChat keeps the first fetcher, so the style in use arrives through `data`.
@@ -312,7 +314,11 @@ function Tutor({
               <ContinuedConversation courseId={courseId} lessonId={lessonId} item={continued} />
             ) : null}
             {messages.length === 0 && !isLoading ? (
-              <TutorWelcome lessonTitle={lessonTitle} onStart={start} />
+              <TutorWelcome
+                lessonTitle={lessonTitle}
+                showPersonalize={showPersonalize}
+                onStart={start}
+              />
             ) : null}
             <TutorEarlierMessages thread={thread} />
             <div aria-live="polite" aria-busy={isLoading} className="flex flex-col gap-6">
