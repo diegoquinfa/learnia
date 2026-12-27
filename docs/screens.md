@@ -90,5 +90,13 @@ What each route holds, built with the tokens, type scale and layout rules of [DE
 ## Management
 
 - **Setup & auth:** first-run super admin setup, sign-in, invite acceptance (instance, program or course invite; existing or new user), the MCP OAuth consent panel.
-- **Admin (`/admin/*`):** instance settings (`registration_mode`, instance AI key), users, global invites.
-- **Settings:** profile, language, personal AI config (BYOK: the key shows back only as `••••` plus its provider), MCP connections.
+- **Admin (`/admin/*`):** instance settings (`registration_mode`, instance AI key), users, global invites, AI analytics.
+- **Settings:** profile, language, personal AI config (BYOK: the key shows back only as `••••` plus its provider), MCP connections, personal AI usage.
+
+## AI analytics (`/admin/analytics`, and "AI Usage" in Settings)
+
+- The section is named after its period ("Last 30 days"); period and key source sit on its title row.
+- **Totals** (4 of 12): total tokens in `type-display`, split into what the AI read and wrote, then conversations, calls and estimated cost.
+- **Timeline** (8 of 12): one column per period, empty ones included. It reads the peak until a column is pointed at or chosen with the arrow keys.
+- **Breakdown:** one ranking by tokens with tabs: users (admin only), courses, lessons, models, features. Each row shows its share of the total; the first 10 show until "Show all".
+- Usage of a model without a known price shows `-`, never `$0.00`.
