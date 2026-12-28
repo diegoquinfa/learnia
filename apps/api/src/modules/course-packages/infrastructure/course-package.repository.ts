@@ -1,4 +1,14 @@
-import { and, asc, createDb, eq, getTableColumns, schema, type D1Binding } from '@learnia/db'
+import {
+  and,
+  asc,
+  createDb,
+  eq,
+  getTableColumns,
+  isNotNull,
+  or,
+  schema,
+  type D1Binding,
+} from '@learnia/db'
 import type { InstallPlan, PackageMetadata, SourceCourse } from '@learnia/domain'
 
 type Kind = 'course' | 'program'
@@ -8,10 +18,10 @@ export type Installed =
 export type Receipt = {
   previewDigest: string
   allowDuplicate: boolean
-  accessible: boolean
-  installed: Installed
+  /** Null when the user can no longer open it. */
+  installed: Installed | null
 }
-type NewReceipt = Omit<typeof schema.courseInstallations.$inferInsert, 'courseId'>
+type NewReceipt = Omit<typeof schema.packageInstallations.$inferInsert, 'courseId' | 'programId'>
 
 const MAX_BOUND_PARAMS = 100
 
@@ -33,7 +43,26 @@ function groupBy<T>(rows: T[], id: (row: T) => string) {
 export function createCoursePackageRepository(binding: D1Binding) {
   const db = createDb(binding)
   const { courses, modules, lessons, quizzes, quizQuestions, courseBriefs } = schema
-  const { courseInstallations, programInstallations } = schema
+  const { packageInstallations: receipts, courseAccess, programs } = schema
+
+  /** Receipts, with their course or program only while the user can still open it. */
+  const selectReceipts = (userId: string) =>
+    db
+      .select({
+        previewDigest: receipts.previewDigest,
+        allowDuplicate: receipts.allowDuplicate,
+        openCourseId: courseAccess.courseId,
+        openProgramId: programs.id,
+      })
+      .from(receipts)
+      .leftJoin(
+        courseAccess,
+        and(eq(courseAccess.courseId, receipts.courseId), eq(courseAccess.userId, userId)),
+      )
+      .leftJoin(
+        programs,
+        and(eq(programs.id, receipts.programId), eq(programs.createdByUserId, userId)),
+      )
 
   return {
     /** The saved content of a course, or of every course of a program, in order. */
@@ -43,8 +72,8 @@ export function createCoursePackageRepository(binding: D1Binding) {
     ): Promise<{ courses: SourceCourse[]; metadata: PackageMetadata }> {
       const selected = kind === 'course' ? eq(courses.id, id) : eq(courses.programId, id)
       // One batch, so the file never mixes two versions of the content.
-      const [courseRows, moduleRows, lessonRows, quizRows, questionRows, receipts] = await db.batch(
-        [
+      const [courseRows, moduleRows, lessonRows, quizRows, questionRows, receiptRows] =
+        await db.batch([
           db
             .select({ ...getTableColumns(courses), brief: courseBriefs.brief })
             .from(courses)
@@ -80,17 +109,11 @@ export function createCoursePackageRepository(binding: D1Binding) {
             .innerJoin(courses, eq(modules.courseId, courses.id))
             .where(selected)
             .orderBy(asc(quizQuestions.position)),
-          kind === 'course'
-            ? db
-                .select({ metadataJson: courseInstallations.metadataJson })
-                .from(courseInstallations)
-                .where(eq(courseInstallations.courseId, id))
-            : db
-                .select({ metadataJson: programInstallations.metadataJson })
-                .from(programInstallations)
-                .where(eq(programInstallations.programId, id)),
-        ],
-      )
+          db
+            .select({ metadataJson: receipts.metadataJson })
+            .from(receipts)
+            .where(eq(kind === 'course' ? receipts.courseId : receipts.programId, id)),
+        ])
 
       const modulesOf = groupBy(moduleRows, (row) => row.courseId)
       const lessonsOf = groupBy(lessonRows, (row) => row.moduleId)
@@ -114,108 +137,51 @@ export function createCoursePackageRepository(binding: D1Binding) {
             })),
           })),
         })),
-        metadata: JSON.parse(receipts[0]?.metadataJson ?? '{}') as PackageMetadata,
+        metadata: JSON.parse(receiptRows[0]?.metadataJson ?? '{}') as PackageMetadata,
       }
     },
 
     /** Something the user already installed with this content and can still open. */
     async findDuplicate(userId: string, contentDigest: string) {
-      const [course] = await db
-        .select({ id: courseInstallations.courseId })
-        .from(courseInstallations)
-        .innerJoin(
-          schema.courseAccess,
-          and(
-            eq(schema.courseAccess.courseId, courseInstallations.courseId),
-            eq(schema.courseAccess.userId, userId),
-          ),
-        )
+      const [row] = await selectReceipts(userId)
         .where(
           and(
-            eq(courseInstallations.installerUserId, userId),
-            eq(courseInstallations.contentDigest, contentDigest),
+            eq(receipts.installerUserId, userId),
+            eq(receipts.contentDigest, contentDigest),
+            or(isNotNull(courseAccess.courseId), isNotNull(programs.id)),
           ),
         )
         .limit(1)
-      if (course) return { kind: 'course' as const, id: course.id }
-
-      const [program] = await db
-        .select({ id: programInstallations.programId })
-        .from(programInstallations)
-        .innerJoin(schema.programs, eq(schema.programs.id, programInstallations.programId))
-        .where(
-          and(
-            eq(programInstallations.installerUserId, userId),
-            eq(programInstallations.contentDigest, contentDigest),
-            eq(schema.programs.createdByUserId, userId),
-          ),
-        )
-        .limit(1)
-      return program ? { kind: 'program' as const, id: program.id } : null
+      if (row?.openCourseId) return { kind: 'course' as const, id: row.openCourseId }
+      if (row?.openProgramId) return { kind: 'program' as const, id: row.openProgramId }
+      return null
     },
 
     async findReceipt(userId: string, installId: string): Promise<Receipt | null> {
-      const [course] = await db
-        .select({
-          courseId: courseInstallations.courseId,
-          previewDigest: courseInstallations.previewDigest,
-          allowDuplicate: courseInstallations.allowDuplicate,
-          role: schema.courseAccess.role,
-        })
-        .from(courseInstallations)
-        .leftJoin(
-          schema.courseAccess,
-          and(
-            eq(schema.courseAccess.courseId, courseInstallations.courseId),
-            eq(schema.courseAccess.userId, userId),
-          ),
-        )
-        .where(
-          and(
-            eq(courseInstallations.installerUserId, userId),
-            eq(courseInstallations.installId, installId),
-          ),
-        )
+      const [row] = await selectReceipts(userId)
+        .where(and(eq(receipts.installerUserId, userId), eq(receipts.installId, installId)))
         .limit(1)
-      if (course) {
-        const { courseId, previewDigest, allowDuplicate, role } = course
+      if (!row) return null
+      const { previewDigest, allowDuplicate, openCourseId, openProgramId } = row
+      if (openCourseId) {
         return {
           previewDigest,
           allowDuplicate,
-          accessible: role !== null,
-          installed: { kind: 'course', courseId },
+          installed: { kind: 'course', courseId: openCourseId },
         }
       }
-
-      const [program] = await db
-        .select({
-          programId: programInstallations.programId,
-          previewDigest: programInstallations.previewDigest,
-          allowDuplicate: programInstallations.allowDuplicate,
-          createdByUserId: schema.programs.createdByUserId,
-        })
-        .from(programInstallations)
-        .innerJoin(schema.programs, eq(schema.programs.id, programInstallations.programId))
-        .where(
-          and(
-            eq(programInstallations.installerUserId, userId),
-            eq(programInstallations.installId, installId),
-          ),
-        )
-        .limit(1)
-      if (!program) return null
+      if (!openProgramId) return { previewDigest, allowDuplicate, installed: null }
       const programCourses = await db
         .select({ id: courses.id })
         .from(courses)
-        .where(eq(courses.programId, program.programId))
+        .where(eq(courses.programId, openProgramId))
         .orderBy(asc(courses.position))
       return {
-        previewDigest: program.previewDigest,
-        allowDuplicate: program.allowDuplicate,
-        accessible: program.createdByUserId === userId,
+        previewDigest,
+        allowDuplicate,
         installed: {
           kind: 'program',
-          programId: program.programId,
+          programId: openProgramId,
           courseIds: programCourses.map(({ id }) => id),
         },
       }
@@ -238,11 +204,14 @@ export function createCoursePackageRepository(binding: D1Binding) {
         : { kind: 'course', courseId: courseIds[0]! }
 
       const [first, ...rest] = [
-        ...insert(schema.programs, plan.program ? [plan.program] : []),
+        ...insert(programs, plan.program ? [plan.program] : []),
         ...insert(courses, plan.courses),
-        installed.kind === 'program'
-          ? db.insert(programInstallations).values({ ...receipt, programId: installed.programId })
-          : db.insert(courseInstallations).values({ ...receipt, courseId: installed.courseId }),
+        db.insert(receipts).values({
+          ...receipt,
+          ...(installed.kind === 'program'
+            ? { programId: installed.programId }
+            : { courseId: installed.courseId }),
+        }),
         ...insert(schema.courseMembers, plan.members),
         ...insert(courseBriefs, plan.briefs),
         ...insert(modules, plan.modules),

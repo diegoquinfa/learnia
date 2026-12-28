@@ -133,48 +133,29 @@ ALTER TABLE courses ADD COLUMN source_key TEXT;
 ALTER TABLE modules ADD COLUMN source_key TEXT;
 ALTER TABLE lessons ADD COLUMN source_key TEXT;
 
-CREATE TABLE course_installations (
-  course_id TEXT PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE,
+CREATE TABLE package_installations (
   installer_user_id TEXT NOT NULL,
   install_id TEXT NOT NULL,
+  course_id TEXT UNIQUE REFERENCES courses(id) ON DELETE CASCADE,
+  program_id TEXT UNIQUE REFERENCES programs(id) ON DELETE CASCADE,
   preview_digest TEXT NOT NULL,
   allow_duplicate INTEGER NOT NULL DEFAULT 0,
   content_digest TEXT NOT NULL,
   package_id TEXT,
   schema_version INTEGER NOT NULL,
   metadata_json TEXT NOT NULL DEFAULT '{}',
-  installed_at INTEGER NOT NULL
+  installed_at INTEGER NOT NULL,
+  PRIMARY KEY (installer_user_id, install_id)
 );
 
-CREATE UNIQUE INDEX course_installations_install_idx
-  ON course_installations(installer_user_id, install_id);
-CREATE UNIQUE INDEX course_installations_default_dup_idx
-  ON course_installations(installer_user_id, content_digest)
+CREATE UNIQUE INDEX package_installations_default_dup_idx
+  ON package_installations(installer_user_id, content_digest)
   WHERE allow_duplicate = 0;
-CREATE INDEX course_installations_digest_idx
-  ON course_installations(installer_user_id, content_digest);
-
-CREATE TABLE program_installations (
-  program_id TEXT PRIMARY KEY REFERENCES programs(id) ON DELETE CASCADE,
-  installer_user_id TEXT NOT NULL,
-  install_id TEXT NOT NULL,
-  preview_digest TEXT NOT NULL,
-  allow_duplicate INTEGER NOT NULL DEFAULT 0,
-  content_digest TEXT NOT NULL,
-  package_id TEXT,
-  schema_version INTEGER NOT NULL,
-  metadata_json TEXT NOT NULL DEFAULT '{}',
-  installed_at INTEGER NOT NULL
-);
-
-CREATE UNIQUE INDEX program_installations_install_idx
-  ON program_installations(installer_user_id, install_id);
-CREATE UNIQUE INDEX program_installations_default_dup_idx
-  ON program_installations(installer_user_id, content_digest)
-  WHERE allow_duplicate = 0;
-CREATE INDEX program_installations_digest_idx
-  ON program_installations(installer_user_id, content_digest);
+CREATE INDEX package_installations_digest_idx
+  ON package_installations(installer_user_id, content_digest);
 ```
+
+Courses and programs share one table because an install ID must be unique across both: with one table each, a course and a program sent at once with the same ID were both installed.
 
 ### Canonical Digests
 
@@ -186,7 +167,7 @@ Canonical serialization: sorted object keys, compact UTF-8 JSON, array order pre
 ### Atomic Single-Batch Write
 
 - Generate fresh local UUIDs for every row.
-- Insert program (if `learnia.program`), courses, direct `owner` memberships, `course_briefs` (if included), installation receipt (`course_installations` or `program_installations`), modules, lessons, quizzes, and quiz questions in **one transactional `db.batch()`**.
+- Insert program (if `learnia.program`), courses, direct `owner` memberships, `course_briefs` (if included), installation receipt (`package_installations`), modules, lessons, quizzes, and quiz questions in **one transactional `db.batch()`**.
 - Chunk multi-row inserts by column count to stay strictly ≤ 100 bound parameters per statement.
 - No multi-batch catch-and-delete fallback: anything over the limits of section 6 is rejected with `413` / `422` before writing.
 

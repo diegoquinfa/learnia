@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1a4ef272-ce26-4dda-9290-c8af6accace0",
+  "id": "e9356dea-9827-4021-b108-87dfdaf96888",
   "prevId": "7bd65fc6-9b4c-44d5-b292-d53e3e460d31",
   "tables": {
     "course_members": {
@@ -1999,16 +1999,9 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "course_installations": {
-      "name": "course_installations",
+    "package_installations": {
+      "name": "package_installations",
       "columns": {
-        "course_id": {
-          "name": "course_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
         "installer_user_id": {
           "name": "installer_user_id",
           "type": "text",
@@ -2021,6 +2014,20 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "program_id": {
+          "name": "program_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "preview_digest": {
@@ -2076,16 +2083,22 @@
         }
       },
       "indexes": {
-        "course_installations_install_idx": {
-          "name": "course_installations_install_idx",
+        "package_installations_course_id_unique": {
+          "name": "package_installations_course_id_unique",
           "columns": [
-            "installer_user_id",
-            "install_id"
+            "course_id"
           ],
           "isUnique": true
         },
-        "course_installations_default_dup_idx": {
-          "name": "course_installations_default_dup_idx",
+        "package_installations_program_id_unique": {
+          "name": "package_installations_program_id_unique",
+          "columns": [
+            "program_id"
+          ],
+          "isUnique": true
+        },
+        "package_installations_default_dup_idx": {
+          "name": "package_installations_default_dup_idx",
           "columns": [
             "installer_user_id",
             "content_digest"
@@ -2093,8 +2106,8 @@
           "isUnique": true,
           "where": "allow_duplicate = 0"
         },
-        "course_installations_digest_idx": {
-          "name": "course_installations_digest_idx",
+        "package_installations_digest_idx": {
+          "name": "package_installations_digest_idx",
           "columns": [
             "installer_user_id",
             "content_digest"
@@ -2103,9 +2116,9 @@
         }
       },
       "foreignKeys": {
-        "course_installations_course_id_courses_id_fk": {
-          "name": "course_installations_course_id_courses_id_fk",
-          "tableFrom": "course_installations",
+        "package_installations_course_id_courses_id_fk": {
+          "name": "package_installations_course_id_courses_id_fk",
+          "tableFrom": "package_installations",
           "tableTo": "courses",
           "columnsFrom": [
             "course_id"
@@ -2115,119 +2128,10 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "program_installations": {
-      "name": "program_installations",
-      "columns": {
-        "program_id": {
-          "name": "program_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
         },
-        "installer_user_id": {
-          "name": "installer_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "install_id": {
-          "name": "install_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "preview_digest": {
-          "name": "preview_digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "allow_duplicate": {
-          "name": "allow_duplicate",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "content_digest": {
-          "name": "content_digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "package_id": {
-          "name": "package_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "schema_version": {
-          "name": "schema_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "metadata_json": {
-          "name": "metadata_json",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'{}'"
-        },
-        "installed_at": {
-          "name": "installed_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "program_installations_install_idx": {
-          "name": "program_installations_install_idx",
-          "columns": [
-            "installer_user_id",
-            "install_id"
-          ],
-          "isUnique": true
-        },
-        "program_installations_default_dup_idx": {
-          "name": "program_installations_default_dup_idx",
-          "columns": [
-            "installer_user_id",
-            "content_digest"
-          ],
-          "isUnique": true,
-          "where": "allow_duplicate = 0"
-        },
-        "program_installations_digest_idx": {
-          "name": "program_installations_digest_idx",
-          "columns": [
-            "installer_user_id",
-            "content_digest"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "program_installations_program_id_programs_id_fk": {
-          "name": "program_installations_program_id_programs_id_fk",
-          "tableFrom": "program_installations",
+        "package_installations_program_id_programs_id_fk": {
+          "name": "package_installations_program_id_programs_id_fk",
+          "tableFrom": "package_installations",
           "tableTo": "programs",
           "columnsFrom": [
             "program_id"
@@ -2239,7 +2143,15 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "package_installations_installer_user_id_install_id_pk": {
+          "columns": [
+            "installer_user_id",
+            "install_id"
+          ],
+          "name": "package_installations_installer_user_id_install_id_pk"
+        }
+      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

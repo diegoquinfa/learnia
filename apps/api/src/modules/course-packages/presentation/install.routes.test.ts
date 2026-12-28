@@ -34,7 +34,7 @@ describe('POST /course-packages/preview', () => {
   })
 
   it('only accepts creators, before reading the file', async () => {
-    const { learner, admin, post } = await setup()
+    const { learner, admin, post } = await setup('learner')
     const file = JSON.stringify(courseFile())
     expect((await post(null, '/course-packages/preview', '{')).status).toBe(401)
     expect((await post(learner, '/course-packages/preview', '{')).status).toBe(403)
@@ -89,7 +89,7 @@ describe('POST /course-packages/preview', () => {
 
 describe('POST /course-packages/install', () => {
   it('installs a course that belongs only to the importer', async () => {
-    const { creator, other, install, get } = await setup()
+    const { creator, other, install, get } = await setup('other')
     const { status, body } = await install(creator, courseFile())
     expect(status).toBe(201)
     expect(body).toEqual({ kind: 'course', courseId: expect.any(String) })
@@ -163,7 +163,7 @@ describe('POST /course-packages/install', () => {
       "CREATE TRIGGER broken BEFORE INSERT ON quiz_questions BEGIN SELECT RAISE(ABORT, 'broken'); END",
     )
     expect((await install(creator, programFile('A1'))).status).toBe(500)
-    expect(await Promise.all([...TABLES, 'program_installations'].map(count))).toEqual([
+    expect(await Promise.all([...TABLES, 'package_installations'].map(count))).toEqual([
       0, 0, 0, 0, 0, 0, 0,
     ])
   })
@@ -229,8 +229,35 @@ describe('POST /course-packages/install', () => {
     expect(await count('courses')).toBe(2)
   })
 
+  it('installs one file when a course and a program race with the same id', async () => {
+    const { env, creator, install, preview, count } = await setup()
+    const files = [courseFile('Unit'), programFile('Unit')]
+    const digests = await Promise.all(files.map((file) => preview(creator, file)))
+    // Both requests pass their checks before either one writes.
+    const db = env.DB as unknown as { batch(statements: unknown[]): Promise<unknown> }
+    const batch = db.batch.bind(db)
+    const bothReady = Promise.withResolvers<void>()
+    let ready = 0
+    db.batch = async (statements) => {
+      if (++ready === 2) bothReady.resolve()
+      await bothReady.promise
+      return batch(statements)
+    }
+    const installId = crypto.randomUUID()
+    const results = await Promise.all(
+      files.map((file, i) =>
+        install(creator, file, { installId, digest: digests[i]!.previewDigest }),
+      ),
+    )
+    expect(results.map(({ status }) => status).toSorted()).toEqual([201, 409])
+    expect(results.find(({ status }) => status === 409)!.body.error.code).toBe(
+      'COURSE_PACKAGE_INSTALL_CONFLICT',
+    )
+    expect(await count('courses')).toBe(1)
+  })
+
   it('asks before installing the same content twice', async () => {
-    const { creator, other, install, preview } = await setup()
+    const { creator, other, install, preview } = await setup('other')
     const { body } = await install(creator, courseFile())
     const duplicate = { kind: 'course', id: body.courseId }
     const recredited = { ...courseFile(), metadata: { credit: 'Someone else' } }
@@ -255,7 +282,7 @@ describe('POST /course-packages/install', () => {
   })
 
   it('only lets creators install', async () => {
-    const { creator, learner, install, preview } = await setup()
+    const { creator, learner, install, preview } = await setup('learner')
     const digest = (await preview(creator, courseFile())).previewDigest
     expect((await install(learner, courseFile(), { digest })).status).toBe(403)
   })

@@ -6,7 +6,7 @@ type Id = { id: string }
 
 describe('POST /courses/{courseId}/export', () => {
   it('downloads a private file that can be installed again', async () => {
-    const { creator, other, send, exportFile, install } = await setup()
+    const { creator, other, send, exportFile, install } = await setup('other')
     const { body: course } = await send<Id>(creator, 'POST', '/courses', {
       title: 'Pan & Café',
       brief: 'secret brief',
@@ -65,7 +65,10 @@ describe('POST /courses/{courseId}/export', () => {
   })
 
   it('is only for its owner and admins', async () => {
-    const { admin, creator, other, learner, send, exportFile, install } = await setup()
+    const { admin, creator, other, learner, send, exportFile, install } = await setup(
+      'other',
+      'learner',
+    )
     const { courseId } = (await install(creator, courseFile())).body
     const { body: invite } = await send<{ token: string }>(creator, 'POST', '/invites', {
       courseId,
@@ -112,7 +115,7 @@ describe('POST /programs/{programId}/export', () => {
   })
 
   it('needs the program and every course in it', async () => {
-    const { admin, creator, other, install, exportFile, send } = await setup()
+    const { admin, creator, other, install, exportFile, send } = await setup('other')
     const { programId, courseIds } = (await install(creator, programFile('A1'))).body
     const foreign = (await install(other, courseFile())).body.courseId
     const path = `/programs/${programId}`

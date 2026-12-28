@@ -58,15 +58,18 @@ export type Installed = {
   error: { code: string; message: string; params?: Record<string, unknown> }
 }
 
-export async function setup() {
+const ROLES = { other: 'creator', learner: 'learner' } as const
+
+/** Always has an admin and a creator. Hashing passwords is slow, so other users are on request. */
+export async function setup<Name extends keyof typeof ROLES = never>(...names: Name[]) {
   const env = createTestEnv()
   const admin = await signUpAdmin(env)
-  const [creator, other, learner] = await Promise.all([
-    registerThroughInvite(env, admin, 'creator', { instanceRole: 'creator' }),
-    registerThroughInvite(env, admin, 'other', { instanceRole: 'creator' }),
-    registerThroughInvite(env, admin, 'learner', { instanceRole: 'learner' }),
-  ])
-  return { env, admin, creator, other, learner, ...client(env) }
+  const creator = await registerThroughInvite(env, admin, 'creator', { instanceRole: 'creator' })
+  const users = {} as Record<Name, TestUser>
+  for (const name of names) {
+    users[name] = await registerThroughInvite(env, admin, name, { instanceRole: ROLES[name] })
+  }
+  return { env, admin, creator, ...users, ...client(env) }
 }
 
 function client(env: TestEnv) {

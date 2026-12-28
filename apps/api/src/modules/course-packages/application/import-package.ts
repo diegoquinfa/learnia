@@ -59,7 +59,7 @@ const conflict = () => new DomainError(ERROR_CODES.COURSE_PACKAGE_INSTALL_CONFLI
 /** The first install of a retried request. A retry that asks for something else is refused. */
 function replay(receipt: Receipt, request: InstallRequest): InstallResult {
   if (
-    !receipt.accessible ||
+    !receipt.installed ||
     receipt.previewDigest !== request.previewDigest ||
     receipt.allowDuplicate !== request.allowDuplicate
   ) {
