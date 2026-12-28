@@ -169,7 +169,7 @@ describe('planInstall', () => {
       createdByUserId: 'u1',
     })
     expect(plan.members).toEqual([
-      { courseId: course!.id, userId: 'u1', role: 'owner', canInvite: false, joinedAt: now },
+      { courseId: course!.id, userId: 'u1', role: 'owner', canInvite: true, joinedAt: now },
     ])
     expect(plan.briefs).toEqual([{ courseId: course!.id, brief: 'For beginners', updatedAt: now }])
     expect(mod).toMatchObject({ courseId: course!.id, sourceKey: 'kept-module', position: 0 })

@@ -1,0 +1,281 @@
+import { PACKAGE_LIMITS } from '@learnia/domain'
+import { describe, expect, it } from 'vitest'
+import { courseFile, programFile, setup } from './course-package.fixture'
+
+type Outline = {
+  course: Record<string, unknown>
+  brief: string
+  myRole: string
+  canInvite: boolean
+  modules: Array<{
+    id: string
+    title: string
+    lessons: Array<{ id: string; title: string; objective: string; quiz: unknown }>
+  }>
+}
+
+const TABLES = ['programs', 'courses', 'course_members', 'modules', 'lessons', 'quizzes']
+
+describe('POST /course-packages/preview', () => {
+  it('summarizes a file and writes nothing', async () => {
+    const { creator, preview, count } = await setup()
+    expect(await preview(creator, programFile('A1', 'A2'))).toEqual({
+      kind: 'program',
+      title: 'Baking',
+      metadata: {},
+      counts: { courses: 2, modules: 2, lessons: 4, quizzes: 2, questions: 4 },
+      emptyLessons: 2,
+      hasAiNotes: true,
+      contentDigest: expect.stringMatching(/^[0-9a-f]{64}$/),
+      previewDigest: expect.stringMatching(/^[0-9a-f]{64}$/),
+      duplicate: null,
+    })
+    expect(await Promise.all(TABLES.map(count))).toEqual([0, 0, 0, 0, 0, 0])
+  })
+
+  it('only accepts creators, before reading the file', async () => {
+    const { learner, admin, post } = await setup()
+    const file = JSON.stringify(courseFile())
+    expect((await post(null, '/course-packages/preview', '{')).status).toBe(401)
+    expect((await post(learner, '/course-packages/preview', '{')).status).toBe(403)
+    expect((await post(admin, '/course-packages/preview', file)).status).toBe(200)
+  })
+
+  it('explains what is wrong with a file, in the language of the user', async () => {
+    const { creator, post } = await setup()
+    const fail = async (body: string, headers = {}) => {
+      const res = await post(creator, '/course-packages/preview', body, headers)
+      const { error } = (await res.json()) as { error: { code: string; message: string } }
+      return [res.status, error.code, error.message] as const
+    }
+    const send = (file: object) => fail(JSON.stringify(file), { 'Accept-Language': 'es' })
+
+    expect(await fail('{}', { 'Content-Type': 'text/plain' })).toMatchObject({ 0: 415 })
+    expect(await fail('{')).toMatchObject({ 0: 422, 1: 'COURSE_PACKAGE_UNREADABLE' })
+    const [status, code, message] = await send({ ...courseFile(), schemaVersion: 2 })
+    expect([status, code]).toEqual([422, 'COURSE_PACKAGE_UNSUPPORTED_VERSION'])
+    expect(message).toMatch(/versión.*1/)
+    const invalid = await send(courseFile('Bread', { 'ana@example.com': 1 }))
+    expect(invalid.slice(0, 2)).toEqual([422, 'COURSE_PACKAGE_INVALID'])
+    expect(invalid[2]).toContain('course (unrecognized_keys)')
+    expect(invalid[2]).not.toContain('ana@example.com')
+  })
+
+  it('stops reading a file over the limit', async () => {
+    const { creator, env } = await setup()
+    const { api } = await import('../../../index')
+    let sent = 0
+    const body = new ReadableStream({
+      pull(controller) {
+        sent += 64 * 1024
+        controller.enqueue(new Uint8Array(64 * 1024))
+      },
+    })
+    const res = await api.request(
+      '/api/course-packages/preview',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: creator.cookie },
+        body,
+        duplex: 'half',
+      } as RequestInit,
+      env,
+    )
+    expect(res.status).toBe(413)
+    expect(await res.json()).toMatchObject({ error: { code: 'COURSE_PACKAGE_TOO_LARGE' } })
+    expect(sent).toBeLessThan(PACKAGE_LIMITS.bytes + 5 * 64 * 1024)
+  })
+})
+
+describe('POST /course-packages/install', () => {
+  it('installs a course that belongs only to the importer', async () => {
+    const { creator, other, install, get } = await setup()
+    const { status, body } = await install(creator, courseFile())
+    expect(status).toBe(201)
+    expect(body).toEqual({ kind: 'course', courseId: expect.any(String) })
+
+    const { body: outline } = await get<Outline>(creator, `/courses/${body.courseId}`)
+    expect(outline).toMatchObject({
+      course: {
+        title: 'Bread',
+        description: 'All about bread',
+        coverColor: 'clay',
+        programId: null,
+      },
+      brief: 'For beginners',
+      myRole: 'owner',
+      canInvite: true,
+      modules: [
+        {
+          title: 'Dough',
+          lessons: [
+            { title: 'Flour', objective: 'Pick', quiz: { title: 'Check', questionCount: 2 } },
+            { title: 'Water', objective: '', quiz: null },
+          ],
+        },
+      ],
+    })
+    const lesson = `/courses/${body.courseId}/lessons/${outline.modules[0]!.lessons[0]!.id}`
+    expect((await get(creator, lesson)).body).toMatchObject({
+      contentMarkdown: '# Flour',
+      quiz: {
+        questions: [
+          { prompt: 'p1', options: ['a', 'b'], correctIndex: 1, explanation: 'why' },
+          { prompt: 'p2' },
+        ],
+      },
+    })
+    expect((await get(other, `/courses/${body.courseId}`)).status).toBe(403)
+    const { body: list } = await get<{ courses: unknown[] }>(creator, '/courses')
+    expect(list.courses).toMatchObject([{ myRole: 'owner', canInvite: true }])
+  })
+
+  it('installs a program without members, with its courses in order', async () => {
+    const { creator, install, get } = await setup()
+    const { status, body } = await install(creator, programFile('A1', 'A2'))
+    expect(status).toBe(201)
+    expect(body).toMatchObject({ kind: 'program', programId: expect.any(String) })
+    const program = await get(creator, `/programs/${body.programId}`)
+    expect(program.body).toMatchObject({
+      title: 'Baking',
+      canManage: true,
+      courses: [
+        { id: body.courseIds[0], title: 'A1', position: 0 },
+        { id: body.courseIds[1], title: 'A2', position: 1 },
+      ],
+    })
+    expect((await get(creator, `/programs/${body.programId}/members`)).body).toEqual({
+      members: [],
+    })
+  })
+
+  it('writes the largest package', async () => {
+    const { creator, install, count } = await setup()
+    const lessons = Array.from({ length: PACKAGE_LIMITS.rows - 2 }, (_, i) => ({ title: `L${i}` }))
+    const file = courseFile('Big', { modules: [{ title: 'M', lessons }] })
+    expect((await install(creator, file)).status).toBe(201)
+    expect(await count('lessons')).toBe(PACKAGE_LIMITS.rows - 2)
+  })
+
+  it('leaves nothing behind when a write fails', async () => {
+    const { creator, install, count, exec } = await setup()
+    await exec(
+      "CREATE TRIGGER broken BEFORE INSERT ON quiz_questions BEGIN SELECT RAISE(ABORT, 'broken'); END",
+    )
+    expect((await install(creator, programFile('A1'))).status).toBe(500)
+    expect(await Promise.all([...TABLES, 'program_installations'].map(count))).toEqual([
+      0, 0, 0, 0, 0, 0, 0,
+    ])
+  })
+
+  it('answers a retry with the first install', async () => {
+    const { creator, install, count } = await setup()
+    for (const file of [courseFile(), programFile('A1', 'A2')]) {
+      const installId = crypto.randomUUID()
+      const first = await install(creator, file, { installId })
+      const { status, body } = await install(creator, file, { installId })
+      expect(status).toBe(200)
+      expect(body).toEqual({ ...first.body, existing: true })
+    }
+    expect(await count('courses')).toBe(3)
+  })
+
+  it('rejects a retry that asks for something else', async () => {
+    const { creator, install, count } = await setup()
+    const installId = crypto.randomUUID()
+    await install(creator, courseFile(), { installId })
+    const attempts = [
+      await install(creator, courseFile('Cake'), { installId }),
+      await install(creator, programFile('Bread'), { installId }),
+      await install(creator, courseFile(), { installId, allowDuplicate: true }),
+    ]
+    for (const { status, body } of attempts) {
+      expect([status, body.error.code]).toEqual([409, 'COURSE_PACKAGE_INSTALL_CONFLICT'])
+      expect(body.error.params).toBeUndefined()
+    }
+    expect(await count('courses')).toBe(1)
+  })
+
+  it('does not reveal an install the user can no longer open', async () => {
+    const { creator, install, preview, exec } = await setup()
+    const installId = crypto.randomUUID()
+    const { body } = await install(creator, courseFile(), { installId })
+    await exec('DELETE FROM course_members')
+    expect(await preview(creator, courseFile())).toMatchObject({ duplicate: null })
+    for (const options of [{ installId }, {}]) {
+      const retry = await install(creator, courseFile(), options)
+      expect(retry.status).toBe(409)
+      expect(retry.body.error.code).toBe('COURSE_PACKAGE_INSTALL_CONFLICT')
+      expect(JSON.stringify(retry.body)).not.toContain(body.courseId)
+    }
+  })
+
+  it('installs one course when two identical requests race', async () => {
+    const { creator, install, preview, count } = await setup()
+    const digest = (await preview(creator, courseFile())).previewDigest
+    const installId = crypto.randomUUID()
+    const same = await Promise.all(
+      [0, 1].map(() => install(creator, courseFile(), { installId, digest })),
+    )
+    expect(same.map(({ status }) => status).toSorted()).toEqual([200, 201])
+    expect(same[0]!.body.courseId).toBe(same[1]!.body.courseId)
+
+    const cake = courseFile('Cake')
+    const cakeDigest = (await preview(creator, cake)).previewDigest
+    const different = await Promise.all(
+      [0, 1].map(() => install(creator, cake, { digest: cakeDigest })),
+    )
+    expect(different.map(({ status }) => status).toSorted()).toEqual([201, 409])
+    expect(await count('courses')).toBe(2)
+  })
+
+  it('asks before installing the same content twice', async () => {
+    const { creator, other, install, preview } = await setup()
+    const { body } = await install(creator, courseFile())
+    const duplicate = { kind: 'course', id: body.courseId }
+    const recredited = { ...courseFile(), metadata: { credit: 'Someone else' } }
+    expect(await preview(creator, recredited)).toMatchObject({ duplicate })
+    const again = await install(creator, recredited)
+    expect([again.status, again.body.error.code]).toEqual([409, 'COURSE_PACKAGE_DUPLICATE'])
+    expect(again.body.error.params).toEqual(duplicate)
+    expect((await install(creator, courseFile(), { allowDuplicate: true })).status).toBe(201)
+
+    expect(await preview(other, courseFile())).toMatchObject({ duplicate: null })
+    expect((await install(other, courseFile())).status).toBe(201)
+  })
+
+  it('refuses a file that is not the one previewed', async () => {
+    const { creator, install, preview, post, count } = await setup()
+    const digest = (await preview(creator, courseFile())).previewDigest
+    const changed = await install(creator, courseFile('Cake'), { digest })
+    expect([changed.status, changed.body.error.code]).toEqual([409, 'COURSE_PACKAGE_CHANGED'])
+    const body = JSON.stringify(courseFile())
+    expect((await post(creator, '/course-packages/install', body)).status).toBe(400)
+    expect(await count('courses')).toBe(0)
+  })
+
+  it('only lets creators install', async () => {
+    const { creator, learner, install, preview } = await setup()
+    const digest = (await preview(creator, courseFile())).previewDigest
+    expect((await install(learner, courseFile(), { digest })).status).toBe(403)
+  })
+})
+
+it('keeps the package keys out of the course responses', async () => {
+  const { creator, install, get, send } = await setup()
+  const { courseId } = (await install(creator, courseFile())).body
+  const outline = await get<Outline>(creator, `/courses/${courseId}`)
+  const [mod] = outline.body.modules
+  const lesson = `/courses/${courseId}/lessons/${mod!.lessons[0]!.id}`
+  const responses = [
+    outline,
+    await get(creator, '/courses'),
+    await get(creator, lesson),
+    await get(creator, '/learning/overview'),
+    await send(creator, 'PATCH', `/courses/${courseId}`, { title: 'T' }),
+    await send(creator, 'PATCH', `/courses/${courseId}/modules/${mod!.id}`, { title: 'T' }),
+    await send(creator, 'PATCH', lesson, { title: 'T' }),
+  ]
+  expect(responses.map(({ status }) => status)).toEqual([200, 200, 200, 200, 200, 200, 200])
+  expect(JSON.stringify(responses)).not.toMatch(/source_?key/i)
+})

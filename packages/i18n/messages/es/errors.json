@@ -23,5 +23,12 @@
   "error_tutor_focus_too_long": "Este fragmento es demasiado largo para el tutor. Selecciona uno más corto.",
   "error_ai_writer_unavailable": "Esta instancia no puede escribir cursos en segundo plano. Puedes escribir cada lección con IA.",
   "error_lesson_draft_not_found": "Esta lección no tiene un borrador listo.",
-  "error_lesson_has_content": "Esta lección ya tiene contenido."
+  "error_lesson_has_content": "Esta lección ya tiene contenido.",
+  "error_course_package_unreadable": "Este archivo no es un curso ni un programa de Learnia.",
+  "error_course_package_unsupported_version": "Este archivo usa una versión del formato que esta instancia no puede leer. Versiones compatibles: {supported}.",
+  "error_course_package_invalid": "El paquete del curso tiene contenido que no es válido: {issues}.",
+  "error_course_package_too_large": "El paquete del curso supera el límite de {kilobytes} KB o {rows} elementos, contando cursos, módulos, lecciones, quizzes y preguntas.",
+  "error_course_package_changed": "El archivo cambió después de la vista previa. Vuelve a revisarlo antes de instalarlo.",
+  "error_course_package_duplicate": "Ya instalaste este contenido.",
+  "error_course_package_install_conflict": "No se pudo completar esta instalación. Vuelve a revisar el archivo."
 }

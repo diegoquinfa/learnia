@@ -74,7 +74,7 @@ export function planInstall(pkg: LearniaPackage, { userId, now }: { userId: stri
       courseId: row.id,
       userId,
       role: 'owner' as const,
-      canInvite: false,
+      canInvite: true,
       joinedAt: now,
     })),
     briefs: courses.flatMap(({ source, row }) =>

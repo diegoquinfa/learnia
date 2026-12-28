@@ -45,6 +45,16 @@ export function assertCanDeleteCourse(params: {
   throw new DomainError(ERROR_CODES.COURSE_FORBIDDEN, 403)
 }
 
+/** The file holds the quiz answers and can be installed anywhere, so only the owner decides. */
+export function assertCanExportCourse(params: {
+  actorRole: InstanceRole
+  directCourseRole: CourseRole | null
+}): void {
+  if (params.actorRole !== 'super_admin' && params.directCourseRole !== 'owner') {
+    throw new DomainError(ERROR_CODES.COURSE_FORBIDDEN, 403)
+  }
+}
+
 export function canViewMemberEmails(params: {
   actorRole: InstanceRole
   courseRole: CourseRole | null

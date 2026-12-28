@@ -1,6 +1,6 @@
 # Course & Program Packages — Design & Implementation Plan
 
-Status: **Approved design. Work Unit 1 is implemented; progress in `odd/tasks/course-packages.md`**  
+Status: **Approved design. Work Units 1 and 2 are implemented; progress in `odd/tasks/course-packages.md`**  
 Scope: Portable export and import of **courses** (`learnia.course`) and **programs** (`learnia.program`) in Learnia, designed for self-hosters on Cloudflare Workers + D1 with zero new bindings.
 
 ---
@@ -198,7 +198,7 @@ All routes are OpenAPI-documented, enforce auth before parsing, and use `@learni
 
 1. `POST /api/courses/{courseId}/export` — body `{ includeAiNotes?: boolean, metadata?: { credit?, license?, release?, homepage? } }`. Returns `.learnia.json` attachment with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`.
 2. `POST /api/programs/{programId}/export` — same body and headers; exports `format: "learnia.program"`.
-3. `POST /api/course-packages/preview` — raw JSON package body (`learnia.course` or `learnia.program`). Returns normalized summary (counts, empty lessons, AI notes presence, external hosts, warnings), `contentDigest`, `previewDigest`, and actor-scoped accessible duplicate info. Writes nothing.
+3. `POST /api/course-packages/preview` — raw JSON package body (`learnia.course` or `learnia.program`). Returns normalized summary (counts, empty lessons, AI notes presence; the web preview finds external hosts and link warnings in the file itself), `contentDigest`, `previewDigest`, and actor-scoped accessible duplicate info. Writes nothing.
 4. `POST /api/course-packages/install` — raw JSON package body + required headers `Learnia-Preview-Digest` and `Learnia-Install-Id` (client-generated per confirmed action, reused across retries) + optional `?allowDuplicate=true`.
    - `201 { kind: "course", courseId }` or `201 { kind: "program", programId, courseIds }`.
    - `200 { ..., existing: true }` on replayed/raced `install_id` **only when** `preview_digest` and `allow_duplicate` match the stored receipt **and** the actor still has access to that course/program.
@@ -238,6 +238,7 @@ A 424 KB package with 711 rows was written to local D1 in one batch of 52 statem
 
 - There is no limit per module, lesson or quiz beyond the 50 questions that the editor already allows.
 - Export goes through the same limits, so every exported file is importable.
+- A program holds at most 50 courses, the limit of its editor.
 - No new KV/rate-limit binding in MVP (gated by `canCreateCourses` + streamed byte cap; document optional Cloudflare WAF rule).
 
 ---
