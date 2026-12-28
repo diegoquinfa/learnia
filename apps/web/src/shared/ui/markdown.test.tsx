@@ -66,7 +66,7 @@ it('hides a half-written marker only while streaming', () => {
 it('decodes &amp; in link targets, and entities in titles and image text', () => {
   const html = render('[x](https://a.com/?a=1&amp;b=2 "A &copy;") ![B &copy;](https://a.com/i.png)')
   expect(html).toContain('href="https://a.com/?a=1&amp;b=2" title="A ©"')
-  expect(html).toContain('alt="B ©"')
+  expect(html).toContain('aria-label="B © - Load image from a.com"')
   expect(render('[x](javascript&colon;alert(1))')).not.toContain('javascript:')
 })
 
@@ -79,4 +79,28 @@ it('shows code as plain text when the tokenizer cannot handle it', () => {
 it('ignores fence metadata long enough to multiply the markup', () => {
   const marks = Array(1000).fill('1-9999').join(',')
   expect(fence(`js {${marks}}`, 'a\n'.repeat(1000)).length).toBeLessThan(100_000)
+})
+
+it.each(['https://a.com/i.png', 'http://a.com/i.png', '//a.com/i.png', '/\\\\a.com/i.png'])(
+  'asks before it loads %s',
+  (src) => {
+    const html = render(`![Map](${src})`)
+    expect(html).not.toContain('<img')
+    expect(html).toContain('aria-label="Map - Load image from a.com"')
+  },
+)
+
+it('shows the images of this site at once', () => {
+  expect(render('![Map](/i.png)')).toContain('<img src="/i.png" alt="Map"')
+})
+
+it('keeps a linked image apart from its link, so each does one thing', () => {
+  const html = render('[**![Map](https://a.com/i.png)**](https://b.com) end')
+  expect(html).toMatch(/<a href="https:\/\/b\.com"[^>]*><strong>Map<\/strong><\/a> <button/)
+  expect(render('[![](https://a.com/i.png)](https://b.com)')).toContain('>https://b.com</a>')
+})
+
+it('adds nothing to the text of a heading, which names a section for the tutor', () => {
+  const html = render('## Maps ![Map](https://a.com/i.png)')
+  expect(html.replace(/<[^>]+>/g, '')).toBe('Maps ')
 })

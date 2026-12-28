@@ -173,3 +173,17 @@ it.each([
   expect(render(editor.getMarkdown())).toBe(render(`${source} z\n`))
   await editor.destroy()
 })
+
+it('asks before it loads an external image, and writes it as it was', async () => {
+  const source = '![Map](https://a.com/i.png "Title")\n'
+  const { editor, editAll } = await open(source)
+  const root = editor.editor.action((ctx) => ctx.get(editorViewCtx)).dom
+  await vi.waitFor(() => expect(root.querySelector('button')).not.toBeNull())
+  expect(root.querySelector('img[src*="a.com"]')).toBeNull()
+
+  root.querySelector('button')!.click()
+  await vi.waitFor(() => expect(root.querySelector('img[src*="a.com"]')).not.toBeNull())
+  editAll()
+  expect(editor.getMarkdown()).toBe(`x${source}`)
+  await editor.destroy()
+})
