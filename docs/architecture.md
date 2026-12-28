@@ -124,6 +124,7 @@ Course content (shared template) is strictly separated from per-user learning st
 | **Identity & Auth** | Better Auth schema (`user`, `session`, `account`, `verification`, `jwks`, OAuth/MCP tables) + `instance_settings`, `invites` | `instance_settings` stores `registration_mode` (`invite_only` \| `open`) and optional encrypted instance AI config |
 | **Course Content** | `programs`, `courses`, `modules`, `lessons`, `quizzes`, `quiz_questions` | Ordered structure; editable manually or generated via AI / MCP. `lessons.objective` is editor-only |
 | **Course Writing** | `course_briefs`, `lesson_drafts` | Author brief and Workflow-generated drafts (`queued`, `writing`, `ready`, `failed`), for editors only |
+| **Course Packages** | `package_installations` | One receipt per imported `*.learnia.json` file: credits, digests and the install ID that makes retries safe. `source_key` in `courses`, `modules` and `lessons` keeps the package keys for later exports and never reaches API responses |
 | **Collaboration** | `course_members`, `program_members`, `course_access` (view) | `(course_id, user_id, role, can_invite)`, `(program_id, user_id)` |
 | **Learning State** | `lesson_progress`, `quiz_attempts`, `lesson_notes` | Always scoped to `user_id`; feeds both Web progress bars and MCP tools |
 | **Practice & Adaptive Review** | `practice_evidence`, `flashcards`, `review_skips` | Idempotent practice outcomes (`source_event_id`), learner-created flashcards, and concept review skips |
@@ -185,7 +186,7 @@ apps/
     src/
       index.ts  # Composes module routers under /api
       shared/   # Cross-cutting API plumbing (error handler, OpenAPI factory, crypto, types)
-      modules/  # Feature slices (admin/, ai/, auth/, courses/, invites/, learning/, mcp/, memory/, programs/, system/)
+      modules/  # Feature slices (admin/, ai/, auth/, course-packages/, courses/, invites/, learning/, mcp/, memory/, programs/, system/)
 packages/
   domain/       # Shared types, Zod schemas, RBAC capabilities, lesson projection, memory/practice/adapt rules, ErrorCode & DomainError
   i18n/         # Paraglide JS (@learnia/i18n): en/es catalogs + type-safe ErrorCode translator

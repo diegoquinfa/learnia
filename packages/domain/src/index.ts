@@ -15,10 +15,13 @@ export {
   type QuizDraft,
 } from './course-writing'
 export {
+  MAX_PROGRAM_COURSES,
   PACKAGE_LIMITS,
   PACKAGE_SCHEMA_VERSION,
   coursePackageV1Schema,
+  packageCourses,
   packageDigests,
+  packageMetadataSchema,
   parsePackage,
   programPackageV1Schema,
   type LearniaPackage,

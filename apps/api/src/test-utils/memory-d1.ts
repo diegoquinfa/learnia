@@ -25,6 +25,7 @@ export function createMemoryD1(): D1Binding {
   sqlite.exec('PRAGMA foreign_keys = ON;')
 
   const MAX_D1_BOUND_PARAMS = 100
+  let lastBatch: Promise<void> = Promise.resolve()
 
   const makeStatement = (query: string, params: unknown[] = []) => {
     const normalized = params.map((value) =>
@@ -73,6 +74,11 @@ export function createMemoryD1(): D1Binding {
   return {
     prepare: (query: string) => makeStatement(query),
     batch: async (statements: Array<{ all: () => Promise<unknown> }>) => {
+      // D1 runs one batch at a time.
+      const previous = lastBatch
+      let release = () => {}
+      lastBatch = new Promise<void>((resolve) => (release = resolve))
+      await previous
       sqlite.exec('BEGIN')
       try {
         const results: unknown[] = []
@@ -84,6 +90,8 @@ export function createMemoryD1(): D1Binding {
       } catch (error) {
         sqlite.exec('ROLLBACK')
         throw error
+      } finally {
+        release()
       }
     },
     exec: async (query: string) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PACKAGE_LIMITS, packageDigests, parsePackage } from './course-package'
+import { MAX_PROGRAM_COURSES, PACKAGE_LIMITS, packageDigests, parsePackage } from './course-package'
 
 const lesson = (over: object = {}) => ({ title: 'Flour', contentMarkdown: '# Flour', ...over })
 const course = (over: object = {}) => ({
@@ -121,6 +121,12 @@ describe('parsePackage', () => {
       { path: 'program.courses.1.key', code: 'duplicate_key' },
     ])
     expect(parse(programPackage([keyed, { ...keyed, key: 'd' }])).ok).toBe(true)
+  })
+
+  it('accepts as many courses as a program can hold', () => {
+    const courses = Array.from({ length: MAX_PROGRAM_COURSES + 1 }, () => course({ modules: [] }))
+    expect(parse(programPackage(courses.slice(1))).ok).toBe(true)
+    expect(issues(programPackage(courses))).toEqual([{ path: 'program.courses', code: 'too_big' }])
   })
 
   it('rejects content over the limits', () => {

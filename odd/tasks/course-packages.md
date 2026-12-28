@@ -12,12 +12,15 @@ Objective: export and import courses and programs as one portable `*.learnia.jso
 - S6 (plan §4): install planner with fresh UUIDs, importer as `owner` of every course, program with zero members, standalone course with `program_id = null`.
 - S7 (plan §6): "Reject unsafe schemes (`javascript:`, `vbscript:`, `data:`) and executable HTML (`<script>`, `<iframe>`, event handlers)."
 - S8 (plan §6): benchmark on representative and adversarial fixtures, then "Lock to the highest values that comfortably clear Free-tier CPU and single-batch atomicity; enforce the same caps on export so every exported file is importable."
+- S9 (plan §3): export a course as its `owner` or `super_admin`; export a program as its manager and direct owner of every course; preview and install as `creator` or `super_admin`.
+- S10 (plan §4, §5): preview writes nothing; install writes everything or nothing; a retry with the same install ID returns the first install; the same content needs `allowDuplicate`.
+- S11 (plan §4): migration `0015` only adds; `source_key` never reaches API responses.
 
 ## Tasks
 
 - [x] T1 (S1-S7): domain contract, digests, export builder, install planner — route: inline — risk: item 3 (question schema shared with the API) — commit: 1ba9e7b, e07c0d0
 - [x] T2 (S8): benchmark and locked limits (512 KiB, 800 rows) — route: inline — risk: none — commit: 1ba9e7b
-- [ ] T3: persistence & API (plan Work Unit 2) — not authorized yet
+- [x] T3 (S9-S11): persistence & API (plan Work Unit 2) — route: inline — risk: items 1, 2, 4 — commit: c8e0b97, 83ed64e, 899f8e6, 8ec2d1e, 5c8429b, 21607f7
 - [ ] T4: Markdown privacy (plan Work Unit 3) — not authorized yet
 - [ ] T5: web UI, starter files & docs (plan Work Unit 4) — not authorized yet
 
@@ -30,3 +33,13 @@ Objective: export and import courses and programs as one portable `*.learnia.jso
 - L5 (2026-12-27): Astra 6.3 (medium) validated 1ba9e7b and found five defects: quadratic fence scan, unknown metadata in the exported file, `__proto__` accepted, unsafe URL after ten spaces, and a key collision between a course and its installed copy. All were fixed in e07c0d0 with RED tests first, and its recheck confirmed the five.
 - L6 (2026-12-27): accepted without change: the quiz API now fills a missing `explanation` with `''`, the value the repository already stored.
 - L7 (2026-12-27): verified at e07c0d0: `pnpm test` 776/776, `pnpm check-types` 6/6, `pnpm lint` without errors. Native review: medium risk, not due (`under_budget`), assessed on the whole branch. Next: T3, pending authorization.
+- L8 (2026-12-28): "si". It authorizes T3 (plan Work Unit 2).
+- L9 (2026-12-28): decisions: packages hold at most 50 courses, like the program editor; a new export keeps the stored credits of an imported course; the web preview, not the API, finds external hosts; the installer can invite (`canInvite: true`), as with any new course.
+- L10 (2026-12-28): Astra 6.3 (medium) found that a course and a program sent at once with the same install ID were both installed. 899f8e6 replaces the two receipt tables of the plan with `package_installations` (RED test first) and rewrites `0015`, which was never released. Its recheck confirmed the fix without regressions.
+- L11 (2026-12-28): not accepted: export answers 400 to malformed JSON before the 403 check. Every other route does the same, a session is still required, and nothing leaks.
+- L12 (2026-12-28): verified at 899f8e6: `pnpm test` 800/800 twice, `pnpm check-types` 6/6, `pnpm lint` without errors. In local workerd with D1, concurrent installs created one course or program, and an exported file gave the same content digest. Not tested on deployed Cloudflare. Native review: high risk, due. Next: that review, then T4, pending authorization.
+- L13 (2026-12-28): the user granted the native review (risk, resilience and reliability lenses, without the generated `0015_snapshot.json`, which made it exceed the size limit). It confirmed one defect: a program retry answered with the current courses, not the installed ones. 8ec2d1e stores them in the receipt. Two smaller gaps were closed after it: a course installed inside a program lost its credits when exported alone, and an export over the limits had no test.
+- L14 (2026-12-28): not changed: deleting an imported course also deletes its receipt, as the plan asks, so a late retry installs it again (programs changed in L15). A program over the limits is read before it is refused.
+- L15 (2026-12-28): the new review round, needed because 8ec2d1e changed the snapshot, confirmed two more defects, both fixed with RED tests first. A default install raced with a confirmed duplicate and both were saved: the install transaction now looks for the duplicate again, instead of a partial unique index. Deleting an imported program removed the credits of its courses: the receipt now outlives the program. Verified: `pnpm test` 804/804, types and lint.
+- L16 (2026-12-28): the native validator confirmed both fixes of 21607f7 but rejected the correction, so that review ended without approval (`escalated`). Its reason: a retry of a deleted program now gets 409 instead of a new install. That is what plan section 5 asks ("never `201`"); L14 and the plan text said otherwise and were corrected. Two warnings stay open: a program over the limits is read before it is refused, and the import body is read, up to 512 KiB, before the role check.
+- L17 (2026-12-28): Astra 6.3 (medium) checked 8ec2d1e, 5c8429b and 21607f7 and found no defects: 32 race combinations, rollback, credits, isolation between users, `0015` on populated data, and a snapshot that matches the schema. T3 is closed. Next: T4, pending authorization.

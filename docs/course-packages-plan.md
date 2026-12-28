@@ -1,6 +1,6 @@
 # Course & Program Packages — Design & Implementation Plan
 
-Status: **Approved design. Work Unit 1 is implemented; progress in `odd/tasks/course-packages.md`**  
+Status: **Approved design. Work Units 1 and 2 are implemented; progress in `odd/tasks/course-packages.md`**  
 Scope: Portable export and import of **courses** (`learnia.course`) and **programs** (`learnia.program`) in Learnia, designed for self-hosters on Cloudflare Workers + D1 with zero new bindings.
 
 ---
@@ -133,48 +133,27 @@ ALTER TABLE courses ADD COLUMN source_key TEXT;
 ALTER TABLE modules ADD COLUMN source_key TEXT;
 ALTER TABLE lessons ADD COLUMN source_key TEXT;
 
-CREATE TABLE course_installations (
-  course_id TEXT PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE,
+CREATE TABLE package_installations (
   installer_user_id TEXT NOT NULL,
   install_id TEXT NOT NULL,
+  course_id TEXT UNIQUE REFERENCES courses(id) ON DELETE CASCADE,
+  program_id TEXT UNIQUE REFERENCES programs(id) ON DELETE SET NULL,
+  program_course_ids_json TEXT, -- the courses the program was installed with, for retries
   preview_digest TEXT NOT NULL,
   allow_duplicate INTEGER NOT NULL DEFAULT 0,
   content_digest TEXT NOT NULL,
   package_id TEXT,
   schema_version INTEGER NOT NULL,
   metadata_json TEXT NOT NULL DEFAULT '{}',
-  installed_at INTEGER NOT NULL
+  installed_at INTEGER NOT NULL,
+  PRIMARY KEY (installer_user_id, install_id)
 );
 
-CREATE UNIQUE INDEX course_installations_install_idx
-  ON course_installations(installer_user_id, install_id);
-CREATE UNIQUE INDEX course_installations_default_dup_idx
-  ON course_installations(installer_user_id, content_digest)
-  WHERE allow_duplicate = 0;
-CREATE INDEX course_installations_digest_idx
-  ON course_installations(installer_user_id, content_digest);
-
-CREATE TABLE program_installations (
-  program_id TEXT PRIMARY KEY REFERENCES programs(id) ON DELETE CASCADE,
-  installer_user_id TEXT NOT NULL,
-  install_id TEXT NOT NULL,
-  preview_digest TEXT NOT NULL,
-  allow_duplicate INTEGER NOT NULL DEFAULT 0,
-  content_digest TEXT NOT NULL,
-  package_id TEXT,
-  schema_version INTEGER NOT NULL,
-  metadata_json TEXT NOT NULL DEFAULT '{}',
-  installed_at INTEGER NOT NULL
-);
-
-CREATE UNIQUE INDEX program_installations_install_idx
-  ON program_installations(installer_user_id, install_id);
-CREATE UNIQUE INDEX program_installations_default_dup_idx
-  ON program_installations(installer_user_id, content_digest)
-  WHERE allow_duplicate = 0;
-CREATE INDEX program_installations_digest_idx
-  ON program_installations(installer_user_id, content_digest);
+CREATE INDEX package_installations_digest_idx
+  ON package_installations(installer_user_id, content_digest);
 ```
+
+Courses and programs share one table because an install ID must be unique across both: with one table each, a course and a program sent at once with the same ID were both installed. The receipt of a program outlives it, because its courses do and their attribution is there. A retry of a deleted program is therefore a `409`; the receipt of a course is deleted with it, so its retry installs it again.
 
 ### Canonical Digests
 
@@ -186,7 +165,7 @@ Canonical serialization: sorted object keys, compact UTF-8 JSON, array order pre
 ### Atomic Single-Batch Write
 
 - Generate fresh local UUIDs for every row.
-- Insert program (if `learnia.program`), courses, direct `owner` memberships, `course_briefs` (if included), installation receipt (`course_installations` or `program_installations`), modules, lessons, quizzes, and quiz questions in **one transactional `db.batch()`**.
+- Insert program (if `learnia.program`), courses, direct `owner` memberships, `course_briefs` (if included), installation receipt (`package_installations`), modules, lessons, quizzes, and quiz questions in **one transactional `db.batch()`**.
 - Chunk multi-row inserts by column count to stay strictly ≤ 100 bound parameters per statement.
 - No multi-batch catch-and-delete fallback: anything over the limits of section 6 is rejected with `413` / `422` before writing.
 
@@ -198,13 +177,13 @@ All routes are OpenAPI-documented, enforce auth before parsing, and use `@learni
 
 1. `POST /api/courses/{courseId}/export` — body `{ includeAiNotes?: boolean, metadata?: { credit?, license?, release?, homepage? } }`. Returns `.learnia.json` attachment with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`.
 2. `POST /api/programs/{programId}/export` — same body and headers; exports `format: "learnia.program"`.
-3. `POST /api/course-packages/preview` — raw JSON package body (`learnia.course` or `learnia.program`). Returns normalized summary (counts, empty lessons, AI notes presence, external hosts, warnings), `contentDigest`, `previewDigest`, and actor-scoped accessible duplicate info. Writes nothing.
+3. `POST /api/course-packages/preview` — raw JSON package body (`learnia.course` or `learnia.program`). Returns normalized summary (counts, empty lessons, AI notes presence; the web preview finds external hosts and link warnings in the file itself), `contentDigest`, `previewDigest`, and actor-scoped accessible duplicate info. Writes nothing.
 4. `POST /api/course-packages/install` — raw JSON package body + required headers `Learnia-Preview-Digest` and `Learnia-Install-Id` (client-generated per confirmed action, reused across retries) + optional `?allowDuplicate=true`.
    - `201 { kind: "course", courseId }` or `201 { kind: "program", programId, courseIds }`.
    - `200 { ..., existing: true }` on replayed/raced `install_id` **only when** `preview_digest` and `allow_duplicate` match the stored receipt **and** the actor still has access to that course/program.
    - `409` (generic) if a replayed `install_id` mismatches `preview_digest`/`allow_duplicate` OR references a resource the actor can no longer access (never `201`, never leaks inaccessible IDs).
    - `409 COURSE_PACKAGE_CHANGED` if recomputed `previewDigest` mismatches `Learnia-Preview-Digest`.
-   - `409 COURSE_PACKAGE_DUPLICATE` (with accessible ID) if the actor already has an accessible default installation with the same `contentDigest` and `allowDuplicate` is not set (enforced atomically by the partial unique index).
+   - `409 COURSE_PACKAGE_DUPLICATE` (with accessible ID) if the actor already has an accessible installation with the same `contentDigest` and `allowDuplicate` is not set (checked again inside the install transaction).
    - `413` (streamed byte cap before `JSON.parse`), `415` (non-JSON), `422` (validation errors with bounded paths, no input excerpts).
 
 ---
@@ -238,6 +217,7 @@ A 424 KB package with 711 rows was written to local D1 in one batch of 52 statem
 
 - There is no limit per module, lesson or quiz beyond the 50 questions that the editor already allows.
 - Export goes through the same limits, so every exported file is importable.
+- A program holds at most 50 courses, the limit of its editor.
 - No new KV/rate-limit binding in MVP (gated by `canCreateCourses` + streamed byte cap; document optional Cloudflare WAF rule).
 
 ---

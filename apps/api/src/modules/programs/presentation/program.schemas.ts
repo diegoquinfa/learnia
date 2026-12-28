@@ -1,8 +1,5 @@
 import { z } from '@hono/zod-openapi'
-import { courseCoverColorSchema } from '@learnia/domain'
-
-/** Stays under D1's limit of 100 bound parameters per statement. */
-export const MAX_PROGRAM_COURSES = 50
+import { courseCoverColorSchema, MAX_PROGRAM_COURSES } from '@learnia/domain'
 
 export const programIdParamSchema = z.object({
   programId: z.string().min(1),

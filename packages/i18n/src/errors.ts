@@ -28,6 +28,23 @@ const ERROR_TRANSLATORS: Record<ErrorCode, ErrorTranslator> = {
   AI_WRITER_UNAVAILABLE: (_, locale) => m.error_ai_writer_unavailable({}, { locale }),
   LESSON_DRAFT_NOT_FOUND: (_, locale) => m.error_lesson_draft_not_found({}, { locale }),
   LESSON_HAS_CONTENT: (_, locale) => m.error_lesson_has_content({}, { locale }),
+  COURSE_PACKAGE_UNREADABLE: (_, locale) => m.error_course_package_unreadable({}, { locale }),
+  COURSE_PACKAGE_UNSUPPORTED_VERSION: (params, locale) =>
+    m.error_course_package_unsupported_version(
+      { supported: String(params?.supported ?? '') },
+      { locale },
+    ),
+  COURSE_PACKAGE_INVALID: (params, locale) =>
+    m.error_course_package_invalid({ issues: String(params?.issues ?? '') }, { locale }),
+  COURSE_PACKAGE_TOO_LARGE: (params, locale) =>
+    m.error_course_package_too_large(
+      { kilobytes: String(params?.kilobytes ?? ''), rows: String(params?.rows ?? '') },
+      { locale },
+    ),
+  COURSE_PACKAGE_CHANGED: (_, locale) => m.error_course_package_changed({}, { locale }),
+  COURSE_PACKAGE_DUPLICATE: (_, locale) => m.error_course_package_duplicate({}, { locale }),
+  COURSE_PACKAGE_INSTALL_CONFLICT: (_, locale) =>
+    m.error_course_package_install_conflict({}, { locale }),
   TUTOR_FOCUS_STALE: (_, locale) => m.error_tutor_focus_stale({}, { locale }),
   TUTOR_FOCUS_TOO_LONG: (_, locale) => m.error_tutor_focus_too_long({}, { locale }),
 }

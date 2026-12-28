@@ -13,6 +13,9 @@ export const PACKAGE_LIMITS = { bytes: 512 * 1024, rows: 800 } as const
 const MAX_VALUES = PACKAGE_LIMITS.rows * 16
 const MAX_ISSUES = 20
 
+/** Stays under D1's limit of 100 bound parameters per statement. */
+export const MAX_PROGRAM_COURSES = 50
+
 const key = z
   .string()
   .regex(/^[A-Za-z0-9_-]{1,64}$/)
@@ -44,13 +47,13 @@ const courseSchema = z.strictObject({
 const programSchema = z.strictObject({
   title,
   description,
-  courses: z.array(courseSchema.extend({ key })),
+  courses: z.array(courseSchema.extend({ key })).max(MAX_PROGRAM_COURSES),
 })
 
 const label = z.string().max(200).optional()
 
 /** Unlike the content, unknown fields here are dropped: `exportedAt` never reaches a digest. */
-const metadataSchema = z.object({
+export const packageMetadataSchema = z.object({
   packageId: label,
   release: label,
   credit: label,
@@ -64,7 +67,7 @@ const metadataSchema = z.object({
 
 const envelope = {
   schemaVersion: z.literal(PACKAGE_SCHEMA_VERSION),
-  metadata: metadataSchema.optional(),
+  metadata: packageMetadataSchema.optional(),
 }
 
 export const coursePackageV1Schema = z.object({
@@ -84,7 +87,7 @@ const packageSchema = z.discriminatedUnion('format', [
 
 export type LearniaPackage = z.infer<typeof packageSchema>
 export type PackageCourse = z.infer<typeof courseSchema> & { key?: string }
-export type PackageMetadata = z.infer<typeof metadataSchema>
+export type PackageMetadata = z.infer<typeof packageMetadataSchema>
 
 /** Where the problem is and its kind, never the text found there. */
 export type PackageIssue = { path: string; code: string }

@@ -1,4 +1,14 @@
-import { and, asc, createDb, desc, eq, schema, sql, type D1Binding } from '@learnia/db'
+import {
+  and,
+  asc,
+  createDb,
+  desc,
+  eq,
+  getTableColumns,
+  schema,
+  sql,
+  type D1Binding,
+} from '@learnia/db'
 import type { CourseCoverColor, CourseRole } from '@learnia/domain'
 import { assertValidCourseOrder } from '../domain/course.policy'
 
@@ -8,6 +18,11 @@ export type QuizQuestionInput = {
   correctIndex: number
   explanation?: string
 }
+
+// Rows reach API responses as they are, and `sourceKey` is only for exports.
+const { sourceKey: _course, ...courseColumns } = getTableColumns(schema.courses)
+const { sourceKey: _module, ...moduleColumns } = getTableColumns(schema.modules)
+const { sourceKey: _lesson, ...lessonColumns } = getTableColumns(schema.lessons)
 
 export function createCourseRepository(binding: D1Binding) {
   const db = createDb(binding)
@@ -138,7 +153,7 @@ export function createCourseRepository(binding: D1Binding) {
     async listCoursesForUser(userId: string) {
       const rows = await db
         .select({
-          course: schema.courses,
+          course: courseColumns,
           role: schema.courseAccess.role,
           canInvite: schema.courseAccess.canInvite,
           viaProgram: schema.courseAccess.viaProgram,
@@ -159,7 +174,7 @@ export function createCourseRepository(binding: D1Binding) {
     async listAllCoursesForAdmin(userId: string) {
       const rows = await db
         .select({
-          course: schema.courses,
+          course: courseColumns,
           role: schema.courseAccess.role,
           viaProgram: schema.courseAccess.viaProgram,
         })
@@ -183,7 +198,7 @@ export function createCourseRepository(binding: D1Binding) {
 
     async findCourseById(courseId: string) {
       const [course] = await db
-        .select()
+        .select(courseColumns)
         .from(schema.courses)
         .where(eq(schema.courses.id, courseId))
         .limit(1)
@@ -215,7 +230,7 @@ export function createCourseRepository(binding: D1Binding) {
 
       const [courseModules, moduleLessons, lessonQuizzes] = await Promise.all([
         db
-          .select()
+          .select(moduleColumns)
           .from(schema.modules)
           .where(eq(schema.modules.courseId, courseId))
           .orderBy(asc(schema.modules.position)),
@@ -283,7 +298,7 @@ export function createCourseRepository(binding: D1Binding) {
         .update(schema.courses)
         .set({ ...patch, updatedAt: now })
         .where(eq(schema.courses.id, courseId))
-        .returning()
+        .returning(courseColumns)
       return updated ?? null
     },
 
@@ -316,7 +331,7 @@ export function createCourseRepository(binding: D1Binding) {
         .update(schema.modules)
         .set(patch)
         .where(and(eq(schema.modules.id, moduleId), eq(schema.modules.courseId, courseId)))
-        .returning()
+        .returning(moduleColumns)
       return updated ?? null
     },
 
@@ -361,7 +376,7 @@ export function createCourseRepository(binding: D1Binding) {
 
     async getLessonDetail(courseId: string, lessonId: string) {
       const [row] = await db
-        .select({ lesson: schema.lessons })
+        .select({ lesson: lessonColumns })
         .from(schema.lessons)
         .innerJoin(schema.modules, eq(schema.lessons.moduleId, schema.modules.id))
         .where(and(eq(schema.lessons.id, lessonId), eq(schema.modules.courseId, courseId)))
@@ -419,7 +434,7 @@ export function createCourseRepository(binding: D1Binding) {
         .update(schema.lessons)
         .set({ ...patch, updatedAt: now })
         .where(eq(schema.lessons.id, lessonId))
-        .returning()
+        .returning(lessonColumns)
       return updated ?? null
     },
 
@@ -568,3 +583,5 @@ export function createCourseRepository(binding: D1Binding) {
     },
   }
 }
+
+export type CourseRepository = ReturnType<typeof createCourseRepository>

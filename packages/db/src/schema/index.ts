@@ -12,6 +12,7 @@ import {
 export * from './adapt.schema'
 export * from './ai-usage.schema'
 export * from './auth.schema'
+export * from './course-package.schema'
 export * from './course-writing.schema'
 export * from './memory.schema'
 export * from './oauth.schema'
@@ -59,6 +60,8 @@ export const courses = sqliteTable(
   'courses',
   {
     id: text('id').primaryKey(),
+    /** Its key in the package it was imported from. For exports only: API responses leave it out. */
+    sourceKey: text('source_key'),
     title: text('title').notNull(),
     description: text('description').notNull().default(''),
     coverColor: text('cover_color', {
@@ -78,6 +81,7 @@ export const courses = sqliteTable(
 
 export const modules = sqliteTable('modules', {
   id: text('id').primaryKey(),
+  sourceKey: text('source_key'),
   courseId: text('course_id')
     .notNull()
     .references(() => courses.id, { onDelete: 'cascade' }),
@@ -88,6 +92,7 @@ export const modules = sqliteTable('modules', {
 
 export const lessons = sqliteTable('lessons', {
   id: text('id').primaryKey(),
+  sourceKey: text('source_key'),
   moduleId: text('module_id')
     .notNull()
     .references(() => modules.id, { onDelete: 'cascade' }),
