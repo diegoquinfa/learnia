@@ -59,6 +59,8 @@ const exportSchema = z.object({
     }),
 })
 
+const kept = (value?: string) => (value ? m.packages_field_kept({ value }) : undefined)
+
 function save({ text, filename }: { text: string; filename: string }) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
   Object.assign(document.createElement('a'), { href: url, download: filename }).click()
@@ -91,8 +93,6 @@ function ExportForm({ kind, id, attribution, drafts = 0 }: Omit<Props, 'classNam
       }
     },
   })
-  const kept = (value?: string) => (value ? m.packages_field_kept({ value }) : undefined)
-
   if (saved) {
     return (
       <>
