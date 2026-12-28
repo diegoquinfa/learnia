@@ -1,0 +1,220 @@
+{
+  "format": "learnia.course",
+  "schemaVersion": 1,
+  "metadata": {
+    "packageId": "learnia-learning-how-to-learn",
+    "release": "1.0.0",
+    "credit": "Learnia",
+    "license": "CC BY 4.0",
+    "language": "en"
+  },
+  "course": {
+    "title": "Learning how to learn",
+    "description": "Six short lessons on how memory works and how to study so that it lasts. Each one ends with a quiz, because answering is part of learning.",
+    "coverColor": "moss",
+    "modules": [
+      {
+        "key": "memory",
+        "title": "How memory works",
+        "lessons": [
+          {
+            "key": "rereading",
+            "title": "Why rereading fools you",
+            "contentMarkdown": "You read a chapter twice. The second time everything looks familiar, so you close the book feeling that you know it. A week later, little is left.\n\nWhat you felt was **recognition**: the text looked known because you had just seen it. An exam, a conversation or a real problem asks for something else, **recall**: bringing the idea back with nothing in front of you.\n\n## The illusion of fluency\n\nText that is easy to read feels easy to remember. The two are not the same. Highlighting, rereading and copying notes all make a text more fluent, and that is why they feel productive.\n\n> A good test of what you know is what you can say with the book closed.\n\n## Try it now\n\n1. Think of the last thing you studied.\n2. Without looking, write down its three main ideas.\n3. Compare them with your notes.\n\nWhat was missing is what you should study next. You have just found it in two minutes.\n",
+            "quiz": {
+              "title": "Recognition and recall",
+              "questions": [
+                {
+                  "prompt": "You reread your notes and everything looks familiar. What does that show?",
+                  "options": [
+                    "That you will remember it next week",
+                    "That you recognize the text",
+                    "That you can explain it"
+                  ],
+                  "correctIndex": 1,
+                  "explanation": "Familiarity is recognition. It says little about whether you can bring the idea back without the text."
+                },
+                {
+                  "prompt": "Which of these asks for recall?",
+                  "options": [
+                    "Highlighting the key sentences",
+                    "Copying the notes neatly",
+                    "Writing the main ideas with the book closed"
+                  ],
+                  "correctIndex": 2,
+                  "explanation": "Recall means bringing the idea back with nothing in front of you."
+                }
+              ]
+            }
+          },
+          {
+            "key": "retrieval",
+            "title": "Test yourself first",
+            "contentMarkdown": "Bringing an idea back from memory does more than check whether it is there: it makes the idea **easier to find the next time**. This is called *retrieval practice*, and it is one of the best supported findings in the study of learning.\n\n## What it looks like\n\n- Close the text and write what you remember.\n- Turn each heading into a question and answer it aloud.\n- Take the quiz before you feel ready.\n\n## Failing is part of it\n\nTrying to answer and failing still helps, as long as you see the right answer soon after. The effort prepares the place where the answer will fit.\n\n| Instead of | Try |\n| --- | --- |\n| Reading the summary again | Writing the summary from memory |\n| Looking at a solved exercise | Solving it, then comparing |\n| Asking \"do I know this?\" | Asking \"what is this?\" |\n",
+            "quiz": {
+              "title": "Retrieval practice",
+              "questions": [
+                {
+                  "prompt": "Why does answering from memory help you learn?",
+                  "options": [
+                    "It makes the idea easier to find the next time",
+                    "It saves you from reading the text",
+                    "It only shows what you already knew"
+                  ],
+                  "correctIndex": 0,
+                  "explanation": "Retrieval strengthens the way back to the idea, besides checking it."
+                },
+                {
+                  "prompt": "You try a question and get it wrong. What makes that attempt useful?",
+                  "options": [
+                    "Trying again later without looking",
+                    "Seeing the right answer soon after",
+                    "Nothing: wrong answers should be avoided"
+                  ],
+                  "correctIndex": 1,
+                  "explanation": "An attempt followed by feedback teaches more than reading the answer directly."
+                }
+              ]
+            }
+          },
+          {
+            "key": "spacing",
+            "title": "Leave time between sessions",
+            "contentMarkdown": "Three sessions of twenty minutes on three days work better than one hour in one evening. The total is the same; what changes is the **space** between them.\n\n## Why the gap helps\n\nAfter a day you have forgotten a little. Bringing the idea back then costs more effort, and that effort is what fixes it. If you review while everything is fresh, there is nothing to bring back.\n\n## A simple schedule\n\n1. Study the lesson today.\n2. Answer its questions **tomorrow**.\n3. Answer them again **next week**.\n4. Once more **next month**.\n\nIf an answer comes at once, wait longer before the next review. If it does not come, shorten the gap.\n\nCramming the night before can pass an exam. It rarely leaves anything a month later.\n",
+            "quiz": {
+              "title": "Spacing",
+              "questions": [
+                {
+                  "prompt": "You have one hour to study a topic this week. Which plan leaves the most a month later?",
+                  "options": [
+                    "One hour the day before you need it",
+                    "Twenty minutes on each of three days",
+                    "One hour today, all at once"
+                  ],
+                  "correctIndex": 1,
+                  "explanation": "The same time, spread out, is remembered for longer."
+                },
+                {
+                  "prompt": "An answer comes to you at once in a review. What do you do?",
+                  "options": [
+                    "Review it again tomorrow",
+                    "Drop it for good",
+                    "Wait longer before the next review"
+                  ],
+                  "correctIndex": 2,
+                  "explanation": "When an answer is easy, a wider gap makes the next review worth the effort."
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "key": "practice",
+        "title": "Studying well",
+        "lessons": [
+          {
+            "key": "explain",
+            "title": "Explain it in your own words",
+            "contentMarkdown": "Choose an idea and explain it to someone who has never heard of it. Where you stop, hesitate or reach for the exact words of the book, there is a gap.\n\n## How to do it\n\n1. Write the name of the idea at the top of a blank page.\n2. Explain it with everyday words and one example of your own.\n3. Mark every point where you got stuck.\n4. Go back to the source **only for those points**.\n\n## Ask why\n\nFacts hold better when they hang from a reason. After each statement, ask: *why is this so?* and *how does it fit with what I already know?*\n\nFor example, \"review after a day\" is a rule to memorize. \"Review after a day, because the effort of bringing it back is what fixes it\" is an idea you can use elsewhere.\n",
+            "quiz": {
+              "title": "Explaining",
+              "questions": [
+                {
+                  "prompt": "While explaining an idea you can only repeat the exact words of the book. What does it tell you?",
+                  "options": [
+                    "There is a gap in what you understand",
+                    "You have memorized it well, so you can move on",
+                    "The idea cannot be said more simply"
+                  ],
+                  "correctIndex": 0,
+                  "explanation": "If you cannot say it in other words, you know the sentence better than the idea."
+                },
+                {
+                  "prompt": "After explaining, what do you read again?",
+                  "options": [
+                    "The whole chapter",
+                    "Only the points where you got stuck",
+                    "Nothing"
+                  ],
+                  "correctIndex": 1,
+                  "explanation": "The explanation has already shown you where the time is worth spending."
+                }
+              ]
+            }
+          },
+          {
+            "key": "mixing",
+            "title": "Mix different problems",
+            "contentMarkdown": "Ten exercises of the same kind in a row become easy very soon: by the third one you no longer choose the method, you only repeat it.\n\nReal problems do not come with a label. **Mixing** kinds of problems makes you practice the step that is missing: deciding *which* method applies.\n\n## Example\n\n- In blocks: area, area, area, perimeter, perimeter, perimeter.\n- Mixed: area, perimeter, area, volume, perimeter, volume.\n\nMixed practice feels slower and you will make more mistakes during it. It is still the one that shows when you meet a new problem later.\n\n> Start with a few exercises of one kind to learn the method. Then mix.\n",
+            "quiz": {
+              "title": "Mixing problems",
+              "questions": [
+                {
+                  "prompt": "What do you practice in a mixed set that you do not in a block?",
+                  "options": [
+                    "Working faster",
+                    "Choosing the method",
+                    "Remembering the instructions"
+                  ],
+                  "correctIndex": 1,
+                  "explanation": "In a block the method is always the same, so nobody has to choose it."
+                },
+                {
+                  "prompt": "You make more mistakes in mixed practice than in blocks. What does that mean?",
+                  "options": [
+                    "The practice is not working",
+                    "You should go back to blocks for good",
+                    "It is expected, and it does not mean that you learn less"
+                  ],
+                  "correctIndex": 2,
+                  "explanation": "Performance during practice and learning are different things."
+                }
+              ]
+            }
+          },
+          {
+            "key": "week",
+            "title": "Plan a week",
+            "contentMarkdown": "You now have the pieces: recall instead of rereading, space between sessions, explanations of your own and mixed practice. This is one way to fit them in a week.\n\n| Day | What to do | Time |\n| --- | --- | --- |\n| Monday | A new lesson and its quiz | 30 min |\n| Tuesday | Monday's questions, from memory | 10 min |\n| Wednesday | A new lesson and its quiz | 30 min |\n| Thursday | Explain both lessons in your own words | 20 min |\n| Friday | Mixed questions from this week and an earlier one | 20 min |\n\n## Make it easy to start\n\n- Decide the **time and place** beforehand: \"after breakfast, at the kitchen table\".\n- Keep sessions short enough that you do not dread them.\n- Stop with a question written down for the next day. It is where you will start.\n\nA modest plan that you follow beats a perfect one that you leave on Wednesday.\n",
+            "quiz": {
+              "title": "Your week",
+              "questions": [
+                {
+                  "prompt": "What is Tuesday for in this plan?",
+                  "options": [
+                    "Bringing back what you studied the day before",
+                    "Moving ahead with a new lesson",
+                    "Rereading the lesson from Monday"
+                  ],
+                  "correctIndex": 0,
+                  "explanation": "It joins recall and spacing: the same questions, a day later, without looking."
+                },
+                {
+                  "prompt": "Which plan is the most likely to last?",
+                  "options": [
+                    "\"I will study more this week\"",
+                    "\"I will study after breakfast, at the kitchen table\"",
+                    "\"I will study whenever I have time\""
+                  ],
+                  "correctIndex": 1,
+                  "explanation": "A fixed time and place save you from deciding every day."
+                },
+                {
+                  "prompt": "Friday mixes questions from this week and an earlier one. Which two ideas does it use?",
+                  "options": [
+                    "Highlighting and rereading",
+                    "Mixing and spacing",
+                    "Explaining and copying"
+                  ],
+                  "correctIndex": 1,
+                  "explanation": "Different topics are mixed, and the older ones come back after a gap."
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
