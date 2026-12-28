@@ -20,6 +20,8 @@ export const packageInstallations = sqliteTable(
     programId: text('program_id')
       .unique()
       .references(() => programs.id, { onDelete: 'cascade' }),
+    /** The courses a program was installed with, since its list can change later. */
+    programCourseIdsJson: text('program_course_ids_json'),
     previewDigest: text('preview_digest').notNull(),
     allowDuplicate: integer('allow_duplicate', { mode: 'boolean' }).notNull().default(false),
     contentDigest: text('content_digest').notNull(),

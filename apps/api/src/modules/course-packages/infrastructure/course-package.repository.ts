@@ -21,7 +21,10 @@ export type Receipt = {
   /** Null when the user can no longer open it. */
   installed: Installed | null
 }
-type NewReceipt = Omit<typeof schema.packageInstallations.$inferInsert, 'courseId' | 'programId'>
+type NewReceipt = Omit<
+  typeof schema.packageInstallations.$inferInsert,
+  'courseId' | 'programId' | 'programCourseIdsJson'
+>
 
 const MAX_BOUND_PARAMS = 100
 
@@ -53,6 +56,7 @@ export function createCoursePackageRepository(binding: D1Binding) {
         allowDuplicate: receipts.allowDuplicate,
         openCourseId: courseAccess.courseId,
         openProgramId: programs.id,
+        programCourseIdsJson: receipts.programCourseIdsJson,
       })
       .from(receipts)
       .leftJoin(
@@ -162,7 +166,8 @@ export function createCoursePackageRepository(binding: D1Binding) {
         .where(and(eq(receipts.installerUserId, userId), eq(receipts.installId, installId)))
         .limit(1)
       if (!row) return null
-      const { previewDigest, allowDuplicate, openCourseId, openProgramId } = row
+      const { previewDigest, allowDuplicate, openCourseId, openProgramId, programCourseIdsJson } =
+        row
       if (openCourseId) {
         return {
           previewDigest,
@@ -171,18 +176,13 @@ export function createCoursePackageRepository(binding: D1Binding) {
         }
       }
       if (!openProgramId) return { previewDigest, allowDuplicate, installed: null }
-      const programCourses = await db
-        .select({ id: courses.id })
-        .from(courses)
-        .where(eq(courses.programId, openProgramId))
-        .orderBy(asc(courses.position))
       return {
         previewDigest,
         allowDuplicate,
         installed: {
           kind: 'program',
           programId: openProgramId,
-          courseIds: programCourses.map(({ id }) => id),
+          courseIds: JSON.parse(programCourseIdsJson ?? '[]') as string[],
         },
       }
     },
@@ -209,7 +209,7 @@ export function createCoursePackageRepository(binding: D1Binding) {
         db.insert(receipts).values({
           ...receipt,
           ...(installed.kind === 'program'
-            ? { programId: installed.programId }
+            ? { programId: installed.programId, programCourseIdsJson: JSON.stringify(courseIds) }
             : { courseId: installed.courseId }),
         }),
         ...insert(schema.courseMembers, plan.members),

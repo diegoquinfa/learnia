@@ -180,6 +180,21 @@ describe('POST /course-packages/install', () => {
     expect(await count('courses')).toBe(3)
   })
 
+  it('answers a retry with the first install after the program changes', async () => {
+    const { creator, install, send } = await setup()
+    const file = programFile('A1', 'A2')
+    const installId = crypto.randomUUID()
+    const { body: first } = await install(creator, file, { installId })
+    const other = (await install(creator, courseFile('Other'))).body.courseId
+    const changed = await send(creator, 'PUT', `/programs/${first.programId}/courses`, {
+      courseIds: [other, first.courseIds[1]],
+    })
+    expect(changed.status).toBe(200)
+    const { status, body } = await install(creator, file, { installId })
+    expect(status).toBe(200)
+    expect(body).toEqual({ ...first, existing: true })
+  })
+
   it('rejects a retry that asks for something else', async () => {
     const { creator, install, count } = await setup()
     const installId = crypto.randomUUID()

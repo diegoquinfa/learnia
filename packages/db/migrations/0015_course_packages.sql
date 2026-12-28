@@ -3,6 +3,7 @@ CREATE TABLE `package_installations` (
 	`install_id` text NOT NULL,
 	`course_id` text,
 	`program_id` text,
+	`program_course_ids_json` text,
 	`preview_digest` text NOT NULL,
 	`allow_duplicate` integer DEFAULT false NOT NULL,
 	`content_digest` text NOT NULL,

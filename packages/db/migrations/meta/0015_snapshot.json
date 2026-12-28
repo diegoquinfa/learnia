@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e9356dea-9827-4021-b108-87dfdaf96888",
+  "id": "cc2bb99c-bbbf-44c5-b38a-9c027b9af540",
   "prevId": "7bd65fc6-9b4c-44d5-b292-d53e3e460d31",
   "tables": {
     "course_members": {
@@ -2025,6 +2025,13 @@
         },
         "program_id": {
           "name": "program_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "program_course_ids_json": {
+          "name": "program_course_ids_json",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

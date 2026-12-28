@@ -138,6 +138,7 @@ CREATE TABLE package_installations (
   install_id TEXT NOT NULL,
   course_id TEXT UNIQUE REFERENCES courses(id) ON DELETE CASCADE,
   program_id TEXT UNIQUE REFERENCES programs(id) ON DELETE CASCADE,
+  program_course_ids_json TEXT, -- the courses the program was installed with, for retries
   preview_digest TEXT NOT NULL,
   allow_duplicate INTEGER NOT NULL DEFAULT 0,
   content_digest TEXT NOT NULL,
