@@ -27,7 +27,7 @@ Objective: export and import courses and programs as one portable `*.learnia.jso
 - [x] T2 (S8): benchmark and locked limits (512 KiB, 800 rows) — route: inline — risk: none — commit: 1ba9e7b
 - [x] T3 (S9-S11): persistence & API (plan Work Unit 2) — route: inline — risk: items 1, 2, 4 — commit: c8e0b97, 83ed64e, 899f8e6, 8ec2d1e, 5c8429b, 21607f7
 - [x] T4 (S12): Markdown privacy (plan Work Unit 3) — route: inline — risk: item 2 (learner privacy)
-- [ ] T5 (S13-S16): web UI, starter files & docs (plan Work Unit 4) — route: inline — in progress
+- [x] T5 (S13-S16): web UI, starter files & docs (plan Work Unit 4) — route: inline — risk: none — commit: 5b2675d, 89c1249, b24e0c9, 351bb8c, e44872a, c6868bf, e34e5d0, be773bb, ac9d968
 
 ## Log
 
@@ -53,3 +53,6 @@ Objective: export and import courses and programs as one portable `*.learnia.jso
 - L20 (2026-12-28): network check in headless Chromium with a logging image server: no request on opening the reader or the editor, nor on copying from the editor; after two clicks, two requests, without referrer. `pnpm test` 813/813, types and lint.
 - L21 (2026-12-28): Astra 6.3 (medium) could not open servers in its sandbox, so it checked by reading and by running the URL rule alone. It found that `https:host/i.png` counted as our own image when Learnia runs over HTTP; fixed with a RED test. The browser checks it could not run were done by the author in Chromium: odd URLs, streaming, hydration, paste, undo, replace, delete and focus gave no request without a click. T4 is closed. Next: T5, pending authorization.
 - L22 (2026-12-28): "si", in answer to the question about starting T5. It authorizes T5 (plan Work Unit 4).
+- L23 (2026-12-28): T5 decisions: the examples are CC BY 4.0 with credit to Learnia (the repository has no license; the user can change it). `GET /courses/{id}` and `GET|PUT /programs/{id}` return `attribution`, and programs also `canExport` and `drafts`. Export and import were checked in Chromium at 1440 and 390 px on a separate database, with no request to other hosts.
+- L24 (2026-12-28): Astra 6.3 (medium) found six defects, all fixed: a preview freeze of 13 s, addresses that the reader shows and the preview missed, drafts not counted in programs, export offered to managers who cannot export, a relative credit link and a wrong count in an example. It rejected two versions of the first two fixes. The third one (ac9d968) was not rechecked by Astra: the author compared it with a direct parse of 60,000 random lessons (34,029 with addresses) and found no difference. `pnpm test` 837/837, types, lint and build. Native review not due (medium). The parser itself is still slow with thousands of references to one very long address, so such a lesson can freeze the reader for seconds; it predates this work.
+- L25 (2026-12-28): the four work units of the plan's Phase 1 are done. Nothing was pushed.
