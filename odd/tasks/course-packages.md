@@ -1,0 +1,32 @@
+# Course & Program Packages
+
+Objective: export and import courses and programs as one portable `*.learnia.json` file. Design: `docs/course-packages-plan.md`. | Branch: feat/course-packages | Delivery: ask-on-risk | Runner: `pnpm vitest run packages/domain`
+
+## Specs
+
+- S1 (plan §2): `format: "learnia.course"` and `"learnia.program"`, `schemaVersion: 1`, array order encodes position. "Unknown fields inside `course`/`program` are rejected with bounded error paths and no input excerpts. Unsupported `schemaVersion` returns a localized error naming supported versions."
+- S2 (plan §2): "Defined once in `packages/domain` (also unifying the duplicated quiz-question schema between `course.schemas.ts` and `course-writing.ts`)."
+- S3 (plan §2): keys match `^[A-Za-z0-9_-]{1,64}$`, "unique per kind within a course (including lessons across modules) and unique across courses within a program". Export preserves `source_key` or derives "a domain-separated opaque SHA-256 hash of `(kind, localUUID)` so raw internal DB UUIDs are never emitted".
+- S4 (plan §4): `contentDigest` is SHA-256 of normalized content "excluding `metadata`, `key`, and `packageId`"; `previewDigest` is SHA-256 of "the complete normalized package". "sorted object keys, compact UTF-8 JSON, array order preserved, no Markdown normalization."
+- S5 (plan §2, §3): AI notes only when opted in; "refuse to export corrupt multi-quiz lessons, and validate the assembled output through the importer schema before sending."
+- S6 (plan §4): install planner with fresh UUIDs, importer as `owner` of every course, program with zero members, standalone course with `program_id = null`.
+- S7 (plan §6): "Reject unsafe schemes (`javascript:`, `vbscript:`, `data:`) and executable HTML (`<script>`, `<iframe>`, event handlers)."
+- S8 (plan §6): benchmark on representative and adversarial fixtures, then "Lock to the highest values that comfortably clear Free-tier CPU and single-batch atomicity; enforce the same caps on export so every exported file is importable."
+
+## Tasks
+
+- [x] T1 (S1-S7): domain contract, digests, export builder, install planner — route: inline — risk: item 3 (question schema shared with the API) — commit: 1ba9e7b, e07c0d0
+- [x] T2 (S8): benchmark and locked limits (512 KiB, 800 rows) — route: inline — risk: none — commit: 1ba9e7b
+- [ ] T3: persistence & API (plan Work Unit 2) — not authorized yet
+- [ ] T4: Markdown privacy (plan Work Unit 3) — not authorized yet
+- [ ] T5: web UI, starter files & docs (plan Work Unit 4) — not authorized yet
+
+## Log
+
+- L1 (2026-12-27): "si, vas a usar astra 6.3 en medium para validaciones. ejecuta: hc --skill por si se acaba astra utiliza agy con neon en medium". It accepts the proposal to start Work Unit 1 on a new branch, including the plan commit.
+- L2 (2026-12-27): validators: Astra 6.3 at medium effort, run as an OpenCode subagent because `codex` under `hc` asked for a permanent folder trust; `agy` with `gemini-4-neon-medium` through `hc` when Astra runs out.
+- L3 (2026-12-27): the plan assumed the 10 ms CPU limit of Workers Free, but Learnia needs Workers Paid (`docs/course-writing.md`). Plan section 6 now holds the locked limits and the measurements.
+- L4 (2026-12-27): a Markdown parser for S7 took about 1 ms per KB and overflowed the stack with 32 KB of nested quotes. A linear scan replaced it; it is approximate, and the reader stays the main barrier.
+- L5 (2026-12-27): Astra 6.3 (medium) validated 1ba9e7b and found five defects: quadratic fence scan, unknown metadata in the exported file, `__proto__` accepted, unsafe URL after ten spaces, and a key collision between a course and its installed copy. All were fixed in e07c0d0 with RED tests first, and its recheck confirmed the five.
+- L6 (2026-12-27): accepted without change: the quiz API now fills a missing `explanation` with `''`, the value the repository already stored.
+- L7 (2026-12-27): verified at e07c0d0: `pnpm test` 776/776, `pnpm check-types` 6/6, `pnpm lint` without errors. Native review: medium risk, not due (`under_budget`), assessed on the whole branch. Next: T3, pending authorization.
