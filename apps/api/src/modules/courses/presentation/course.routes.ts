@@ -2,6 +2,7 @@ import { createRoute } from '@hono/zod-openapi'
 import { canEditCourse, canInviteToCourse, DomainError, ERROR_CODES } from '@learnia/domain'
 import { apiErrorSchema, createOpenApiApp, jsonContent } from '../../../shared/openapi'
 import { requireAuth } from '../../auth/presentation/auth.middleware'
+import { findAttribution } from '../../course-packages/infrastructure/package-metadata'
 import {
   assertCanCreateCourse,
   assertCanDeleteCourse,
@@ -192,6 +193,7 @@ export const courseRoutes = createOpenApiApp()
         myRole: courseRole,
         canInvite,
         viaProgram: membership?.viaProgram ?? false,
+        attribution: await findAttribution(c.env.DB, 'course', courseId),
         ...(canEdit ? { brief: await repo.getBrief(courseId) } : {}),
         modules: outline.modules.map((mod) => ({
           id: mod.id,

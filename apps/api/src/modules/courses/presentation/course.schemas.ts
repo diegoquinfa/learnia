@@ -7,6 +7,7 @@ import {
   MAX_QUIZ_QUESTIONS,
   quizQuestionSchema,
 } from '@learnia/domain'
+import { attributionSchema } from '../../course-packages/presentation/course-package.schemas'
 
 export const courseIdParamSchema = z.object({
   courseId: z.string().min(1),
@@ -113,6 +114,8 @@ export const courseOutlineResponseSchema = z
     myRole: courseRoleSchema.nullable(),
     canInvite: z.boolean(),
     viaProgram: z.boolean(),
+    /** Null unless the course was imported with credits. */
+    attribution: attributionSchema,
     /** Editors only. */
     brief: z.string().optional(),
     modules: z.array(moduleOutlineItemSchema),

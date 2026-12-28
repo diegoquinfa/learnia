@@ -1,15 +1,21 @@
 import { z } from '@hono/zod-openapi'
 import { packageMetadataSchema } from '@learnia/domain'
 
+const credits = { credit: true, license: true, release: true, homepage: true } as const
+
+/** What the file of an imported course or program says about its origin; nobody verified it. */
+export const attributionSchema = packageMetadataSchema
+  .pick(credits)
+  .nullable()
+  .openapi('Attribution')
+
 const digest = z.string().regex(/^[0-9a-f]{64}$/)
 
 export const exportPackageBodySchema = z
   .object({
     /** The course brief and the lesson objectives, which only editors can read. */
     includeAiNotes: z.boolean().default(false),
-    metadata: packageMetadataSchema
-      .pick({ credit: true, license: true, release: true, homepage: true })
-      .optional(),
+    metadata: packageMetadataSchema.pick(credits).optional(),
   })
   .openapi('ExportPackageInput')
 

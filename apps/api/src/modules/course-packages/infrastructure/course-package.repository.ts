@@ -11,8 +11,8 @@ import {
   type D1Binding,
 } from '@learnia/db'
 import type { InstallPlan, PackageMetadata, SourceCourse } from '@learnia/domain'
+import { readMetadata, selectMetadata, type PackageKind } from './package-metadata'
 
-type Kind = 'course' | 'program'
 export type Installed =
   | { kind: 'course'; courseId: string }
   | { kind: 'program'; programId: string; courseIds: string[] }
@@ -86,7 +86,7 @@ export function createCoursePackageRepository(binding: D1Binding) {
   return {
     /** The saved content of a course, or of every course of a program, in order. */
     async loadSource(
-      kind: Kind,
+      kind: PackageKind,
       id: string,
     ): Promise<{ courses: SourceCourse[]; metadata: PackageMetadata }> {
       const selected = kind === 'course' ? eq(courses.id, id) : eq(courses.programId, id)
@@ -128,26 +128,8 @@ export function createCoursePackageRepository(binding: D1Binding) {
             .innerJoin(courses, eq(modules.courseId, courses.id))
             .where(selected)
             .orderBy(asc(quizQuestions.position)),
-          db
-            .select({ metadataJson: receipts.metadataJson, courseId: receipts.courseId })
-            .from(receipts)
-            .where(
-              kind === 'program'
-                ? eq(receipts.programId, id)
-                : or(
-                    eq(receipts.courseId, id),
-                    sql`${id} IN (SELECT value FROM json_each(${receipts.programCourseIdsJson}))`,
-                  ),
-            ),
+          selectMetadata(db, kind, id),
         ])
-
-      const [receipt] = receiptRows
-      const metadata = JSON.parse(receipt?.metadataJson ?? '{}') as PackageMetadata
-      if (kind === 'course' && !receipt?.courseId) {
-        // It came inside a program: these two name the program.
-        delete metadata.packageId
-        delete metadata.release
-      }
 
       const modulesOf = groupBy(moduleRows, (row) => row.courseId)
       const lessonsOf = groupBy(lessonRows, (row) => row.moduleId)
@@ -171,7 +153,7 @@ export function createCoursePackageRepository(binding: D1Binding) {
             })),
           })),
         })),
-        metadata,
+        metadata: readMetadata(kind, receiptRows),
       }
     },
 
