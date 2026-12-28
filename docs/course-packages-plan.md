@@ -137,7 +137,7 @@ CREATE TABLE package_installations (
   installer_user_id TEXT NOT NULL,
   install_id TEXT NOT NULL,
   course_id TEXT UNIQUE REFERENCES courses(id) ON DELETE CASCADE,
-  program_id TEXT UNIQUE REFERENCES programs(id) ON DELETE CASCADE,
+  program_id TEXT UNIQUE REFERENCES programs(id) ON DELETE SET NULL,
   program_course_ids_json TEXT, -- the courses the program was installed with, for retries
   preview_digest TEXT NOT NULL,
   allow_duplicate INTEGER NOT NULL DEFAULT 0,
@@ -149,14 +149,11 @@ CREATE TABLE package_installations (
   PRIMARY KEY (installer_user_id, install_id)
 );
 
-CREATE UNIQUE INDEX package_installations_default_dup_idx
-  ON package_installations(installer_user_id, content_digest)
-  WHERE allow_duplicate = 0;
 CREATE INDEX package_installations_digest_idx
   ON package_installations(installer_user_id, content_digest);
 ```
 
-Courses and programs share one table because an install ID must be unique across both: with one table each, a course and a program sent at once with the same ID were both installed.
+Courses and programs share one table because an install ID must be unique across both: with one table each, a course and a program sent at once with the same ID were both installed. The receipt of a program outlives it, because its courses do and their attribution is there.
 
 ### Canonical Digests
 
@@ -186,7 +183,7 @@ All routes are OpenAPI-documented, enforce auth before parsing, and use `@learni
    - `200 { ..., existing: true }` on replayed/raced `install_id` **only when** `preview_digest` and `allow_duplicate` match the stored receipt **and** the actor still has access to that course/program.
    - `409` (generic) if a replayed `install_id` mismatches `preview_digest`/`allow_duplicate` OR references a resource the actor can no longer access (never `201`, never leaks inaccessible IDs).
    - `409 COURSE_PACKAGE_CHANGED` if recomputed `previewDigest` mismatches `Learnia-Preview-Digest`.
-   - `409 COURSE_PACKAGE_DUPLICATE` (with accessible ID) if the actor already has an accessible default installation with the same `contentDigest` and `allowDuplicate` is not set (enforced atomically by the partial unique index).
+   - `409 COURSE_PACKAGE_DUPLICATE` (with accessible ID) if the actor already has an accessible default installation with the same `contentDigest` and `allowDuplicate` is not set (checked again inside the install transaction).
    - `413` (streamed byte cap before `JSON.parse`), `415` (non-JSON), `422` (validation errors with bounded paths, no input excerpts).
 
 ---

@@ -1,5 +1,4 @@
-import { sql } from 'drizzle-orm'
-import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { courses, programs } from './index'
 
 /**
@@ -16,10 +15,13 @@ export const packageInstallations = sqliteTable(
     courseId: text('course_id')
       .unique()
       .references(() => courses.id, { onDelete: 'cascade' }),
-    /** Never set together with `courseId`. */
+    /**
+     * Never set together with `courseId`. The receipt outlives the program, because its courses do
+     * and their attribution is here.
+     */
     programId: text('program_id')
       .unique()
-      .references(() => programs.id, { onDelete: 'cascade' }),
+      .references(() => programs.id, { onDelete: 'set null' }),
     /** The courses a program was installed with, since its list can change later. */
     programCourseIdsJson: text('program_course_ids_json'),
     previewDigest: text('preview_digest').notNull(),
@@ -32,9 +34,6 @@ export const packageInstallations = sqliteTable(
   },
   (table) => [
     primaryKey({ columns: [table.installerUserId, table.installId] }),
-    uniqueIndex('package_installations_default_dup_idx')
-      .on(table.installerUserId, table.contentDigest)
-      .where(sql`allow_duplicate = 0`),
     index('package_installations_digest_idx').on(table.installerUserId, table.contentDigest),
   ],
 )

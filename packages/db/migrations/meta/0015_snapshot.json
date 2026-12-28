@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "cc2bb99c-bbbf-44c5-b38a-9c027b9af540",
+  "id": "8a7424c3-03af-4e2c-8d34-17f5295ec3a4",
   "prevId": "7bd65fc6-9b4c-44d5-b292-d53e3e460d31",
   "tables": {
     "course_members": {
@@ -2104,15 +2104,6 @@
           ],
           "isUnique": true
         },
-        "package_installations_default_dup_idx": {
-          "name": "package_installations_default_dup_idx",
-          "columns": [
-            "installer_user_id",
-            "content_digest"
-          ],
-          "isUnique": true,
-          "where": "allow_duplicate = 0"
-        },
         "package_installations_digest_idx": {
           "name": "package_installations_digest_idx",
           "columns": [
@@ -2146,7 +2137,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

@@ -75,6 +75,9 @@ describe('POST /courses/{courseId}/export', () => {
     })
     const exported = async (id: string) =>
       JSON.parse((await exportFile(creator, `/courses/${id}`)).text).metadata
+    expect((await exported(own.courseId)).credit).toBeUndefined()
+    // The courses outlive their program, and so does their attribution.
+    expect((await send(creator, 'DELETE', `/programs/${programId}`)).status).toBeLessThan(300)
     // The ID and the release name the whole program, not one of its courses.
     for (const id of courseIds) {
       const result = await exported(id)
@@ -82,7 +85,6 @@ describe('POST /courses/{courseId}/export', () => {
       expect(result.packageId).not.toBe('baking')
       expect(result.release).toBeUndefined()
     }
-    expect((await exported(own.courseId)).credit).toBeUndefined()
   })
 
   it('is only for its owner and admins', async () => {

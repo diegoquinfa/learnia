@@ -217,12 +217,30 @@ describe('POST /course-packages/install', () => {
     const { body } = await install(creator, courseFile(), { installId })
     await exec('DELETE FROM course_members')
     expect(await preview(creator, courseFile())).toMatchObject({ duplicate: null })
-    for (const options of [{ installId }, {}]) {
-      const retry = await install(creator, courseFile(), options)
-      expect(retry.status).toBe(409)
-      expect(retry.body.error.code).toBe('COURSE_PACKAGE_INSTALL_CONFLICT')
-      expect(JSON.stringify(retry.body)).not.toContain(body.courseId)
+    const retry = await install(creator, courseFile(), { installId })
+    expect(retry.status).toBe(409)
+    expect(retry.body.error.code).toBe('COURSE_PACKAGE_INSTALL_CONFLICT')
+    expect(JSON.stringify(retry.body)).not.toContain(body.courseId)
+    // It cannot be opened, so it does not get in the way of a new install.
+    expect((await install(creator, courseFile())).status).toBe(201)
+  })
+
+  it('asks before a duplicate even when the first copy lands during the install', async () => {
+    const { env, creator, install, count } = await setup()
+    const db = env.DB as unknown as { batch(statements: unknown[]): Promise<unknown> }
+    const batch = db.batch.bind(db)
+    let copied = false
+    db.batch = async (statements) => {
+      if (!copied) {
+        copied = true
+        const copy = await install(creator, courseFile(), { allowDuplicate: true })
+        expect(copy.status).toBe(201)
+      }
+      return batch(statements)
     }
+    const { status, body } = await install(creator, courseFile())
+    expect([status, body.error?.code]).toEqual([409, 'COURSE_PACKAGE_DUPLICATE'])
+    expect(await count('courses')).toBe(1)
   })
 
   it('installs one course when two identical requests race', async () => {

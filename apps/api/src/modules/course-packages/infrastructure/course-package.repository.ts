@@ -29,10 +29,13 @@ type NewReceipt = Omit<
 
 const MAX_BOUND_PARAMS = 100
 
-/** D1 reports a broken unique index only in the message, which Drizzle keeps in `cause`. */
-const isUniqueConflict = (error: unknown): boolean =>
+/** D1 reports a broken constraint only in the message, which Drizzle keeps in `cause`. */
+const isInstallConflict = (error: unknown): boolean =>
   error instanceof Error &&
-  (error.message.includes('UNIQUE constraint failed') || isUniqueConflict(error.cause))
+  (/UNIQUE constraint failed|NOT NULL constraint failed: package_installations\.install_id/.test(
+    error.message,
+  ) ||
+    isInstallConflict(error.cause))
 
 function groupBy<T>(rows: T[], id: (row: T) => string) {
   const groups = new Map<string, T[]>()
@@ -68,6 +71,17 @@ export function createCoursePackageRepository(binding: D1Binding) {
         programs,
         and(eq(programs.id, receipts.programId), eq(programs.createdByUserId, userId)),
       )
+
+  const selectDuplicate = (userId: string, contentDigest: string) =>
+    selectReceipts(userId)
+      .where(
+        and(
+          eq(receipts.installerUserId, userId),
+          eq(receipts.contentDigest, contentDigest),
+          or(isNotNull(courseAccess.courseId), isNotNull(programs.id)),
+        ),
+      )
+      .limit(1)
 
   return {
     /** The saved content of a course, or of every course of a program, in order. */
@@ -163,15 +177,7 @@ export function createCoursePackageRepository(binding: D1Binding) {
 
     /** Something the user already installed with this content and can still open. */
     async findDuplicate(userId: string, contentDigest: string) {
-      const [row] = await selectReceipts(userId)
-        .where(
-          and(
-            eq(receipts.installerUserId, userId),
-            eq(receipts.contentDigest, contentDigest),
-            or(isNotNull(courseAccess.courseId), isNotNull(programs.id)),
-          ),
-        )
-        .limit(1)
+      const [row] = await selectDuplicate(userId, contentDigest)
       if (row?.openCourseId) return { kind: 'course' as const, id: row.openCourseId }
       if (row?.openProgramId) return { kind: 'program' as const, id: row.openProgramId }
       return null
@@ -224,6 +230,10 @@ export function createCoursePackageRepository(binding: D1Binding) {
         ...insert(courses, plan.courses),
         db.insert(receipts).values({
           ...receipt,
+          // Looked up again in the same transaction: a null ID undoes an unconfirmed duplicate.
+          installId: receipt.allowDuplicate
+            ? receipt.installId
+            : sql`CASE WHEN EXISTS ${selectDuplicate(receipt.installerUserId, receipt.contentDigest)} THEN NULL ELSE ${receipt.installId} END`,
           ...(installed.kind === 'program'
             ? { programId: installed.programId, programCourseIdsJson: JSON.stringify(courseIds) }
             : { courseId: installed.courseId }),
@@ -238,7 +248,7 @@ export function createCoursePackageRepository(binding: D1Binding) {
       try {
         await db.batch([first!, ...rest])
       } catch (error) {
-        if (isUniqueConflict(error)) return null
+        if (isInstallConflict(error)) return null
         throw error
       }
       return installed
