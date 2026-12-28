@@ -4,6 +4,42 @@ All notable changes to Learnia are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0](https://github.com/diegoquinfa/learnia/compare/v0.4.1...v0.5.0) (2026-12-28)
+
+
+### Features
+
+* add licensed example files to import ([351bb8c](https://github.com/diegoquinfa/learnia/commit/351bb8c40eef86f14da1497d19dc6b58e4214ea6))
+* **api:** export, preview and install course packages ([d88d0dc](https://github.com/diegoquinfa/learnia/commit/d88d0dc109320f7cd3b61c4f158d1db7e1fd02b4))
+* **api:** export, preview and install course packages ([83ed64e](https://github.com/diegoquinfa/learnia/commit/83ed64e04a92901bf642cdc45182734a585514a5))
+* **api:** show the credits of imported courses and programs ([5b2675d](https://github.com/diegoquinfa/learnia/commit/5b2675dd85e342254990f82d6850e28fb7c8fcf9))
+* **db:** store course package receipts and source keys ([c8e0b97](https://github.com/diegoquinfa/learnia/commit/c8e0b9785b28b1597b075d4d6206608a2846e82a))
+* **domain:** add the course and program file format ([c104e9f](https://github.com/diegoquinfa/learnia/commit/c104e9f72568070e0885ebdd0ac93d4faa4abb2e))
+* **domain:** add the course and program package contract ([1ba9e7b](https://github.com/diegoquinfa/learnia/commit/1ba9e7b6a99401452b4954b8029d398c540ce5b6))
+* **web:** ask before loading images from other sites ([10ac95c](https://github.com/diegoquinfa/learnia/commit/10ac95cfbf89cdedcc7357a65462df37198d5a53))
+* **web:** ask before loading images from other sites ([d99838e](https://github.com/diegoquinfa/learnia/commit/d99838ea650bbfb0502d473945fa7c30be8afe6d))
+* **web:** export courses and programs and show their credits ([89c1249](https://github.com/diegoquinfa/learnia/commit/89c1249f833f853cb6e0c52a086305f9f079543a))
+* **web:** export courses and programs with their credits ([eff960b](https://github.com/diegoquinfa/learnia/commit/eff960b8134cd79040a470e8c2e37dd06e460f23))
+* **web:** import courses and programs from a file ([8d455a3](https://github.com/diegoquinfa/learnia/commit/8d455a35b1d9a3c8230b1ce938b028c96a3ff557))
+* **web:** import courses and programs from a file ([b24e0c9](https://github.com/diegoquinfa/learnia/commit/b24e0c9faa56ded302947ee8ea24d4070d804943))
+
+
+### Bug Fixes
+
+* **api:** answer a program retry with the courses it installed ([8ec2d1e](https://github.com/diegoquinfa/learnia/commit/8ec2d1e571a8f52e028c5fcaa36f3d510f6d2a81))
+* **api:** keep credits after a program is deleted and recheck duplicates on install ([21607f7](https://github.com/diegoquinfa/learnia/commit/21607f743fb421bbed4c7bac156feeb6e1a4bbcd))
+* **api:** keep one receipt per install id across courses and programs ([899f8e6](https://github.com/diegoquinfa/learnia/commit/899f8e6a3823bd04003a66db318389d248b21941))
+* **api:** keep the credits of a course imported inside a program ([5c8429b](https://github.com/diegoquinfa/learnia/commit/5c8429bfe00ac20c513c955d5ab4d8e2b1952fed))
+* **domain:** close package validation gaps found in review ([e07c0d0](https://github.com/diegoquinfa/learnia/commit/e07c0d002b7258c86f1224b461df3b36932e3390))
+* **web:** ask before loading images whose address omits the slashes ([36e9338](https://github.com/diegoquinfa/learnia/commit/36e93382e7c60e76c2f22e9eb11ee93eeb5b6ea7))
+* **web:** list every site of a file and say when a program cannot be exported ([be773bb](https://github.com/diegoquinfa/learnia/commit/be773bb869329d90bc7df3e8f10a81e6f80f3f74))
+* **web:** read long references of a file as the reader does ([ac9d968](https://github.com/diegoquinfa/learnia/commit/ac9d9687a98cd64a117c7ab2341fe12722a0849c))
+
+
+### Code Refactoring
+
+* **web:** move a helper out of the export form ([c6868bf](https://github.com/diegoquinfa/learnia/commit/c6868bf6072c7a041690bb39bb092136482e4b14))
+
 ## [0.4.1](https://github.com/diegoquinfa/learnia/compare/v0.4.0...v0.4.1) (2026-12-27)
 
 
