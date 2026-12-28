@@ -1,14 +1,4 @@
-import {
-  and,
-  asc,
-  createDb,
-  desc,
-  eq,
-  inArray,
-  or,
-  schema,
-  type D1Binding,
-} from '@learnia/db'
+import { and, asc, createDb, desc, eq, inArray, or, schema, type D1Binding } from '@learnia/db'
 
 const courseColumns = {
   id: schema.courses.id,
@@ -22,12 +12,7 @@ export function createProgramRepository(binding: D1Binding) {
   const db = createDb(binding)
 
   return {
-    async create(params: {
-      title: string
-      description: string
-      userId: string
-      now: Date
-    }) {
+    async create(params: { title: string; description: string; userId: string; now: Date }) {
       const program = {
         id: crypto.randomUUID(),
         title: params.title,
@@ -73,10 +58,7 @@ export function createProgramRepository(binding: D1Binding) {
               db
                 .select({ id: schema.courses.programId })
                 .from(schema.courses)
-                .innerJoin(
-                  schema.courseAccess,
-                  eq(schema.courseAccess.courseId, schema.courses.id),
-                )
+                .innerJoin(schema.courseAccess, eq(schema.courseAccess.courseId, schema.courses.id))
                 .where(eq(schema.courseAccess.userId, userId)),
             ),
           ),
@@ -84,11 +66,7 @@ export function createProgramRepository(binding: D1Binding) {
         .orderBy(desc(schema.programs.updatedAt))
     },
 
-    async update(
-      programId: string,
-      patch: { title?: string; description?: string },
-      now: Date,
-    ) {
+    async update(programId: string, patch: { title?: string; description?: string }, now: Date) {
       const [updated] = await db
         .update(schema.programs)
         .set({ ...patch, updatedAt: now })
@@ -113,16 +91,8 @@ export function createProgramRepository(binding: D1Binding) {
       return db
         .select(courseColumns)
         .from(schema.courses)
-        .innerJoin(
-          schema.courseAccess,
-          eq(schema.courseAccess.courseId, schema.courses.id),
-        )
-        .where(
-          and(
-            eq(schema.courses.programId, programId),
-            eq(schema.courseAccess.userId, userId),
-          ),
-        )
+        .innerJoin(schema.courseAccess, eq(schema.courseAccess.courseId, schema.courses.id))
+        .where(and(eq(schema.courses.programId, programId), eq(schema.courseAccess.userId, userId)))
         .orderBy(asc(schema.courses.position))
     },
 
@@ -156,6 +126,25 @@ export function createProgramRepository(binding: D1Binding) {
           ),
         )
         .where(inArray(schema.courses.id, courseIds))
+    },
+
+    /** AI drafts waiting for review in the courses of a program. */
+    async countReadyDrafts(programId: string): Promise<number> {
+      return db.$count(
+        schema.lessonDrafts,
+        and(
+          eq(schema.lessonDrafts.status, 'ready'),
+          inArray(
+            schema.lessonDrafts.lessonId,
+            db
+              .select({ id: schema.lessons.id })
+              .from(schema.lessons)
+              .innerJoin(schema.modules, eq(schema.lessons.moduleId, schema.modules.id))
+              .innerJoin(schema.courses, eq(schema.modules.courseId, schema.courses.id))
+              .where(eq(schema.courses.programId, programId)),
+          ),
+        ),
+      )
     },
 
     async isMember(programId: string, userId: string): Promise<boolean> {

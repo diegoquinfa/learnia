@@ -1,40 +1,44 @@
 # Learnia — Product & Architecture Foundations
 
-Learnia (working title) is an open-source, self-hosted AI learning platform deployed as a **single Cloudflare Worker**. Users create structured courses (reading/explanations → quizzes) with AI assistance, study individually or invite small groups, and choose between in-app AI (BYOK) or zero-extra-API-cost learning through an OAuth-protected MCP server connected to external AI clients (Claude, Gemini, Antigravity CLI, etc.).
+Learnia (working title) is an open-source, self-hosted AI learning platform deployed as a **single Cloudflare Worker** with **Cloudflare D1** and **Cloudflare Workflows**. Users create structured courses (programs → courses → modules → lessons → quizzes) with AI assistance, study individually or invite small groups, and choose between in-app AI (BYOK or an optional shared instance key) or zero-extra-API-cost learning through an OAuth 2.1 MCP server connected to external AI clients (Claude, Gemini, Antigravity CLI, etc.).
 
 ## Core Decisions
 
 | Area | Decision | Why |
 |------|----------|-----|
 | **Product model** | Personal & small-group learning workspace, not a public MOOC | Keeps UX focused and self-hosting lightweight while supporting private study groups |
-| **Learning loop** | Reading / explanation → quizzes, with optional in-app Q&A & Socratic tutor | Clear progression with measurable state (lesson completion + quiz attempts) |
-| **Deployment topology** | **Single Cloudflare Worker** — TanStack Start mounts Hono under `/api/*` | One deploy, same-origin auth cookies, zero CORS friction for self-hosters |
-| **Backend & API docs** | Hono + Drizzle ORM (Cloudflare D1) + OpenAPI + Scalar | Type-safe edge API with built-in interactive API reference |
+| **Learning loop** | Reading / explanation → quizzes, plus in-app Q&A/Socratic tutor, interactive practice, and adaptive spaced review | Clear progression with measurable state (lesson completion, quiz attempts, and practice evidence) |
+| **Deployment topology** | **Single Cloudflare Worker** — TanStack Start mounts Hono under `/api/*` and exports `CourseWriter` | One deploy, same-origin auth cookies, zero CORS friction for self-hosters |
+| **Backend & API docs** | Hono + Drizzle ORM (Cloudflare D1) + OpenAPI + Scalar | Type-safe edge API with built-in interactive API reference (`/api/docs`) |
 | **Authentication** | Better Auth (Drizzle SQLite adapter, per-request `createAuth(env)`) + `@better-auth/mcp` | Standard session auth for web + OAuth 2.1 / RFC 9728 auth for external MCP clients |
 | **AI & MCP** | `@tanstack/ai` + `@tanstack/ai-react` + `@tanstack/ai-mcp` (`createMCPServer`) | Define tools once with `toolDefinition()` and serve both in-app `chat()` and external MCP clients |
 | **Frontend ecosystem** | TanStack Start, TanStack Query, TanStack Form, TanStack Table | Cohesive, end-to-end type-safe React stack |
-| **Access model** | First visitor creates `super_admin`; closed registration via invite (`invite_only` setting) | Safe default for self-hosted instances; extensible to open registration later via config |
-| **Authorization** | Two-level RBAC (Instance role + Course role) + `can_invite` flag | Avoids global role explosion; one user can own Course A and be a student in Course B |
-| **AI key resolution** | `User BYOK` → optional `Instance Key` → `MCP-only` mode | Supports both zero-config friend groups and zero-cost self-hosting |
-| **In-app AI vs. MCP** | In-app AI never writes course content (its only write is the learner's own tutor memory); full 15-tool read/write surface over OAuth 2.1 MCP | In-app AI drafts outlines, lessons, and quizzes that the author reviews and saves in the editors; external MCP clients keep the full 15-tool surface behind per-request RBAC |
+| **Access model** | First visitor creates `super_admin`; closed registration via invite (`invite_only` setting) | Safe default for self-hosted instances; switchable to `open` registration in `/admin` |
+| **Authorization** | Two-level RBAC (Instance role + Course role) + `can_invite` flag + live program access | Avoids global role explosion; one user can own Course A and be a student in Course B |
+| **AI key resolution** | `User BYOK` → optional `Instance Key` → `MCP-only` mode (all keys encrypted at rest with AES-GCM) | Supports personal billing, shared friend groups, and zero-API-cost self-hosting |
+| **In-app AI vs. MCP** | In-app AI never writes course content (its only write is the learner's own tutor memory); full 15-tool read/write surface over OAuth 2.1 MCP | In-app AI drafts content for author review; external MCP clients keep the full 15-tool surface behind per-request RBAC |
+| **Tutor memory** | Opt-in, private per learner, bounded relational fetch + pure domain ranking (no FTS5 / vector DB) | Fast (~0.25 ms), preserves D1 exports, zero cross-user leakage, and full learner control (edit/undo/forget) |
+| **AI usage analytics** | Pre-aggregated UTC hourly buckets (`ai_usage_hourly`) recorded via `waitUntil`, storing metrics only | Fast dashboards for personal (`/settings`) and admin (`/admin/analytics`) views without storing prompt text |
 | **Dashboard UX** | Single capability-driven workspace (no separate role dashboards) | Prevents duplicated UI; backend `/api/me` drives navigation and route guards |
-| **Env & tooling** | Generated Cloudflare Worker `Env` types (no T3Env) + `oxlint` + `oxfmt` | Matches Workers `c.env` runtime model with fast zero-bloat linting/formatting |
+| **Env & tooling** | Generated Cloudflare Worker `Env` types (no T3Env) + `oxlint` + `oxfmt` + `cf` CLI | Matches Workers `c.env` runtime model with fast zero-bloat linting/formatting |
 
 ## System Overview
 
 ```mermaid
 flowchart LR
-  Browser["Browser (TanStack Start UI)"] -->|"Same-origin SSR & /api/*"| Worker["Single Cloudflare Worker"]
+  Browser["Browser (TanStack Start UI)"] -->|"Same-origin SSR & /api/*"| Worker
   Client["External AI Clients (Claude, Gemini, Antigravity)"] -->|"OAuth 2.1 + MCP (/api/mcp)"| Worker
 
   subgraph Worker["Single Cloudflare Worker (apps/web)"]
+    direction TB
     SSR["TanStack Start (Routes + SSR)"]
     API["Hono App mounted at /api/*"]
     Auth["Better Auth + @better-auth/mcp"]
     MCP["@tanstack/ai-mcp (createMCPServer)"]
     OpenAPI["OpenAPI + Scalar (/api/docs)"]
-    Core["Backend Modules (Policies & Use Cases)"]
+    Core["Backend Modules (Policies, Use Cases, Memory, Analytics)"]
     Repos["Persistence Adapters (Repositories)"]
+    Workflow["CourseWriter Workflow (COURSE_WRITER)"]
   end
 
   SSR --> API
@@ -42,10 +46,13 @@ flowchart LR
   API --> MCP
   API --> OpenAPI
   API --> Core
+  API --> Workflow
   MCP --> Core
   Core --> Repos
-  Repos --> D1["Cloudflare D1 (SQLite / Drizzle)"]
-  Core --> AI["@tanstack/ai (BYOK / Instance Key)"]
+  Workflow --> Repos
+  Repos --> D1[("Cloudflare D1 (SQLite / Drizzle)")]
+  Core --> AI["@tanstack/ai (OpenAI, Anthropic, Gemini, OpenRouter, Custom)"]
+  Workflow --> AI
 ```
 
 ## Backend Structure
@@ -78,8 +85,8 @@ flowchart LR
 
 | Role | Capabilities |
 |------|-------------|
-| `super_admin` | First-run owner. Manages instance settings, users, global invites, and optional instance AI key. |
-| `creator` | Creates courses and manages members/invites for their own courses. |
+| `super_admin` | First-run owner. Manages instance settings, users, global invites, optional instance AI key, and instance-wide AI analytics. |
+| `creator` | Creates courses and programs, and manages members/invites for their own courses/programs. |
 | `learner` | Studies invited courses and tracks personal progress. Cannot create courses. |
 
 **Course-level role** (`course_members`, governs actions inside a specific course):
@@ -110,56 +117,32 @@ A single `invites` table handles instance onboarding, course sharing, and progra
 
 ## Domain Model (Cloudflare D1)
 
-Course content (shared template) is strictly separated from per-user learning state so multiple learners can study the same course independently.
+Course content (shared template) is strictly separated from per-user learning state, memory, and analytics so multiple learners can study the same course independently. Migrations `0000`–`0015` live in `packages/db/migrations/`.
 
 | Group | Core Tables | Notes |
 |-------|-------------|-------|
-| **Identity & Auth** | Better Auth schema (`user`, `session`, `account`, `verification`, `jwks`, OAuth/MCP tables) + `instance_settings`, `invites` | `instance_settings` stores `registration_mode` (`invite_only`) and optional encrypted instance AI config |
-| **Course Content** | `programs`, `courses`, `modules`, `lessons`, `quizzes`, `quiz_questions` | Ordered structure; editable manually or generated via AI / MCP |
-| **Course Writing** | `course_briefs`, `lesson_drafts` | What guides the AI and what it wrote, for editors only |
+| **Identity & Auth** | Better Auth schema (`user`, `session`, `account`, `verification`, `jwks`, OAuth/MCP tables) + `instance_settings`, `invites` | `instance_settings` stores `registration_mode` (`invite_only` \| `open`) and optional encrypted instance AI config |
+| **Course Content** | `programs`, `courses`, `modules`, `lessons`, `quizzes`, `quiz_questions` | Ordered structure; editable manually or generated via AI / MCP. `lessons.objective` is editor-only |
+| **Course Writing** | `course_briefs`, `lesson_drafts` | Author brief and Workflow-generated drafts (`queued`, `writing`, `ready`, `failed`), for editors only |
+| **Course Packages** | `package_installations` | One receipt per imported `*.learnia.json` file: credits, digests and the install ID that makes retries safe. `source_key` in `courses`, `modules` and `lessons` keeps the package keys for later exports and never reaches API responses |
 | **Collaboration** | `course_members`, `program_members`, `course_access` (view) | `(course_id, user_id, role, can_invite)`, `(program_id, user_id)` |
 | **Learning State** | `lesson_progress`, `quiz_attempts`, `lesson_notes` | Always scoped to `user_id`; feeds both Web progress bars and MCP tools |
-| **AI Config** | `user_ai_configs` | Per-user provider, optional custom base URL, model, and encrypted API key |
+| **Practice & Adaptive Review** | `practice_evidence`, `flashcards`, `review_skips` | Idempotent practice outcomes (`source_event_id`), learner-created flashcards, and concept review skips |
+| **Tutor Memory** | `memories`, `memory_revisions`, `memory_events`, `memory_settings` | Private per-learner preferences/observations, 20-revision undo history, idempotency receipts, and opt-in switches |
+| **Tutor Continuity** | `tutor_threads`, `tutor_thread_messages` | Private per-lesson threads, one active thread per `(user, course, lesson)`, rolling summary JSON, and turn idempotency |
+| **AI Config** | `user_ai_configs` | Per-user BYOK provider, optional custom `base_url`, model, and AES-GCM encrypted API key |
+| **AI Usage Analytics** | `ai_usage_hourly` | Hourly UTC pre-aggregated tokens, requests, conversations, and micro-USD cost; no prompt text; no FK cascade deletes so historical totals persist |
 
-## AI & MCP Layer
+## AI, Tutor, Memory, MCP & Analytics
 
-### Key Resolution & Security
+Detailed architecture, security rules, and Mermaid diagrams for every AI subsystem live in **[docs/ai-and-mcp.md](ai-and-mcp.md)**:
 
-`resolveAiProvider(userId)` evaluates in order:
-1. User's own BYOK configuration (`user_ai_configs`).
-2. Instance-level shared key (`instance_settings`), if enabled by `super_admin`.
-3. None → in-app AI actions gracefully disable and point the user to MCP connection setup.
-
-A custom provider is a `provider` (`openai`, `anthropic`, or `gemini`) plus a `base_url` that speaks that API: `https`, or `http` on localhost for development. A stored key is reused only while provider and base URL stay the same, so it never reaches a new endpoint.
-
-`POST /api/ai/models` (own key) and `POST /api/admin/ai-models` (instance key, `super_admin`) ask the provider live which models a key can use; with no key in the body they use the stored key under the same rule. A failed listing returns `502 AI_PROVIDER_UNREACHABLE`, and the model ID can still be typed by hand.
-
-For OpenCode Go, choose OpenAI as the compatible API and enter `https://opencode.ai/inference/go/openai/v1` without `/chat/completions`. Model discovery uses Go's `/inference/go/v1/models` catalog. Chat sends an opaque `x-opencode-session` scoped to the authenticated conversation; other endpoints do not receive that header. Use a Console key for a workspace with Go access.
-
-> [!IMPORTANT]
-> All stored API keys MUST be encrypted at rest using **AES-GCM** with a Worker secret (`ENCRYPTION_SECRET`). Never store raw keys in D1 or return them in API responses.
-
-### Background course writing
-
-A Cloudflare Workflow writes the empty lessons of a course as drafts that only its editors see: see [course-writing.md](course-writing.md).
-
-### Tutor continuity
-
-Thread persistence, the bounded context window with its rolling summary, resuming an earlier conversation and the remember tool: see [tutor-continuity.md](tutor-continuity.md).
-
-### Unified Tool Surface (`@tanstack/ai` + `@tanstack/ai-mcp` + `@better-auth/mcp`)
-
-Tools are authored once using TanStack AI `toolDefinition()` in `apps/api/src/modules/mcp/presentation/learnia-tools.ts` and exposed through:
-- **In-app AI (`POST /api/ai/chat`)**: never writes course content. `mode: "tutor"` (`tutorStyle: "socratic" | "qa"`) registers the 5 read tools plus `save_learner_memory`; `mode: "author"` registers only 3 read tools (`list_my_courses`, `get_course_outline`, `get_lesson_content`) and drafts content for the author to review and save in the editors.
-  - **Tutor memory write:** [`save_learner_memory`](../apps/api/src/modules/ai/application/remember-tool.ts) is defined outside the shared MCP catalog and offered only to the lesson tutor. It writes learner-scope memory only (`profile/name`, the six `learning/*` preference topics, or a `learning/note` observation; any scope or course in the arguments is dropped) through `MemoryService.remember`, so the memory switches, the sensitive-data filter and the 🧠 panel's edit/undo/forget apply. With automatic capture on, `explicit: true` (the learner asked) saves as `confirmed` and `explicit: false` (a detected preference) as `automatic`. With it off nothing is written: the tool returns `confirmation_required` with a proposal the learner saves from the chat. With memory itself off it returns `memory_disabled` with the same proposal, and the chat, not the model, explains the memory and offers to turn it on. Refusals return `{ saved: false, reason }` to the model instead of failing the turn; a retried turn saves once (`sourceEventId` from the thread, topic and content). Preferences load into every tutor turn regardless of the question, so a saved name reaches a new conversation.
-  - **Lesson cold start:** a tutor request with `courseId` and `lessonId` gets the lesson on its first inference, so the model need not look it up. After the access checks and provider resolution, [`buildTutorContext`](../apps/api/src/modules/ai/application/build-tutor-context.ts) reads the course outline and lesson. The pure [tutor context policy](../apps/api/src/modules/ai/domain/tutor-context.policy.ts) returns at most 6,000 characters: titles, then the whole lesson if it fits, otherwise a heading outline and the opening passage. Tags that could open or close the block are escaped before measuring, so hostile text cannot exceed the budget. The evidence is reference data, never privileged instructions. It is placed once, in a `<lesson_reference>` block at the start of the latest learner message and followed by the learner's question. Earlier turns are sent unchanged. System prompts carry only static guidance on how to treat the block, with no lesson text or course titles. Evidence never includes quiz answers, explanations, private notes or progress. Author mode, lessonless requests and external MCP are unchanged; a history without a learner message gets no evidence.
-  - **Lesson focus:** a tutor request with both IDs may add an optional `focus` (`selection` with `revision`, `section`, `block`, `start`, `end`; or `section`/`viewport` with `revision` and `section`). Coordinates refer to the shared, versioned [lesson projection](../packages/domain/src/lesson-projection.ts) in `@learnia/domain`: the lesson parsed like the reader (CommonMark + GFM), with blocks grouped under the nearest heading (section 0 is the introduction) and selection offsets counted in UTF-16 units of a prose paragraph's visible text. `revision` fingerprints the source and the projection version. The server rebuilds the projection from the stored lesson, never from client text, and the [focus policy](../apps/api/src/modules/ai/domain/tutor-focus.policy.ts) puts the section in the evidence with the selection wrapped in `<selected>` tags, within the same 6,000-character budget. Focus outside tutor mode, without both IDs, or with a malformed range is `400 VALIDATION_ERROR`. Stale, unmappable or pair-splitting explicit focus is `409 TUTOR_FOCUS_STALE`, and a selection over 2,000 characters or a section that cannot fit is `400 TUTOR_FOCUS_TOO_LONG`, both before any model call; a stale `viewport` hint is discarded. A grounded turn returns its verified focus as JSON in the `Learnia-Tutor-Focus` response header of the stream.
-- **External MCP server (`@tanstack/ai-mcp` `createMCPServer`)**: mounted at `/api/mcp` behind `@better-auth/mcp` OAuth 2.1 authorization (`jwt()` + `mcp()`), with `/.well-known/*` discovery routes served by the Worker with public CORS. Dynamic client registration (`/api/auth/oauth2/register`) is open for public PKCE clients; every token grant requires PKCE, login (`/login`), and explicit user consent (`/consent`), and banned users receive `401` on every request.
-
-Tool surface (15 tools on MCP; read-only subset in-app):
-- **Read & Navigate**: `list_my_courses`, `get_course_outline`, `get_next_lesson`, `get_lesson_content`, `get_my_progress`, `list_my_programs` (MCP only)
-- **Learn & Track** (MCP): `submit_quiz_attempt`, `mark_lesson_completed`, `save_lesson_note`
-- **Authoring** (MCP, requires `creator`/`super_admin` or course `owner`/`editor`): `create_course`, `upsert_module`, `upsert_lesson`, `upsert_quiz`, `upsert_program`, `add_course_to_program` (program manager and course `owner`)
+- **Key resolution & BYOK:** `user_ai_configs` → `instance_settings` → MCP-only; AES-GCM encryption (`ENCRYPTION_SECRET`); `openai`, `anthropic`, `gemini`, `openrouter`, custom `base_url` / OpenCode Go; live model discovery.
+- **In-app AI tutor pipeline:** context engine (`<lesson_reference>`, ≤6,000 chars), server-verified passage focus (`Learnia-Tutor-Focus`), activity modes (`chat`, `practice`, `assess`, `review`), original examples, `<account_name>`, conversational onboarding, and adaptive review.
+- **Tutor memory & continuity:** opt-in `save_learner_memory`, sensitive/trivial write filters, `TutorMemoryOff` card, bounded relational retrieval (~0.25 ms), and rolling-summary threads ([tutor-continuity.md](tutor-continuity.md), [tutor-memory-retrieval.md](tutor-memory-retrieval.md)).
+- **Background course writing:** `CourseWriter` Cloudflare Workflow (write → review → quiz) in batches of 8 ([course-writing.md](course-writing.md)).
+- **External MCP server:** `/api/mcp` behind `@better-auth/mcp` OAuth 2.1 (RFC 9728 discovery, open PKCE DCR, `/login` + `/consent`) exposing all 15 RBAC-enforced tools.
+- **AI usage analytics:** `ai_usage_hourly` recorded via `waitUntil` across `tutor`, `author`, `summary`, and `course_writing`, exposed at `/api/ai/usage` and `/api/admin/ai-usage`.
 
 ## Capability-Driven Workspace UI
 
@@ -177,15 +160,17 @@ Instead of separate role-based dashboards, TanStack Start renders one unified wo
 }
 ```
 
-- **My Learning (`/`)** — default view for all users: "Continue learning", enrolled courses with progress, and MCP/API setup.
-- **Courses (`/courses`)** — study and manage.
+- **My Learning (`/`)** — default view for all users: "Continue learning", study rhythm, enrolled courses with progress, quizzes to review, and MCP setup.
+- **Courses (`/courses`)** — study and manage programs and standalone courses.
 - **New course (`/courses/new`)** — needs `canCreateCourses`.
-- **Course editing** — `/courses/:id/edit`, `/courses/:id/people`, and `edit` under each lesson and quiz, for owners, editors and super admins.
-- **Program editing (`/programs/:id/edit`)** — for its creator and super admins.
-- **Old `/studio/*` URLs** redirect to the pages above. `features/studio` holds these editors.
-- **Admin (`/admin/*`)** — visible only when `canManageInstance` (`super_admin`). Guarded by route `beforeLoad`.
-- **Course View (`/courses/:courseId`)** — unified lesson/quiz reader; exposes the **Edit** and **People** tabs for `owner`/`editor` and **Invite** action when permitted.
+- **Import (`/courses/import`)** — needs `canCreateCourses`; previews and installs a `*.learnia.json` file. The browser reads the same file with `parsePackage` from `@learnia/domain` to draw it and to list other sites; the API validates it again.
+- **Course & Program editing** — `/courses/:id/edit`, `/courses/:id/people`, lesson/quiz editors, and `/programs/:id/edit` (old `/studio/*` URLs redirect here; `features/studio` holds these editors).
+- **Admin (`/admin/*`)** — instance settings, users, global invites, and AI analytics (`/admin/analytics`), visible only when `canManageInstance` (`super_admin`). Guarded by route `beforeLoad`.
+- **Settings (`/settings`)** — profile, language, personal AI config (BYOK), MCP connections, and personal AI usage.
+- **Course View (`/courses/:courseId`)** — unified lesson/quiz reader; exposes **Edit** and **People** tabs for `owner`/`editor` and **Invite** when permitted.
 - **Security rule**: frontend hides UI for UX; Hono middleware and domain use cases enforce every permission check.
+
+See [screens.md](screens.md) for the complete screen-by-screen UI specification.
 
 ## Monorepo Layout
 
@@ -193,28 +178,39 @@ Clean package boundaries that compile and deploy as **one Cloudflare Worker**, o
 
 ```text
 apps/
-  web/          # TanStack Start app (Cloudflare Worker entrypoint, mounts Hono on /api/*)
+  web/          # TanStack Start app (Cloudflare Worker entrypoint, mounts Hono on /api/*, exports CourseWriter)
     src/
       routes/   # Thin TanStack Router definitions & beforeLoad guards
-      features/ # UI vertical slices (auth/, courses/, learning/, studio/, admin/)
-      shared/   # Auth client, layout, base UI components
-  api/          # Hono app (@learnia/api: REST + OpenAPI/Scalar + Better Auth + MCP server)
+      features/ # UI vertical slices (admin/, ai-usage/, auth/, learning/, settings/, studio/)
+      shared/   # API client, auth client, i18n, layout, base UI components
+  api/          # Hono app (@learnia/api: REST + OpenAPI/Scalar + Better Auth + AI + Memory + MCP)
     src/
       index.ts  # Composes module routers under /api
       shared/   # Cross-cutting API plumbing (error handler, OpenAPI factory, crypto, types)
-      modules/  # Feature slices (system/, auth/, admin/, invites/, courses/, programs/, learning/, ai/, mcp/)
+      modules/  # Feature slices (admin/, ai/, auth/, course-packages/, courses/, invites/, learning/, mcp/, memory/, programs/, system/)
 packages/
-  domain/       # Shared types, Zod schemas, RBAC capabilities, ErrorCode & DomainError
+  domain/       # Shared types, Zod schemas, RBAC capabilities, lesson projection, memory/practice/adapt rules, ErrorCode & DomainError
   i18n/         # Paraglide JS (@learnia/i18n): en/es catalogs + type-safe ErrorCode translator
-  db/           # Drizzle ORM schema & Cloudflare D1 migrations
+  db/           # Drizzle ORM schema & Cloudflare D1 migrations (0000-0015)
   ui/           # Shared React UI components
+examples/       # Licensed `*.learnia.json` files to import, with their SHA-256 digests (validated by the tests)
 docs/
-  architecture.md
+  architecture.md            # Core system foundations, RBAC, and D1 schema
+  ai-and-mcp.md              # AI/BYOK, Tutor, Memory, MCP OAuth 2.1, and Analytics deep dive
+  screens.md                 # Screen-by-screen UI specification
+  course-writing.md          # Background AI course writing Workflow & CPU measurements
+  tutor-continuity.md        # Lesson threads, rolling summaries, and memory toggles
+  tutor-memory-retrieval.md  # Memory retrieval rules, write filters, and FTS5 benchmark
+  odd-workflow.md            # Contributor ODD protocol and high-risk checklist
+  lesson-tutor-plan.md       # Historical design proposal (Phases 1-4 implemented)
+  tutor-context-engine.md    # Phase 1 context engine design reference (implemented)
+  tutor-reader-experience.md # Phase 1 reader/tutor UX design reference (implemented)
+  v1-checklist.md            # Historical v1 readiness checklist
 ```
 
 ### Error & Internationalization Contract
 
 For authoring error codes and translations, follow the [errors and i18n standards](../CODING_STANDARDS.md#errors--internationalization).
 
-- **Uniform API error envelope**: `{ error: { code, params?, message } }` where `message` is resolved via `@learnia/i18n` using `Accept-Language` (fallback `en`) for Scalar, logs, and MCP clients, while the Web UI translates `code + params` using the active Paraglide locale.
+- **Uniform API error envelope**: `{ error: { code, params?, message } }` where `message` is resolved via `@learnia/i18n` using `Accept-Language` (fallback `en`) for Scalar, logs, and MCP clients, while the Web UI translates `code` and `params` using the active Paraglide locale.
 - **Compile-time coverage**: `@learnia/i18n` maps `Record<ErrorCode, ...>` directly to Paraglide compiled message functions so missing translations fail TypeScript checks.

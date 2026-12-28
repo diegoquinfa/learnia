@@ -4,11 +4,11 @@ TanStack Start app and Worker entrypoint. Visual rules: `DESIGN.md`. Structure: 
 
 ```text
 src/routes/     Thin: path, beforeLoad, loader, one feature component
-src/features/   UI vertical slices (auth/, learning/, studio/, admin/, settings/)
+src/features/   UI vertical slices (admin/, ai-usage/, auth/, learning/, settings/, studio/)
 src/shared/     api/ auth/ i18n/ layout/ lib/ ui/
 ```
 
-Every destination already has a route that renders `PlaceholderPage`. Replace its `component` with one from `src/features/<name>`.
+See [`docs/screens.md`](../../docs/screens.md) for what each route renders.
 
 ## Data
 

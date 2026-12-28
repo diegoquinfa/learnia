@@ -1,4 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
+import type { Attribution } from '#/features/learning/api/courses.queries'
 import { api } from '#/shared/api/client'
 import type { CoverColor } from '#/shared/ui/course-cover'
 import { studioKeys } from './studio.keys'
@@ -17,7 +18,13 @@ export type ProgramCourse = {
   position: number
 }
 
-export type ProgramDetail = Program & { courses: ProgramCourse[] }
+export type ProgramDetail = Program & {
+  courses: ProgramCourse[]
+  attribution: Attribution | null
+  canExport: boolean
+  /** AI drafts that an export leaves out. */
+  drafts: number
+}
 
 export type ProgramMember = { userId: string; name: string; email: string }
 

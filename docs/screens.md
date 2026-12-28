@@ -16,7 +16,7 @@ What each route holds, built with the tokens, type scale and layout rules of [DE
 - Each program heading shows its description, up to three lines.
 - Under each program heading, the current course is a cover (7 of 12) and the others are bands beside it. A few bands stretch to the cover's height; many stay compact while the cover sticks.
 - The current course is the latest in progress, else the first with something left. A group with nothing left shows only bands, `✓` in place of the number.
-- Authors manage here: "New program", "Manage" beside the program label, a pencil on each course they can edit. Super admins also get "Other courses".
+- Authors manage here: "Import", "New program", "Manage" beside the program label, a pencil on each course they can edit. Super admins also get "Other courses".
 - Below `md` the cover drops its description and the bands stack under it.
 - Standalone courses close the page the same way, without numbers.
 
@@ -24,6 +24,7 @@ What each route holds, built with the tokens, type scale and layout rules of [DE
 
 - **Poster** (5 of 12, sticky, as tall as the screen): the course plate as a **map**. Role and title on top, the whole relief in the middle, then the next step in `type-heading-sm`, Continue and the progress. Pointing at a ring names its lesson and lights the matching row; clicking opens it. Below `lg` it becomes a banner (edge to edge below `md`) and the rings stop taking the pointer.
 - **Path** (7 of 12): a heading row ("Outline" with Invite and Leave), the description, then every module on one continuous 1px line that turns `ink` as steps are done. Lessons are dots numbered `1.1`, each quiz branches off its lesson to a diamond in the number's place; done ones are filled `ink`, the next one `signal`. The path replaces hairline rows here.
+- An imported course shows its credit, license and website in one `text-sm` line under the path, here and in the editor. They are what the file says, never a verified author.
 - A quiz row shows how many questions it has; once taken, the score of its latest attempt with one square per point, `correct` when perfect and `ink` when there is something to review. A done lesson shows `✓`; the current row sits on `surface` with "Up next →" in `signal`. Pointing at or focusing a lesson lights its ring on the map; a quiz row answers on its own, because it has no ring.
 - The rings are a pointer shortcut; the path holds the real links for keyboard and screen readers.
 - Whoever can edit the course gets three `label-mono` tabs above the path, each its own route: Course, Edit and People. They share the page's grid, so the poster and the path stay in place.
@@ -33,7 +34,7 @@ What each route holds, built with the tokens, type scale and layout rules of [DE
 - **Poster:** the same plate with its fields open. The title keeps `type-heading` over a 1px line and wraps (Enter saves), and picking a cover color repaints the whole poster before saving. Leaving with unsaved changes asks first.
 - **Path:** the learner's line and stops without progress. "Add lesson" and "Add module" are the next free stops of the line. Up and down arrows stay visible from `sm`; rename and delete live in a `⋯` menu, which on phones also moves. Order, names and deletions save at once.
 - **Write the lessons with AI** sits above the path while there are empty lessons or drafts, with in-app AI: the brief (editable), then "Write N lessons", which first says how many AI requests it takes and who pays. While it writes, the block shows `done / total` and Stop, and each row its status in `label-mono`; a finished draft is marked in `signal`. "Publish N drafts" asks first and skips lessons that already have a text.
-- Deleting the course closes the page, for owners and super admins.
+- **Export course** and deleting it close the page, for owners and super admins. The export dialog says first that the file holds every quiz answer and how many AI drafts stay out (a program with courses of other authors explains why it cannot be exported); the AI notes are opt-in, and credit, license, version and website are optional (an imported course keeps its own unless the author writes others). After the download, the same dialog lists lessons without text, other sites and links that only work in this instance.
 
 ## People (`/courses/:courseId/people`)
 
@@ -65,11 +66,19 @@ What each route holds, built with the tokens, type scale and layout rules of [DE
 - With AI available and no content yet, a brief (topic, goal, level and size) sits above the path. The outline appears on the line as it is written, one block per lesson on the poster, and lands in the same form: nothing is saved until "Create course". A title the author wrote is kept.
 - Drafted lessons show their objective under the title. "Change the outline with AI" takes an instruction and keeps the rest as it was; "Undo AI changes" returns to the previous outline until the new one is edited.
 
+## Import (`/courses/import`)
+
+- Starts with one button to choose a `.learnia.json` file. An error stays beside it, and nothing is installed before the author confirms.
+- **Poster:** the course on its color, one ring per lesson, or the program as the pile of its courses. Below, how much it holds, then "Install course" and "Choose another file". Content the author already installed says so, links to it, and the button becomes "Install another copy".
+- **Path:** the description, then what may surprise whoever installs it as hairline rows (lessons without text, AI notes, the sites its images and links point to, links that only work in the original instance), then the course path without links. A program lists its courses, each unfolding its own path. The credits close the page.
+- The preview shows the names of other sites and never loads anything from them.
+- Installing opens the new course, or the program editor.
+
 ## Program editor (`/programs/:programId/edit`)
 
 - The course editor one level up: a poster beside a path, made of courses instead of lessons.
 - **Poster:** title and description typed in place around the pile of its courses, one slice of each course's relief and color in study order. The slices slide to their new place when the order changes, and pointing at a course lights its slice.
-- **Path:** numbered courses with arrows and a `⋯` menu (on phones it also moves). The last stop adds a standalone course. Below: members, invites and delete.
+- **Path:** numbered courses with arrows and a `⋯` menu (on phones it also moves). The last stop adds a standalone course. Below: members, invites, export (the course dialog) and delete.
 
 ## Quiz editor (`/courses/:courseId/lessons/:lessonId/quiz/edit`)
 

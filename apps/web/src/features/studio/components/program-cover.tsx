@@ -90,7 +90,7 @@ export function ProgramCover({
 }
 
 type PileProps = {
-  courses: ProgramCourse[]
+  courses: Array<Pick<ProgramCourse, 'id' | 'coverColor'>>
   /** Course under the pointer or focus, here or in the list. */
   pointed: string | null
   onPoint: (courseId: string | null) => void
@@ -99,7 +99,7 @@ type PileProps = {
 const relief = (ring: Ring): Ring[] => Array.from({ length: 9 }, () => ring)
 
 /** One slice of each course's relief, stacked in study order like the spines of a pile of books. */
-function CoursePile({ courses, pointed, onPoint }: PileProps) {
+export function CoursePile({ courses, pointed, onPoint }: PileProps) {
   if (courses.length === 0) return <div className="flex-1" />
   const share = 100 / courses.length
   return (

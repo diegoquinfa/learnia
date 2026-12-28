@@ -5,6 +5,7 @@ import { aiConfigRoutes } from './modules/ai/presentation/ai-config.routes'
 import { aiUsageRoutes } from './modules/ai/presentation/ai-usage.routes'
 import { courseWritingRoutes } from './modules/ai/presentation/course-writing.routes'
 import { authRoutes } from './modules/auth/presentation/auth.routes'
+import { coursePackageRoutes } from './modules/course-packages/presentation/course-package.routes'
 import { courseContentRoutes } from './modules/courses/presentation/course-content.routes'
 import { courseMembersRoutes } from './modules/courses/presentation/course-members.routes'
 import { courseRoutes } from './modules/courses/presentation/course.routes'
@@ -32,6 +33,7 @@ export const api = createOpenApiApp()
   .route('/', courseMembersRoutes)
   .route('/', courseContentRoutes)
   .route('/', programRoutes)
+  .route('/', coursePackageRoutes)
   .route('/', learningRoutes)
   .route('/', practiceRoutes)
   .route('/', adaptRoutes)

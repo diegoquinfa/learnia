@@ -114,6 +114,7 @@ Absolute timings depend on the machine; the gap between the two approaches is th
 
 ## Limits
 
-- Lexical only: no stemming (`verb` ≠ `verbs`), no synonyms, no vector store, no model-written memory.
+- Lexical only: no stemming (`verb` ≠ `verbs`), no synonyms, no vector store.
+- Model-initiated writes go strictly through `save_learner_memory` (learner scope only), gated by `memoryEnabled`, `automaticCaptureEnabled`, and `evaluateMemoryCandidate` — the model never writes directly to D1 or course-scoped memory.
 - Folding merges `ñ` with `n` (`año` = `ano`). This is acceptable for recall, not for display.
 - Not measured against Cloudflare D1. Re-run the benchmark there before changing the storage strategy.

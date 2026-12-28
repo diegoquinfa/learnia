@@ -1,5 +1,13 @@
 import { z } from '@hono/zod-openapi'
-import { courseCoverColorSchema, courseRoleSchema, MAX_BRIEF, MAX_OBJECTIVE } from '@learnia/domain'
+import {
+  courseCoverColorSchema,
+  courseRoleSchema,
+  MAX_BRIEF,
+  MAX_OBJECTIVE,
+  MAX_QUIZ_QUESTIONS,
+  quizQuestionSchema,
+} from '@learnia/domain'
+import { attributionSchema } from '../../course-packages/presentation/course-package.schemas'
 
 export const courseIdParamSchema = z.object({
   courseId: z.string().min(1),
@@ -106,6 +114,8 @@ export const courseOutlineResponseSchema = z
     myRole: courseRoleSchema.nullable(),
     canInvite: z.boolean(),
     viaProgram: z.boolean(),
+    /** Null unless the course was imported with credits. */
+    attribution: attributionSchema,
     /** Editors only. */
     brief: z.string().optional(),
     modules: z.array(moduleOutlineItemSchema),
@@ -154,22 +164,10 @@ export const updateLessonBodySchema = z
   })
   .openapi('UpdateLessonInput')
 
-export const quizQuestionInputSchema = z
-  .object({
-    prompt: z.string().trim().min(1),
-    options: z.array(z.string().trim().min(1)).min(2).max(6),
-    correctIndex: z.number().int().min(0),
-    explanation: z.string().optional(),
-  })
-  .refine((q) => q.correctIndex < q.options.length, {
-    message: 'correctIndex must reference an existing option',
-    path: ['correctIndex'],
-  })
-
 export const upsertQuizBodySchema = z
   .object({
     title: z.string().trim().min(1).max(200),
-    questions: z.array(quizQuestionInputSchema).min(1).max(50),
+    questions: z.array(quizQuestionSchema).min(1).max(MAX_QUIZ_QUESTIONS),
   })
   .openapi('UpsertQuizInput')
 

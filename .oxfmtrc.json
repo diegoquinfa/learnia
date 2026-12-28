@@ -5,6 +5,7 @@
   "trailingComma": "all",
   "ignorePatterns": [
     ".agents/**",
+    "examples/*.json",
     ".claude/**",
     "**/dist/**",
     "**/.cloudflare/**",

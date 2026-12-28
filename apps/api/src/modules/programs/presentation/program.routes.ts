@@ -1,12 +1,10 @@
 import { createRoute } from '@hono/zod-openapi'
+import type { D1Binding } from '@learnia/db'
 import { DomainError, ERROR_CODES } from '@learnia/domain'
-import {
-  apiErrorSchema,
-  createOpenApiApp,
-  jsonContent,
-} from '../../../shared/openapi'
+import { apiErrorSchema, createOpenApiApp, jsonContent } from '../../../shared/openapi'
 import { requireAuth } from '../../auth/presentation/auth.middleware'
-import { assertCanCreateCourse } from '../../courses/domain/course.policy'
+import { findAttribution } from '../../course-packages/infrastructure/package-metadata'
+import { assertCanCreateCourse, canExportCourse } from '../../courses/domain/course.policy'
 import { deletedResponseSchema } from '../../courses/presentation/course.schemas'
 import { setProgramCourses } from '../application/set-program-courses'
 import {
@@ -46,6 +44,7 @@ function serializeProgram(program: ProgramRow, actor: ProgramActor) {
 }
 
 async function loadProgramDetail(
+  db: D1Binding,
   repo: ProgramRepository,
   actor: ProgramActor,
   programId: string,
@@ -64,7 +63,23 @@ async function loadProgramDetail(
   ) {
     throw new DomainError(ERROR_CODES.PROGRAM_FORBIDDEN, 403)
   }
-  return { ...serializeProgram(program, actor), courses }
+  const roles = canManageProgram(actor, program)
+    ? await repo.findCoursesWithDirectRole(
+        courses.map((course) => course.id),
+        actor.id,
+      )
+    : null
+  const canExport =
+    roles?.every(({ role }) =>
+      canExportCourse({ actorRole: actor.instanceRole, directCourseRole: role }),
+    ) ?? false
+  return {
+    ...serializeProgram(program, actor),
+    canExport,
+    drafts: canExport ? await repo.countReadyDrafts(programId) : 0,
+    attribution: await findAttribution(db, 'program', programId),
+    courses,
+  }
 }
 
 const authErrors = {
@@ -203,7 +218,7 @@ export const programRoutes = createOpenApiApp()
 
     const { programId } = c.req.valid('param')
     const repo = createProgramRepository(c.env.DB)
-    return c.json(await loadProgramDetail(repo, actor, programId), 200)
+    return c.json(await loadProgramDetail(c.env.DB, repo, actor, programId), 200)
   })
   .openapi(updateProgramRoute, async (c) => {
     const actor = c.get('authUser')
@@ -233,7 +248,7 @@ export const programRoutes = createOpenApiApp()
     const { programId } = c.req.valid('param')
     const repo = createProgramRepository(c.env.DB)
     await setProgramCourses(repo, actor, programId, c.req.valid('json').courseIds)
-    return c.json(await loadProgramDetail(repo, actor, programId), 200)
+    return c.json(await loadProgramDetail(c.env.DB, repo, actor, programId), 200)
   })
   .openapi(listProgramMembersRoute, async (c) => {
     const actor = c.get('authUser')

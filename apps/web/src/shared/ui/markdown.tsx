@@ -6,6 +6,7 @@ import { decodeNamedCharacterReference } from 'decode-named-character-reference'
 import type { ComponentProps } from 'react'
 import { highlightCode } from '#/shared/lib/highlighter'
 import { cn } from '#/shared/lib/utils'
+import { externalHost, MarkdownImage } from './markdown-image'
 
 const ENTITY = /&(#[xX][\da-fA-F]{1,6}|#\d{1,7}|[\da-zA-Z]+);/g
 const decodeEntity = (match: string, name: string) => {
@@ -18,8 +19,23 @@ const decodeEntity = (match: string, name: string) => {
 const decodeUrl = (url: string) => url.replace(/&amp;/g, '&')
 const decode = (value: string) => value.replace(ENTITY, decodeEntity)
 
-const decodeText = (nodes: InlineNode[]): InlineNode[] =>
+/** Swaps the external images of a link for their text, and collects them in `images`. */
+const takeImages = (nodes: InlineNode[], images: InlineNode[], untitled: string): InlineNode[] =>
   nodes.map((node) => {
+    if (node.type === 'image' && externalHost(node.src)) {
+      images.push(node)
+      return { type: 'text', value: node.alt || untitled }
+    }
+    return 'children' in node
+      ? ({
+          ...node,
+          children: takeImages(node.children as InlineNode[], images, untitled),
+        } as InlineNode)
+      : node
+  })
+
+const decodeText = (nodes: InlineNode[]): InlineNode[] =>
+  nodes.flatMap((node) => {
     if (node.type === 'text') return { ...node, value: decode(node.value) }
     if (node.type === 'image')
       return {
@@ -28,13 +44,18 @@ const decodeText = (nodes: InlineNode[]): InlineNode[] =>
         alt: decode(node.alt),
         ...(node.title && { title: decode(node.title) }),
       }
-    if (node.type === 'link')
-      return {
-        ...node,
-        href: decodeUrl(node.href),
-        ...(node.title && { title: decode(node.title) }),
-        children: decodeText(node.children),
-      }
+    if (node.type === 'link') {
+      const href = decodeUrl(node.href)
+      // The button that loads an image cannot sit inside a link, so it follows it.
+      const images: InlineNode[] = []
+      // A link that is only an image without a description is named by its address.
+      const untitled = node.children.length === 1 ? href : ''
+      const children = takeImages(decodeText(node.children), images, untitled)
+      return [
+        { ...node, href, ...(node.title && { title: decode(node.title) }), children },
+        ...images.flatMap((image): InlineNode[] => [{ type: 'text', value: ' ' }, image]),
+      ]
+    }
     return 'children' in node
       ? ({ ...node, children: decodeText(node.children as InlineNode[]) } as InlineNode)
       : node
@@ -45,6 +66,8 @@ const entities: MarkdownExtension = { name: 'entities', transformInline: decodeT
 
 // Only the syntax the product needs: the core profile, entities and bare http(s) links.
 const EXTENSIONS = [entities, autolinksExtension()]
+/** How a lesson is read, for whoever needs its structure and not its page. */
+export const READER_OPTIONS = { extensions: EXTENSIONS, headingIds: false, frontmatter: false }
 const STREAMING = [...EXTENSIONS, streamingMarkdownExtension()]
 
 const components: MarkdownComponents = {
@@ -60,7 +83,7 @@ const components: MarkdownComponents = {
       <>{children}</>
     ),
   img: ({ src, alt, title }: ComponentProps<'img'>) =>
-    src ? <img src={src} alt={alt ?? ''} title={title} loading="lazy" /> : <>{alt}</>,
+    src ? <MarkdownImage src={src} alt={alt} title={title} /> : <>{alt}</>,
   table: ({ children }: ComponentProps<'table'>) => (
     // Wide tables scroll on their own, by keyboard too, instead of widening the page.
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
@@ -73,7 +96,7 @@ const components: MarkdownComponents = {
   pre: (props: ComponentProps<'pre'>) => <pre {...props} tabIndex={0} />,
 }
 
-/** Lesson and AI text. Raw HTML is shown as text and executable URLs are dropped. */
+/** Lesson and AI text. Raw HTML is shown as text, executable URLs are dropped and external images wait. */
 export function Markdown({
   children,
   streaming = false,
@@ -93,10 +116,9 @@ export function Markdown({
     >
       <Document
         components={components}
+        {...READER_OPTIONS}
         extensions={streaming ? STREAMING : EXTENSIONS}
         highlighter={highlightCode}
-        headingIds={false}
-        frontmatter={false}
       >
         {children}
       </Document>

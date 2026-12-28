@@ -1,4 +1,4 @@
-import type { CourseCoverColor, CourseRole } from '@learnia/domain'
+import type { CourseCoverColor, CourseRole, PackageMetadata } from '@learnia/domain'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { api } from '#/shared/api/client'
 import type { Step } from '../lib/outline'
@@ -54,6 +54,9 @@ export type CourseModule = {
   }>
 }
 
+/** What the file of an imported course or program says about its origin; nobody verified it. */
+export type Attribution = Pick<PackageMetadata, 'credit' | 'license' | 'release' | 'homepage'>
+
 export type CourseOutline = {
   course: {
     id: string
@@ -65,6 +68,7 @@ export type CourseOutline = {
   myRole: CourseRole | null
   canInvite: boolean
   viaProgram: boolean
+  attribution: Attribution | null
   /** What the author told the AI about the course. Only sent to owners and editors. */
   brief?: string
   modules: CourseModule[]
