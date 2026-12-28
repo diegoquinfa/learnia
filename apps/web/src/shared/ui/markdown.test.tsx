@@ -81,14 +81,18 @@ it('ignores fence metadata long enough to multiply the markup', () => {
   expect(fence(`js {${marks}}`, 'a\n'.repeat(1000)).length).toBeLessThan(100_000)
 })
 
-it.each(['https://a.com/i.png', 'http://a.com/i.png', '//a.com/i.png', '/\\\\a.com/i.png'])(
-  'asks before it loads %s',
-  (src) => {
-    const html = render(`![Map](${src})`)
-    expect(html).not.toContain('<img')
-    expect(html).toContain('aria-label="Map - Load image from a.com"')
-  },
-)
+it.each([
+  'https://a.com/i.png',
+  'http://a.com/i.png',
+  '//a.com/i.png',
+  'https:a.com/i.png',
+  'http:/a.com/i.png',
+  '/\\\\a.com/i.png',
+])('asks before it loads %s', (src) => {
+  const html = render(`![Map](${src})`)
+  expect(html).not.toContain('<img')
+  expect(html).toContain('aria-label="Map - Load image from a.com"')
+})
 
 it('shows the images of this site at once', () => {
   expect(render('![Map](/i.png)')).toContain('<img src="/i.png" alt="Map"')

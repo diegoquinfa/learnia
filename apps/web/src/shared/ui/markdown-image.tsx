@@ -3,14 +3,15 @@ import { useState } from 'react'
 import { cn } from '#/shared/lib/utils'
 import { buttonVariants } from './button'
 
-const OWN = 'https://own.invalid'
+// `https:host` is relative on an https page and another site on an http one: try both.
+const OWN = ['https://own.invalid', 'http://own.invalid']
 
-/** The other site an image would be fetched from; empty for an image of this one. */
+/** The other site an image could be fetched from; empty for an image of this one. */
 export function externalHost(src: string) {
   try {
     // Parsed as the browser does: `//host` and `/\host` also leave this site.
-    const url = new URL(src, OWN)
-    return url.origin === OWN ? '' : url.host
+    const urls = OWN.map((own) => new URL(src, own))
+    return urls.find(({ host }) => host !== 'own.invalid')?.host ?? ''
   } catch {
     return ''
   }
