@@ -18,23 +18,30 @@ function collect(root: unknown) {
   return { images, links }
 }
 
-/** `[label]: address`, too long for a real one. */
-const LONG_REFERENCE = /^( {0,3}\[[^\]\n]+\]:[ \t]*)(\S.{2000,})$/gm
+/** `[label]: address`, as the parser reads it, when it is too long for a real one. Not a footnote. */
+const LONG_REFERENCE = /^( {0,3}\[(?!\^)[^\]\n]+\]:[ \t]*)(\S.{2000,})$/
 
 /** The images and links of a lesson, as the reader would show them. */
 function addressesOf(markdown: string) {
   // The parser cleans a referenced address again for every use, which can take many seconds with a very
-  // long one: a short name stands for it meanwhile.
+  // long one: a short name, which no file can guess, stands for it meanwhile.
+  const names = `https://${crypto.randomUUID()}.invalid/`
   const addresses = new Map<string, string>()
-  const short = markdown.replace(LONG_REFERENCE, (line: string, label: string, rest: string) => {
-    const alone = parseMarkdown(`[x][r]\n\n[r]: ${rest}`, READER_OPTIONS)
-    // Not an address after all: the line stayed as a paragraph of its own.
-    if (alone.children.length > 1) return line
-    const name = `https://${addresses.size}.reference.invalid/`
-    addresses.set(name, collect(alone).links[0] ?? '')
-    return label + name
-  })
-  const { images, links } = collect(parseMarkdown(short, READER_OPTIONS))
+  const lines = markdown
+    .replace(/^\uFEFF/, '')
+    .split(/\r\n?|\n/)
+    .map((line) => {
+      const [, label, rest] = LONG_REFERENCE.exec(line) ?? []
+      if (!label) return line
+      const alone = parseMarkdown(`[x][r]\n\n[r]: ${rest}`, READER_OPTIONS)
+      // Not an address after all: the line stayed as a paragraph of its own.
+      if (alone.children.length > 1) return line
+      const name = names + addresses.size
+      addresses.set(name, collect(alone).links[0] ?? '')
+      return label + name
+    })
+  // The first line is blank so that the parser does not drop a second byte order mark.
+  const { images, links } = collect(parseMarkdown(['', ...lines].join('\n'), READER_OPTIONS))
   const restore = (address: string) => addresses.get(address) ?? address
   return { images: images.map(restore), links: links.map(restore) }
 }

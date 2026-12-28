@@ -86,3 +86,24 @@ it('keeps a long line that only looks like a reference', () => {
   const line = `[r]: see [this](https://a.example/x) and ${'more words '.repeat(300)}`
   expect(inspectPackage(course(line)).linkHosts).toEqual(['a.example'])
 })
+
+it('does not freeze when the file starts with a byte order mark', () => {
+  const text = `\uFEFF[r]: https://long.example/${'a'.repeat(250_000)}\n\n${'[x][r] '.repeat(35_000)}`
+  expect(inspectPackage(course(text)).linkHosts).toEqual(['long.example'])
+}, 3_000)
+
+it('reads long footnotes', () => {
+  const tail = 'a'.repeat(4100)
+  const notes = inspectPackage(
+    course(
+      `note[^f]\n\n[^f]: ![x](https://img.example/${tail})`,
+      `note[^f]\n\n[^f]: [x](/here?${tail})`,
+    ),
+  )
+  expect(notes).toMatchObject({ imageHosts: ['img.example'], localLinks: 1 })
+})
+
+it('never takes an address of the file for one of its own', () => {
+  const text = `[go](https://0.reference.invalid/)\n\n[r]: https://actual.example/${'a'.repeat(4100)}`
+  expect(inspectPackage(course(text)).linkHosts).toEqual(['0.reference.invalid'])
+})
