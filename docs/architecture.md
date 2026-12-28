@@ -117,7 +117,7 @@ A single `invites` table handles instance onboarding, course sharing, and progra
 
 ## Domain Model (Cloudflare D1)
 
-Course content (shared template) is strictly separated from per-user learning state, memory, and analytics so multiple learners can study the same course independently. Migrations `0000`–`0014` live in `packages/db/migrations/`.
+Course content (shared template) is strictly separated from per-user learning state, memory, and analytics so multiple learners can study the same course independently. Migrations `0000`–`0015` live in `packages/db/migrations/`.
 
 | Group | Core Tables | Notes |
 |-------|-------------|-------|
@@ -163,6 +163,7 @@ Instead of separate role-based dashboards, TanStack Start renders one unified wo
 - **My Learning (`/`)** — default view for all users: "Continue learning", study rhythm, enrolled courses with progress, quizzes to review, and MCP setup.
 - **Courses (`/courses`)** — study and manage programs and standalone courses.
 - **New course (`/courses/new`)** — needs `canCreateCourses`.
+- **Import (`/courses/import`)** — needs `canCreateCourses`; previews and installs a `*.learnia.json` file. The browser reads the same file with `parsePackage` from `@learnia/domain` to draw it and to list other sites; the API validates it again.
 - **Course & Program editing** — `/courses/:id/edit`, `/courses/:id/people`, lesson/quiz editors, and `/programs/:id/edit` (old `/studio/*` URLs redirect here; `features/studio` holds these editors).
 - **Admin (`/admin/*`)** — instance settings, users, global invites, and AI analytics (`/admin/analytics`), visible only when `canManageInstance` (`super_admin`). Guarded by route `beforeLoad`.
 - **Settings (`/settings`)** — profile, language, personal AI config (BYOK), MCP connections, and personal AI usage.
@@ -190,8 +191,9 @@ apps/
 packages/
   domain/       # Shared types, Zod schemas, RBAC capabilities, lesson projection, memory/practice/adapt rules, ErrorCode & DomainError
   i18n/         # Paraglide JS (@learnia/i18n): en/es catalogs + type-safe ErrorCode translator
-  db/           # Drizzle ORM schema & Cloudflare D1 migrations (0000-0014)
+  db/           # Drizzle ORM schema & Cloudflare D1 migrations (0000-0015)
   ui/           # Shared React UI components
+examples/       # Licensed `*.learnia.json` files to import, with their SHA-256 digests (validated by the tests)
 docs/
   architecture.md            # Core system foundations, RBAC, and D1 schema
   ai-and-mcp.md              # AI/BYOK, Tutor, Memory, MCP OAuth 2.1, and Analytics deep dive

@@ -18,29 +18,35 @@ type Props = {
   id: string
   /** Of an imported course or program: kept in the file unless the author writes others. */
   attribution: Attribution | null
-  /** AI drafts waiting for review, when they are known. */
-  drafts?: number
+  /** AI drafts waiting for review. */
+  drafts: number
+  /** A program can hold courses of other authors. */
+  allowed?: boolean
   className?: string
 }
 
-export function ExportSection({ className, ...props }: Props) {
+export function ExportSection({ className, allowed = true, ...props }: Props) {
   const [open, setOpen] = useState(false)
   const title = props.kind === 'course' ? m.packages_export_course() : m.packages_export_program()
   return (
     <section className={cn('flex flex-col items-start gap-4 border-t border-line pt-8', className)}>
       <h2 className="type-heading-sm">{title}</h2>
       <p className="max-w-prose text-sm text-muted-foreground">{m.packages_export_body()}</p>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>
-          <Button variant="outline">{title}</Button>
-        </DialogTrigger>
-        <DialogContent
-          title={title}
-          description={<span className="text-ink">{m.packages_export_answers()}</span>}
-        >
-          <ExportForm {...props} />
-        </DialogContent>
-      </Dialog>
+      {allowed ? (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button variant="outline">{title}</Button>
+          </DialogTrigger>
+          <DialogContent
+            title={title}
+            description={<span className="text-ink">{m.packages_export_answers()}</span>}
+          >
+            <ExportForm {...props} />
+          </DialogContent>
+        </Dialog>
+      ) : (
+        <p className="text-sm text-soft">{m.packages_export_program_rule()}</p>
+      )}
     </section>
   )
 }
@@ -59,6 +65,8 @@ const exportSchema = z.object({
     }),
 })
 
+const kept = (value?: string) => (value ? m.packages_field_kept({ value }) : undefined)
+
 function save({ text, filename }: { text: string; filename: string }) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
   Object.assign(document.createElement('a'), { href: url, download: filename }).click()
@@ -66,7 +74,7 @@ function save({ text, filename }: { text: string; filename: string }) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-function ExportForm({ kind, id, attribution, drafts = 0 }: Omit<Props, 'className'>) {
+function ExportForm({ kind, id, attribution, drafts }: Omit<Props, 'className' | 'allowed'>) {
   const [error, setError] = useState<unknown>()
   const [saved, setSaved] = useState<{ filename: string; notes?: Notes }>()
   const form = useAppForm({
@@ -91,8 +99,6 @@ function ExportForm({ kind, id, attribution, drafts = 0 }: Omit<Props, 'classNam
       }
     },
   })
-  const kept = (value?: string) => (value ? m.packages_field_kept({ value }) : undefined)
-
   if (saved) {
     return (
       <>
@@ -124,7 +130,6 @@ function ExportForm({ kind, id, attribution, drafts = 0 }: Omit<Props, 'classNam
         {drafts > 0
           ? m.packages_export_drafts_count({ count: drafts })
           : m.packages_export_drafts()}
-        {kind === 'program' ? ` ${m.packages_export_program_rule()}` : null}
       </p>
       <form.AppField name="includeAiNotes">
         {(field) => (

@@ -12,6 +12,7 @@ Create structured courses (programs, modules, lessons, and quizzes), study indiv
 | Area | What Learnia Provides |
 | --- | --- |
 | **Courses & Programs** | Ordered `Program → Course → Module → Lesson → Quiz` structure with drag-and-drop block editing (Milkdown Crepe), atomic outline reordering, and cover themes. |
+| **Course Files** | Export courses and programs to `*.learnia.json` files and import them in any instance ([examples](./examples/README.md)). |
 | **Two-Level RBAC & Invites** | Instance roles (`super_admin`, `creator`, `learner`) + per-course roles (`owner`, `editor`, `student` with optional `can_invite`) and unified invite links for instances, courses, and programs. |
 | **In-App AI Tutor** | Context-aware lesson tutor with passage selection/focus, Socratic or Direct Q&A styles, 4 activity modes (`chat`, `practice`, `assess`, `review`), adaptive spaced review, original examples, and resumable rolling-summary threads. |
 | **Opt-In Tutor Memory** | Private per-learner memory (off by default) with proactive and explicit capture, sensitive-data filtering, bounded relational recall, undo history, and zero cross-user leakage. |

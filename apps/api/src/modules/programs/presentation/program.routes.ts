@@ -4,7 +4,7 @@ import { DomainError, ERROR_CODES } from '@learnia/domain'
 import { apiErrorSchema, createOpenApiApp, jsonContent } from '../../../shared/openapi'
 import { requireAuth } from '../../auth/presentation/auth.middleware'
 import { findAttribution } from '../../course-packages/infrastructure/package-metadata'
-import { assertCanCreateCourse } from '../../courses/domain/course.policy'
+import { assertCanCreateCourse, canExportCourse } from '../../courses/domain/course.policy'
 import { deletedResponseSchema } from '../../courses/presentation/course.schemas'
 import { setProgramCourses } from '../application/set-program-courses'
 import {
@@ -63,8 +63,20 @@ async function loadProgramDetail(
   ) {
     throw new DomainError(ERROR_CODES.PROGRAM_FORBIDDEN, 403)
   }
+  const roles = canManageProgram(actor, program)
+    ? await repo.findCoursesWithDirectRole(
+        courses.map((course) => course.id),
+        actor.id,
+      )
+    : null
+  const canExport =
+    roles?.every(({ role }) =>
+      canExportCourse({ actorRole: actor.instanceRole, directCourseRole: role }),
+    ) ?? false
   return {
     ...serializeProgram(program, actor),
+    canExport,
+    drafts: canExport ? await repo.countReadyDrafts(programId) : 0,
     attribution: await findAttribution(db, 'program', programId),
     courses,
   }

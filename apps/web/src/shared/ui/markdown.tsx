@@ -65,7 +65,9 @@ const decodeText = (nodes: InlineNode[]): InlineNode[] =>
 const entities: MarkdownExtension = { name: 'entities', transformInline: decodeText }
 
 // Only the syntax the product needs: the core profile, entities and bare http(s) links.
-export const EXTENSIONS = [entities, autolinksExtension()]
+const EXTENSIONS = [entities, autolinksExtension()]
+/** How a lesson is read, for whoever needs its structure and not its page. */
+export const READER_OPTIONS = { extensions: EXTENSIONS, headingIds: false, frontmatter: false }
 const STREAMING = [...EXTENSIONS, streamingMarkdownExtension()]
 
 const components: MarkdownComponents = {
@@ -114,10 +116,9 @@ export function Markdown({
     >
       <Document
         components={components}
+        {...READER_OPTIONS}
         extensions={streaming ? STREAMING : EXTENSIONS}
         highlighter={highlightCode}
-        headingIds={false}
-        frontmatter={false}
       >
         {children}
       </Document>
