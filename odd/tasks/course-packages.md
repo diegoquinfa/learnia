@@ -1,6 +1,6 @@
 # Course & Program Packages
 
-Objective: export and import courses and programs as one portable `*.learnia.json` file. Design: `docs/course-packages-plan.md`. | Branch: feat/course-packages | Delivery: ask-on-risk | Runner: `pnpm vitest run packages/domain`
+Objective: export and import courses and programs as one portable `*.learnia.json` file. Design: `docs/course-packages-plan.md`. | Branch: feat/course-packages | Delivery: ask-on-risk, stacked PRs to develop | Runner: `pnpm vitest run packages/domain`
 
 ## Specs
 
@@ -56,3 +56,4 @@ Objective: export and import courses and programs as one portable `*.learnia.jso
 - L23 (2026-12-28): T5 decisions: the examples are CC BY 4.0 with credit to Learnia (the repository has no license; the user can change it). `GET /courses/{id}` and `GET|PUT /programs/{id}` return `attribution`, and programs also `canExport` and `drafts`. Export and import were checked in Chromium at 1440 and 390 px on a separate database, with no request to other hosts.
 - L24 (2026-12-28): Astra 6.3 (medium) found six defects, all fixed: a preview freeze of 13 s, addresses that the reader shows and the preview missed, drafts not counted in programs, export offered to managers who cannot export, a relative credit link and a wrong count in an example. It rejected two versions of the first two fixes. The third one (ac9d968) was not rechecked by Astra: the author compared it with a direct parse of 60,000 random lessons (34,029 with addresses) and found no difference. `pnpm test` 837/837, types, lint and build. Native review not due (medium). The parser itself is still slow with thousands of references to one very long address, so such a lesson can freeze the reader for seconds; it predates this work.
 - L25 (2026-12-28): the four work units of the plan's Phase 1 are done. Nothing was pushed.
+- L26 (2026-12-28): "si", in answer to pushing the branch and preparing several chained PRs. Slices, without rewriting history: domain (34f059d..cfbfb93), persistence and API (c8e0b97..ae3c134), Markdown privacy (d99838e..36e9338), credits and export (5b2675d..89c1249), import, examples and fixes (b24e0c9..). All but the third are over 400 lines.
