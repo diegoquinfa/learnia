@@ -84,7 +84,13 @@ function EditPage({ programId }: { programId: string }) {
             <h2 className="type-heading">{m.common_invites()}</h2>
             <InvitesList target={{ programId }} />
           </section>
-          <ExportSection kind="program" id={programId} attribution={program.attribution} />
+          <ExportSection
+            kind="program"
+            id={programId}
+            attribution={program.attribution}
+            drafts={program.drafts}
+            allowed={program.canExport}
+          />
           <section className="flex flex-col items-start gap-4 border-t border-line pt-8">
             <h2 className="type-heading-sm">{m.programs_delete()}</h2>
             <p className="max-w-prose text-sm text-muted-foreground">{m.programs_delete_body()}</p>

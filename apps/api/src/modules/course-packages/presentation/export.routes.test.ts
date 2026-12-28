@@ -166,4 +166,33 @@ describe('POST /programs/{programId}/export', () => {
     expect((await exportFile(admin, path)).status).toBe(200)
     expect((await exportFile(admin, '/programs/missing')).status).toBe(404)
   })
+
+  it('tells beforehand who can export and which drafts stay out', async () => {
+    const { admin, creator, other, learner, install, get, send, exec } = await setup(
+      'other',
+      'learner',
+    )
+    const { programId, courseIds } = (await install(creator, programFile('A1', 'A2'))).body
+    const path = `/programs/${programId}`
+    const state = async (user: typeof admin) => {
+      const { body } = await get<{ canExport: boolean; drafts: number }>(user, path)
+      return [body.canExport, body.drafts]
+    }
+    expect(await state(creator)).toEqual([true, 0])
+    // Every lesson of the program gets a draft; the ones still being written do not count.
+    await exec(
+      `INSERT INTO lesson_drafts (lesson_id, run_id, status, updated_at) SELECT id, 'r', CASE title WHEN 'Flour' THEN 'ready' ELSE 'writing' END, 0 FROM lessons`,
+    )
+    expect(await state(creator)).toEqual([true, 2])
+
+    await exec(
+      `INSERT INTO program_members (program_id, user_id, joined_at) VALUES ('${programId}', '${learner.id}', 0)`,
+    )
+    expect(await state(learner)).toEqual([false, 0])
+
+    const foreign = (await install(other, courseFile())).body.courseId
+    await send(admin, 'PUT', `${path}/courses`, { courseIds: [...courseIds, foreign] })
+    expect(await state(creator)).toEqual([false, 0])
+    expect(await state(admin)).toEqual([true, 2])
+  })
 })

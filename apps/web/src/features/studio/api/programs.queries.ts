@@ -21,6 +21,9 @@ export type ProgramCourse = {
 export type ProgramDetail = Program & {
   courses: ProgramCourse[]
   attribution: Attribution | null
+  canExport: boolean
+  /** AI drafts that an export leaves out. */
+  drafts: number
 }
 
 export type ProgramMember = { userId: string; name: string; email: string }

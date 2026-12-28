@@ -46,11 +46,15 @@ export function assertCanDeleteCourse(params: {
 }
 
 /** The file holds the quiz answers and can be installed anywhere, so only the owner decides. */
-export function assertCanExportCourse(params: {
+export function canExportCourse(params: {
   actorRole: InstanceRole
   directCourseRole: CourseRole | null
-}): void {
-  if (params.actorRole !== 'super_admin' && params.directCourseRole !== 'owner') {
+}): boolean {
+  return params.actorRole === 'super_admin' || params.directCourseRole === 'owner'
+}
+
+export function assertCanExportCourse(params: Parameters<typeof canExportCourse>[0]): void {
+  if (!canExportCourse(params)) {
     throw new DomainError(ERROR_CODES.COURSE_FORBIDDEN, 403)
   }
 }

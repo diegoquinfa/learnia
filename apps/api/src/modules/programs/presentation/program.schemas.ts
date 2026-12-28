@@ -56,6 +56,10 @@ export const listProgramsResponseSchema = z
 
 export const programDetailSchema = programSummarySchema
   .extend({
+    /** Its manager, when every course is theirs too. */
+    canExport: z.boolean(),
+    /** AI drafts that an export leaves out; 0 when the caller cannot export. */
+    drafts: z.number().int(),
     /** Null unless the program was imported with credits. */
     attribution: attributionSchema,
     courses: z.array(

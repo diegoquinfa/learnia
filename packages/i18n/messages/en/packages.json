@@ -36,7 +36,7 @@
   "packages_export_answers": "The file includes the correct answers and explanations of every quiz. Anyone who opens it can read them.",
   "packages_export_drafts": "AI drafts and unsaved changes are not included.",
   "packages_export_drafts_count": "AI drafts that will not be included: {count}. Unsaved changes are left out too.",
-  "packages_export_program_rule": "You can only export a program when you own all of its courses.",
+  "packages_export_program_rule": "You cannot export this program because some of its courses belong to other authors.",
   "packages_export_ai_notes": "Include the notes for the AI: course brief and lesson objectives",
   "packages_export_details": "Credits and version (optional)",
   "packages_field_license_hint": "For example, CC BY 4.0",

@@ -36,7 +36,7 @@
   "packages_export_answers": "El archivo incluye las respuestas correctas y las explicaciones de todos los cuestionarios. Quien lo abra podrá leerlas.",
   "packages_export_drafts": "Los borradores de la IA y los cambios sin guardar no se incluyen.",
   "packages_export_drafts_count": "Borradores de la IA que no se incluirán: {count}. Los cambios sin guardar tampoco.",
-  "packages_export_program_rule": "Solo puedes exportar un programa si todos sus cursos son tuyos.",
+  "packages_export_program_rule": "No puedes exportar este programa porque algunos de sus cursos son de otras personas.",
   "packages_export_ai_notes": "Incluir las notas para la IA: descripción del curso y objetivos de las lecciones",
   "packages_export_details": "Créditos y versión (opcional)",
   "packages_field_license_hint": "Por ejemplo, CC BY 4.0",
