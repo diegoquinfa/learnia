@@ -2,9 +2,11 @@ import { m } from '@learnia/i18n/messages'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import { AttributionLine } from '#/features/learning/components/attribution-line'
 import { CoursePending } from '#/features/learning/components/states'
 import { useRefresh } from '#/features/studio/api/courses.queries'
 import { programPath, programQuery } from '#/features/studio/api/programs.queries'
+import { ExportSection } from '#/features/studio/components/export-section'
 import { CreateInvite, InvitesList } from '#/features/studio/components/invites-section'
 import { ProgramCourses } from '#/features/studio/components/program-courses'
 import { ProgramCover } from '#/features/studio/components/program-cover'
@@ -69,6 +71,7 @@ function EditPage({ programId }: { programId: string }) {
               pointed={pointed}
               onPoint={setPointed}
             />
+            <AttributionLine attribution={program.attribution} />
           </section>
           <section className="flex flex-col gap-6">
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -81,6 +84,7 @@ function EditPage({ programId }: { programId: string }) {
             <h2 className="type-heading">{m.common_invites()}</h2>
             <InvitesList target={{ programId }} />
           </section>
+          <ExportSection kind="program" id={programId} attribution={program.attribution} />
           <section className="flex flex-col items-start gap-4 border-t border-line pt-8">
             <h2 className="type-heading-sm">{m.programs_delete()}</h2>
             <p className="max-w-prose text-sm text-muted-foreground">{m.programs_delete_body()}</p>

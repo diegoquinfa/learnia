@@ -3,6 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { courseQuery, loadCourse, progressQuery } from '#/features/learning/api/courses.queries'
+import { AttributionLine } from '#/features/learning/components/attribution-line'
 import { CourseLeaveDialog } from '#/features/learning/components/course-leave-dialog'
 import { CourseSummary } from '#/features/learning/components/course-summary'
 import { CourseSyllabus } from '#/features/learning/components/course-syllabus'
@@ -81,6 +82,7 @@ function CoursePage() {
               onPoint={setPointed}
             />
           )}
+          <AttributionLine attribution={data.attribution} />
         </section>
       </div>
     </Page>
