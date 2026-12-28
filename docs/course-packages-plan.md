@@ -1,6 +1,6 @@
 # Course & Program Packages — Design & Implementation Plan
 
-Status: **Approved design. Work Units 1 and 2 are implemented; progress in `odd/tasks/course-packages.md`**  
+Status: **Approved design. Work Units 1 to 3 are implemented; progress in `odd/tasks/course-packages.md`**  
 Scope: Portable export and import of **courses** (`learnia.course`) and **programs** (`learnia.program`) in Learnia, designed for self-hosters on Cloudflare Workers + D1 with zero new bindings.
 
 ---

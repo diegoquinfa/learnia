@@ -30,5 +30,6 @@
   "common_quiz": "Quiz",
   "common_course": "Course",
   "common_users": "Users",
-  "common_invites": "Invites"
+  "common_invites": "Invites",
+  "common_load_image": "Load image from {host}"
 }

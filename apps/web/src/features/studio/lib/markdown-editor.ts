@@ -14,11 +14,15 @@ import { editorViewOptionsCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/c
 import { listenerConfigCtx } from '@milkdown/kit/plugin/listener'
 import {
   codeBlockSchema,
+  imageSchema,
   remarkLineBreak,
   remarkPreserveEmptyLinePlugin,
 } from '@milkdown/kit/preset/commonmark'
-import { $remark } from '@milkdown/kit/utils'
+import { $remark, $view } from '@milkdown/kit/utils'
 import { tags } from '@lezer/highlight'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MarkdownImage } from '#/shared/ui/markdown-image'
 import '@milkdown/crepe/theme/common/prosemirror.css'
 import '@milkdown/crepe/theme/common/block-edit.css'
 import '@milkdown/crepe/theme/common/code-mirror.css'
@@ -92,6 +96,28 @@ const codeBlockWithMeta = codeBlockSchema.extendSchema((previous) => (ctx) => {
         })
       },
     },
+  }
+})
+
+// The reader's image, so opening a course written by others contacts no other site either.
+const imageView = $view(imageSchema.node, () => (node) => {
+  const dom = document.createElement('span')
+  const root = createRoot(dom)
+  const type = node.type
+  const show = ({ attrs: { src, alt, title } }: typeof node) =>
+    root.render(createElement(MarkdownImage, { src, alt, title }))
+  show(node)
+  return {
+    dom,
+    update(next) {
+      if (next.type !== type) return false
+      show(next)
+      return true
+    },
+    // The button is ours; the editor still selects and drags a loaded image.
+    stopEvent: (event) => event.target instanceof HTMLButtonElement,
+    ignoreMutation: () => true,
+    destroy: () => root.unmount(),
   }
 })
 
@@ -229,6 +255,7 @@ export function createLessonEditor({
       })
     })
     .use(codeBlockWithMeta)
+    .use(imageView)
   // Line breaks split text into pieces with no position: compare with the source first.
   // `remove` drops the plugin at once, so it can be queued again behind ours.
   void builder.editor.remove(remarkLineBreak)

@@ -15,13 +15,14 @@ Objective: export and import courses and programs as one portable `*.learnia.jso
 - S9 (plan §3): export a course as its `owner` or `super_admin`; export a program as its manager and direct owner of every course; preview and install as `creator` or `super_admin`.
 - S10 (plan §4, §5): preview writes nothing; install writes everything or nothing; a retry with the same install ID returns the first install; the same content needs `allowDuplicate`.
 - S11 (plan §4): migration `0015` only adds; `source_key` never reaches API responses.
+- S12 (plan §6): "render external `https://` images behind a host-labelled click-to-load placeholder so learners' browsers never silently ping third-party hosts without consent", in reader and editor, with network-interception verification.
 
 ## Tasks
 
 - [x] T1 (S1-S7): domain contract, digests, export builder, install planner — route: inline — risk: item 3 (question schema shared with the API) — commit: 1ba9e7b, e07c0d0
 - [x] T2 (S8): benchmark and locked limits (512 KiB, 800 rows) — route: inline — risk: none — commit: 1ba9e7b
 - [x] T3 (S9-S11): persistence & API (plan Work Unit 2) — route: inline — risk: items 1, 2, 4 — commit: c8e0b97, 83ed64e, 899f8e6, 8ec2d1e, 5c8429b, 21607f7
-- [ ] T4: Markdown privacy (plan Work Unit 3) — not authorized yet
+- [x] T4 (S12): Markdown privacy (plan Work Unit 3) — route: inline — risk: item 2 (learner privacy)
 - [ ] T5: web UI, starter files & docs (plan Work Unit 4) — not authorized yet
 
 ## Log
@@ -43,3 +44,7 @@ Objective: export and import courses and programs as one portable `*.learnia.jso
 - L15 (2026-12-28): the new review round, needed because 8ec2d1e changed the snapshot, confirmed two more defects, both fixed with RED tests first. A default install raced with a confirmed duplicate and both were saved: the install transaction now looks for the duplicate again, instead of a partial unique index. Deleting an imported program removed the credits of its courses: the receipt now outlives the program. Verified: `pnpm test` 804/804, types and lint.
 - L16 (2026-12-28): the native validator confirmed both fixes of 21607f7 but rejected the correction, so that review ended without approval (`escalated`). Its reason: a retry of a deleted program now gets 409 instead of a new install. That is what plan section 5 asks ("never `201`"); L14 and the plan text said otherwise and were corrected. Two warnings stay open: a program over the limits is read before it is refused, and the import body is read, up to 512 KiB, before the role check.
 - L17 (2026-12-28): Astra 6.3 (medium) checked 8ec2d1e, 5c8429b and 21607f7 and found no defects: 32 race combinations, rollback, credits, isolation between users, `0015` on populated data, and a snapshot that matches the schema. T3 is closed. Next: T4, pending authorization.
+- L18 (2026-12-28): "8cont8nua" (a typo of "continua"), in answer to the question about starting T4. It authorizes T4 (plan Work Unit 3).
+- L19 (2026-12-28): audit: reader and editor already showed raw HTML as text and dropped executable links, but both fetched external images at once; the editor does not use `<Markdown>`, so it needed its own node view. Both now share `markdown-image.tsx`. The label of the button is drawn by CSS, so it never shifts the passages the tutor points at.
+- L20 (2026-12-28): network check in headless Chromium with a logging image server: no request on opening the reader or the editor, nor on copying from the editor; after two clicks, two requests, without referrer. `pnpm test` 813/813, types and lint.
+- L21 (2026-12-28): Astra 6.3 (medium) could not open servers in its sandbox, so it checked by reading and by running the URL rule alone. It found that `https:host/i.png` counted as our own image when Learnia runs over HTTP; fixed with a RED test. The browser checks it could not run were done by the author in Chromium: odd URLs, streaming, hydration, paste, undo, replace, delete and focus gave no request without a click. T4 is closed. Next: T5, pending authorization.
