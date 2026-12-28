@@ -189,7 +189,7 @@
               {
                 "key": "lectura",
                 "title": "Texto cómodo de leer",
-                "contentMarkdown": "Con cuatro propiedades, una página pasa de leerse mal a leerse bien.\n\n```css\nbody {\n  max-width: 65ch;\n  margin: 0 auto;\n  padding: 1rem;\n  font-size: 1.125rem;\n  line-height: 1.6;\n}\n```\n\n- `max-width: 65ch` corta las líneas a unos 65 caracteres. Las más largas hacen perder el renglón.\n- `margin: 0 auto` centra la caja.\n- `line-height: 1.6` separa los renglones.\n- `rem` se mide a partir del tamaño de letra que eligió cada persona en su navegador, así que lo respeta.\n\n## Contraste\n\nUn gris claro sobre blanco puede parecer elegante y resultar ilegible. Comprueba que la relación de contraste del texto normal sea al menos de **4.5 a 1**; las herramientas de desarrollo del navegador te la muestran al elegir un color.\n",
+                "contentMarkdown": "Con cinco propiedades, una página pasa de leerse mal a leerse bien.\n\n```css\nbody {\n  max-width: 65ch;\n  margin: 0 auto;\n  padding: 1rem;\n  font-size: 1.125rem;\n  line-height: 1.6;\n}\n```\n\n- `max-width: 65ch` corta las líneas a unos 65 caracteres. Las más largas hacen perder el renglón.\n- `margin: 0 auto` centra la caja.\n- `line-height: 1.6` separa los renglones.\n- `rem` se mide a partir del tamaño de letra que eligió cada persona en su navegador, así que lo respeta.\n\n## Contraste\n\nUn gris claro sobre blanco puede parecer elegante y resultar ilegible. Comprueba que la relación de contraste del texto normal sea al menos de **4.5 a 1**; las herramientas de desarrollo del navegador te la muestran al elegir un color.\n",
                 "quiz": {
                   "title": "Texto cómodo",
                   "questions": [
