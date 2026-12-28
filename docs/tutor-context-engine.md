@@ -1,6 +1,7 @@
 # Context Engine for the lesson tutor
 
-Design draft · Phase 1 of the [lesson tutor plan](lesson-tutor-plan.md) · Not implemented
+> [!NOTE]
+> **Status: Implemented.** Originally drafted as Phase 1 of the [lesson tutor plan](lesson-tutor-plan.md). Live implementation lives in [`build-tutor-context.ts`](../apps/api/src/modules/ai/application/build-tutor-context.ts), [`tutor-context.policy.ts`](../apps/api/src/modules/ai/domain/tutor-context.policy.ts), [`tutor-focus.policy.ts`](../apps/api/src/modules/ai/domain/tutor-focus.policy.ts), and [`lesson-projection.ts`](../packages/domain/src/lesson-projection.ts). See [architecture.md](architecture.md#in-app-ai-tutor-pipeline) for the current summary.
 
 **The reader points to a passage; the server supplies the evidence.** The tutor should
 answer a question about the current paragraph without asking the model to discover

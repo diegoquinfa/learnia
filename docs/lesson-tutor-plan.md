@@ -1,6 +1,7 @@
 # Lesson tutor: from first question to spaced review
 
-Design proposal · 2026-12-11 · In-app learner experience only. No schema or runtime changes yet.
+> [!NOTE]
+> **Status: Implemented (Phases 1–4 shipped).** This document is preserved as the original design proposal (2026-12-11). For the current live architecture, schema, and UI behavior, see [architecture.md](architecture.md#ai--mcp-layer), [tutor-continuity.md](tutor-continuity.md), [tutor-memory-retrieval.md](tutor-memory-retrieval.md), and [screens.md](screens.md#lesson-reader).
 
 **Start with the passage the learner is reading.** Use verified results to choose what to
 practice and learner-controlled memories to decide how to explain it. Neither a chat transcript

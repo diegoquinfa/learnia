@@ -1,6 +1,7 @@
 # Reading with the tutor
 
-Phase 1 design draft · [Context contract](tutor-context-engine.md) · [Delivery plan](lesson-tutor-plan.md)
+> [!NOTE]
+> **Status: Implemented.** Originally drafted as the Phase 1 UX spec ([Context contract](tutor-context-engine.md) · [Delivery plan](lesson-tutor-plan.md)). For the current live UI specification across desktop and mobile, see [screens.md](screens.md#lesson-reader).
 
 **Keep the lesson in charge.** A learner should be able to ask about one sentence,
 understand the answer and continue at the same line. The panel is a workspace for
