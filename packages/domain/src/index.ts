@@ -14,6 +14,21 @@ export {
   type LessonContext,
   type QuizDraft,
 } from './course-writing'
+export {
+  PACKAGE_LIMITS,
+  PACKAGE_SCHEMA_VERSION,
+  coursePackageV1Schema,
+  packageDigests,
+  parsePackage,
+  programPackageV1Schema,
+  type LearniaPackage,
+  type PackageIssue,
+  type PackageMetadata,
+  type PackageProblem,
+} from './course-package'
+export { exportPackage, type SourceCourse, type SourceProgram } from './course-package-export'
+export { planInstall, type InstallPlan } from './course-package-install'
+export { MAX_QUIZ_QUESTIONS, quizQuestionSchema } from './quiz'
 export { DomainError, ERROR_CODES, type ErrorCode, type ErrorParams } from './errors'
 export {
   SPACED_INTERVAL_DAYS,

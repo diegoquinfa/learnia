@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MAX_QUIZ_QUESTIONS, quizQuestionSchema } from './quiz'
 
 /** What the author told the AI about the course. Longer briefs are rejected by the API. */
 export const MAX_BRIEF = 5_000
@@ -10,19 +11,7 @@ const quizSchema = z.object({
     .trim()
     .min(1)
     .transform((value) => value.slice(0, 200)),
-  questions: z
-    .array(
-      z
-        .object({
-          prompt: z.string().trim().min(1),
-          options: z.array(z.string().trim().min(1)).min(2).max(6),
-          correctIndex: z.number().int().min(0),
-          explanation: z.string().default(''),
-        })
-        .refine((question) => question.correctIndex < question.options.length),
-    )
-    .min(1)
-    .max(50),
+  questions: z.array(quizQuestionSchema).min(1).max(MAX_QUIZ_QUESTIONS),
 })
 export type QuizDraft = z.infer<typeof quizSchema>
 
