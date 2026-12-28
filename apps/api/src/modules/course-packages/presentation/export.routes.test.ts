@@ -1,4 +1,4 @@
-import { parsePackage } from '@learnia/domain'
+import { PACKAGE_LIMITS, parsePackage } from '@learnia/domain'
 import { describe, expect, it } from 'vitest'
 import { courseFile, programFile, quiz, setup } from './course-package.fixture'
 
@@ -64,6 +64,27 @@ describe('POST /courses/{courseId}/export', () => {
     })
   })
 
+  it('keeps the attribution of a course that came inside a program', async () => {
+    const { creator, install, exportFile, send } = await setup()
+    const metadata = { packageId: 'baking', release: '1.0.0', credit: 'Ana', license: 'CC-BY-4.0' }
+    const file = { ...programFile('A1', 'A2'), metadata }
+    const { programId, courseIds } = (await install(creator, file)).body
+    const own = (await install(creator, { ...courseFile('Own'), metadata: undefined })).body
+    await send(creator, 'PUT', `/programs/${programId}/courses`, {
+      courseIds: [courseIds[0], own.courseId],
+    })
+    const exported = async (id: string) =>
+      JSON.parse((await exportFile(creator, `/courses/${id}`)).text).metadata
+    // The ID and the release name the whole program, not one of its courses.
+    for (const id of courseIds) {
+      const result = await exported(id)
+      expect(result).toMatchObject({ credit: 'Ana', license: 'CC-BY-4.0' })
+      expect(result.packageId).not.toBe('baking')
+      expect(result.release).toBeUndefined()
+    }
+    expect((await exported(own.courseId)).credit).toBeUndefined()
+  })
+
   it('is only for its owner and admins', async () => {
     const { admin, creator, other, learner, send, exportFile, install } = await setup(
       'other',
@@ -94,6 +115,22 @@ describe('POST /courses/{courseId}/export', () => {
     const { status, text } = await exportFile(creator, `/courses/${courseId}`)
     expect(status).toBe(422)
     expect(text).toContain('course.modules.0.lessons.0.quiz (multiple_quizzes)')
+  })
+
+  it('rejects a course that is too large to be installed again', async () => {
+    const { creator, install, exportFile, exec } = await setup()
+    const { courseId } = (await install(creator, courseFile())).body
+    await exec(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${PACKAGE_LIMITS.rows}) ` +
+        `INSERT INTO modules (id, course_id, title, position, created_at) ` +
+        `SELECT 'extra-' || i, '${courseId}', 'Extra', i, 0 FROM n`,
+    )
+    const { status, text } = await exportFile(creator, `/courses/${courseId}`)
+    expect(status).toBe(413)
+    expect(JSON.parse(text).error).toMatchObject({
+      code: 'COURSE_PACKAGE_TOO_LARGE',
+      params: { kilobytes: 512, rows: 800 },
+    })
   })
 })
 

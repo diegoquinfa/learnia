@@ -20,7 +20,7 @@ Objective: export and import courses and programs as one portable `*.learnia.jso
 
 - [x] T1 (S1-S7): domain contract, digests, export builder, install planner — route: inline — risk: item 3 (question schema shared with the API) — commit: 1ba9e7b, e07c0d0
 - [x] T2 (S8): benchmark and locked limits (512 KiB, 800 rows) — route: inline — risk: none — commit: 1ba9e7b
-- [x] T3 (S9-S11): persistence & API (plan Work Unit 2) — route: inline — risk: items 1, 2, 4 — commit: c8e0b97, 83ed64e, 899f8e6
+- [x] T3 (S9-S11): persistence & API (plan Work Unit 2) — route: inline — risk: items 1, 2, 4 — commit: c8e0b97, 83ed64e, 899f8e6, 8ec2d1e and the commit after it
 - [ ] T4: Markdown privacy (plan Work Unit 3) — not authorized yet
 - [ ] T5: web UI, starter files & docs (plan Work Unit 4) — not authorized yet
 
@@ -38,3 +38,5 @@ Objective: export and import courses and programs as one portable `*.learnia.jso
 - L10 (2026-12-28): Astra 6.3 (medium) found that a course and a program sent at once with the same install ID were both installed. 899f8e6 replaces the two receipt tables of the plan with `package_installations` (RED test first) and rewrites `0015`, which was never released. Its recheck confirmed the fix without regressions.
 - L11 (2026-12-28): not accepted: export answers 400 to malformed JSON before the 403 check. Every other route does the same, a session is still required, and nothing leaks.
 - L12 (2026-12-28): verified at 899f8e6: `pnpm test` 800/800 twice, `pnpm check-types` 6/6, `pnpm lint` without errors. In local workerd with D1, concurrent installs created one course or program, and an exported file gave the same content digest. Not tested on deployed Cloudflare. Native review: high risk, due. Next: that review, then T4, pending authorization.
+- L13 (2026-12-28): the user granted the native review (risk, resilience and reliability lenses, without the generated `0015_snapshot.json`, which made it exceed the size limit). It confirmed one defect: a program retry answered with the current courses, not the installed ones. 8ec2d1e stores them in the receipt. Two smaller gaps were closed after it: a course installed inside a program lost its credits when exported alone, and an export over the limits had no test.
+- L14 (2026-12-28): not changed: deleting an import also deletes its receipt, as the plan asks, so a late retry installs it again. A program over the limits is read before it is refused.

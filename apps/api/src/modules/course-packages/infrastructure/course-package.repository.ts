@@ -7,6 +7,7 @@ import {
   isNotNull,
   or,
   schema,
+  sql,
   type D1Binding,
 } from '@learnia/db'
 import type { InstallPlan, PackageMetadata, SourceCourse } from '@learnia/domain'
@@ -114,10 +115,25 @@ export function createCoursePackageRepository(binding: D1Binding) {
             .where(selected)
             .orderBy(asc(quizQuestions.position)),
           db
-            .select({ metadataJson: receipts.metadataJson })
+            .select({ metadataJson: receipts.metadataJson, courseId: receipts.courseId })
             .from(receipts)
-            .where(eq(kind === 'course' ? receipts.courseId : receipts.programId, id)),
+            .where(
+              kind === 'program'
+                ? eq(receipts.programId, id)
+                : or(
+                    eq(receipts.courseId, id),
+                    sql`${id} IN (SELECT value FROM json_each(${receipts.programCourseIdsJson}))`,
+                  ),
+            ),
         ])
+
+      const [receipt] = receiptRows
+      const metadata = JSON.parse(receipt?.metadataJson ?? '{}') as PackageMetadata
+      if (kind === 'course' && !receipt?.courseId) {
+        // It came inside a program: these two name the program.
+        delete metadata.packageId
+        delete metadata.release
+      }
 
       const modulesOf = groupBy(moduleRows, (row) => row.courseId)
       const lessonsOf = groupBy(lessonRows, (row) => row.moduleId)
@@ -141,7 +157,7 @@ export function createCoursePackageRepository(binding: D1Binding) {
             })),
           })),
         })),
-        metadata: JSON.parse(receiptRows[0]?.metadataJson ?? '{}') as PackageMetadata,
+        metadata,
       }
     },
 
