@@ -16,6 +16,10 @@ Objective: export and import courses and programs as one portable `*.learnia.jso
 - S10 (plan §4, §5): preview writes nothing; install writes everything or nothing; a retry with the same install ID returns the first install; the same content needs `allowDuplicate`.
 - S11 (plan §4): migration `0015` only adds; `source_key` never reaches API responses.
 - S12 (plan §6): "render external `https://` images behind a host-labelled click-to-load placeholder so learners' browsers never silently ping third-party hosts without consent", in reader and editor, with network-interception verification.
+- S13 (plan §3, §7): "Export dialogs in `/courses/:id/edit` and `/programs/:id/edit`". "Warn prominently that **quiz answers and explanations are included**, list excluded drafts (`N drafts not included`) and empty lessons."
+- S14 (plan §5, §6, §7): "`/courses/import` screen (Poster + Path preview for courses and programs, linked from `/courses` including empty state)". "Preview never loads media and lists all external hosts." "Warn (do not block) on relative `/`-rooted links at export and import." The install ID is "client-generated per confirmed action, reused across retries"; the same content asks first.
+- S15 (plan §3): "display a quiet attribution line to both editors and learners from day 1 (never claim verified authorship)".
+- S16 (plan §7): "1-2 licensed CI-validated starter `.learnia.json` files with published SHA-256 digests; update `docs/architecture.md` and `docs/screens.md`."
 
 ## Tasks
 
@@ -23,7 +27,7 @@ Objective: export and import courses and programs as one portable `*.learnia.jso
 - [x] T2 (S8): benchmark and locked limits (512 KiB, 800 rows) — route: inline — risk: none — commit: 1ba9e7b
 - [x] T3 (S9-S11): persistence & API (plan Work Unit 2) — route: inline — risk: items 1, 2, 4 — commit: c8e0b97, 83ed64e, 899f8e6, 8ec2d1e, 5c8429b, 21607f7
 - [x] T4 (S12): Markdown privacy (plan Work Unit 3) — route: inline — risk: item 2 (learner privacy)
-- [ ] T5: web UI, starter files & docs (plan Work Unit 4) — not authorized yet
+- [ ] T5 (S13-S16): web UI, starter files & docs (plan Work Unit 4) — route: inline — in progress
 
 ## Log
 
@@ -48,3 +52,4 @@ Objective: export and import courses and programs as one portable `*.learnia.jso
 - L19 (2026-12-28): audit: reader and editor already showed raw HTML as text and dropped executable links, but both fetched external images at once; the editor does not use `<Markdown>`, so it needed its own node view. Both now share `markdown-image.tsx`. The label of the button is drawn by CSS, so it never shifts the passages the tutor points at.
 - L20 (2026-12-28): network check in headless Chromium with a logging image server: no request on opening the reader or the editor, nor on copying from the editor; after two clicks, two requests, without referrer. `pnpm test` 813/813, types and lint.
 - L21 (2026-12-28): Astra 6.3 (medium) could not open servers in its sandbox, so it checked by reading and by running the URL rule alone. It found that `https:host/i.png` counted as our own image when Learnia runs over HTTP; fixed with a RED test. The browser checks it could not run were done by the author in Chromium: odd URLs, streaming, hydration, paste, undo, replace, delete and focus gave no request without a click. T4 is closed. Next: T5, pending authorization.
+- L22 (2026-12-28): "si", in answer to the question about starting T5. It authorizes T5 (plan Work Unit 4).

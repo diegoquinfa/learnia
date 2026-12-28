@@ -65,7 +65,7 @@ const decodeText = (nodes: InlineNode[]): InlineNode[] =>
 const entities: MarkdownExtension = { name: 'entities', transformInline: decodeText }
 
 // Only the syntax the product needs: the core profile, entities and bare http(s) links.
-const EXTENSIONS = [entities, autolinksExtension()]
+export const EXTENSIONS = [entities, autolinksExtension()]
 const STREAMING = [...EXTENSIONS, streamingMarkdownExtension()]
 
 const components: MarkdownComponents = {

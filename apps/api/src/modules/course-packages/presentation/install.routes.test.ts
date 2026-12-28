@@ -339,3 +339,39 @@ it('keeps the package keys out of the course responses', async () => {
   expect(responses.map(({ status }) => status)).toEqual([200, 200, 200, 200, 200, 200, 200])
   expect(JSON.stringify(responses)).not.toMatch(/source_?key/i)
 })
+
+it('shows the credits of the file to editors and learners', async () => {
+  const { creator, install, get, send } = await setup()
+  type Credited = { attribution: unknown }
+  const metadata = {
+    credit: 'Ana',
+    license: 'CC-BY-4.0',
+    release: '1.0.0',
+    homepage: 'https://example.org/bread',
+  }
+  const file = { ...programFile('A1'), metadata: { ...metadata, packageId: 'baking' } }
+  const { programId, courseIds } = (await install(creator, file)).body
+  const program = () => get<Credited>(creator, `/programs/${programId}`)
+  const inside = () => get<Credited>(creator, `/courses/${courseIds[0]}`)
+  expect((await program()).body.attribution).toEqual(metadata)
+  // The release names the program, not the course.
+  const { release: _, ...credits } = metadata
+  expect((await inside()).body.attribution).toEqual(credits)
+
+  await send(creator, 'DELETE', `/programs/${programId}`)
+  expect((await inside()).body.attribution).toEqual(credits)
+
+  const own = (await send<{ id: string }>(creator, 'POST', '/courses', { title: 'Mine' })).body
+  expect((await get<Credited>(creator, `/courses/${own.id}`)).body.attribution).toBeNull()
+})
+
+it('shows the credits to a student of the course', async () => {
+  const { creator, learner, install, get, exec } = await setup('learner')
+  const { courseId } = (await install(creator, courseFile())).body
+  await exec(
+    `INSERT INTO course_members (course_id, user_id, role, can_invite, joined_at) VALUES ('${courseId}', '${learner.id}', 'student', 0, 0)`,
+  )
+  const { status, body } = await get<{ attribution: unknown }>(learner, `/courses/${courseId}`)
+  expect(status).toBe(200)
+  expect(body.attribution).toEqual({ credit: 'Ana', license: 'CC-BY-4.0' })
+})

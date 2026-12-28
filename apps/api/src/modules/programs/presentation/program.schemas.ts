@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi'
 import { courseCoverColorSchema, MAX_PROGRAM_COURSES } from '@learnia/domain'
+import { attributionSchema } from '../../course-packages/presentation/course-package.schemas'
 
 export const programIdParamSchema = z.object({
   programId: z.string().min(1),
@@ -55,6 +56,8 @@ export const listProgramsResponseSchema = z
 
 export const programDetailSchema = programSummarySchema
   .extend({
+    /** Null unless the program was imported with credits. */
+    attribution: attributionSchema,
     courses: z.array(
       z.object({
         id: z.string(),

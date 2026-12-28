@@ -44,28 +44,31 @@ function toErrorCode(value: unknown): ErrorCode {
     : ERROR_CODES.INTERNAL_ERROR
 }
 
-async function request<T>(
+/** `json` is already serialized. */
+async function call(
   method: string,
   path: `/${string}`,
-  body?: unknown,
-): Promise<T> {
+  json?: string,
+  headers?: Record<string, string>,
+): Promise<Response> {
   const response = await send(`/api${path}`, {
     method,
-    headers:
-      body === undefined ? undefined : { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: json === undefined ? undefined : { 'content-type': 'application/json', ...headers },
+    body: json,
   })
-  if (response.ok) return (await response.json()) as T
+  if (response.ok) return response
 
   const payload = (await response.json().catch(() => null)) as {
     error?: { code?: string; params?: ErrorParams }
   } | null
   // Request validation answers 400 without the error envelope.
   const code =
-    payload?.error?.code ??
-    (response.status === 400 ? ERROR_CODES.VALIDATION_ERROR : undefined)
+    payload?.error?.code ?? (response.status === 400 ? ERROR_CODES.VALIDATION_ERROR : undefined)
   throw new ApiError(toErrorCode(code), response.status, payload?.error?.params)
 }
+
+const request = async <T>(method: string, path: `/${string}`, body?: unknown): Promise<T> =>
+  (await call(method, path, body === undefined ? undefined : JSON.stringify(body))).json()
 
 /** Paths are relative to `/api`. Pass the response type: `api.get<MyCourses>('/courses')`. */
 export const api = {
@@ -74,6 +77,21 @@ export const api = {
   put: <T>(path: `/${string}`, body?: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: `/${string}`, body?: unknown) => request<T>('PATCH', path, body),
   delete: <T>(path: `/${string}`) => request<T>('DELETE', path),
+  /** Sends a JSON file as it is, without parsing it first. */
+  upload: async <T>(
+    path: `/${string}`,
+    json: string,
+    headers?: Record<string, string>,
+  ): Promise<T> => (await call('POST', path, json, headers)).json(),
+  /** The text of a file, with the name the server gives it. */
+  download: async (path: `/${string}`, body: unknown) => {
+    const response = await call('POST', path, JSON.stringify(body))
+    const disposition = response.headers.get('content-disposition') ?? ''
+    return {
+      text: await response.text(),
+      filename: /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'export.json',
+    }
+  },
 }
 
 /** Text for any thrown error, in the active locale. Never shows the server's `message`. */

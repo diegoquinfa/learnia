@@ -3,6 +3,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { courseQuery, loadCourse, progressQuery } from '#/features/learning/api/courses.queries'
+import { AttributionLine } from '#/features/learning/components/attribution-line'
 import { CoursePlate } from '#/features/learning/components/course-plate'
 import { CourseTabs } from '#/features/learning/components/course-tabs'
 import { CoursePending } from '#/features/learning/components/states'
@@ -11,6 +12,7 @@ import { useRefresh } from '#/features/studio/api/courses.queries'
 import { writingQuery } from '#/features/studio/api/writing.queries'
 import { CourseWriter } from '#/features/studio/components/course-writer'
 import { CoverEditor } from '#/features/studio/components/cover-editor'
+import { ExportSection } from '#/features/studio/components/export-section'
 import { PathEditor } from '#/features/studio/components/path-editor'
 import { StudioError, StudioForbidden } from '#/features/studio/components/status'
 import { UnsavedGuard } from '#/features/studio/components/unsaved-guard'
@@ -115,7 +117,17 @@ function EditPage({ courseId }: { courseId: string }) {
               pointed={pointed}
               onPoint={setPointed}
             />
+            <AttributionLine attribution={data.attribution} />
           </section>
+          {can.canDelete ? (
+            <ExportSection
+              className="mt-10"
+              kind="course"
+              id={courseId}
+              attribution={data.attribution}
+              drafts={writing ? writingState(data.modules, writing).ready.length : 0}
+            />
+          ) : null}
           {can.canDelete ? (
             <section className="mt-10 flex flex-col items-start gap-4 border-t border-line pt-8">
               <h2 className="type-heading-sm">{m.studio_course_delete()}</h2>
