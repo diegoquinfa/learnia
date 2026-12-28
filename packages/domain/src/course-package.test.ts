@@ -71,6 +71,14 @@ describe('parsePackage', () => {
     expect(JSON.stringify(result)).not.toContain(secret)
   })
 
+  it('rejects a `__proto__` field, which the schema does not see', () => {
+    const text = JSON.stringify(coursePackage({ secret: 1 })).replace('secret', '__proto__')
+    expect(parsePackage(text)).toEqual({
+      ok: false,
+      problem: { reason: 'invalid', issues: [{ path: 'course', code: 'unrecognized_keys' }] },
+    })
+  })
+
   it('reports a bounded number of issues', () => {
     const lessons = Array.from({ length: 100 }, () => ({ title: 1 }))
     expect(issues(withLessons(...lessons))).toHaveLength(20)
@@ -142,6 +150,7 @@ describe('unsafe lesson content', () => {
     '[x](javascript\\:alert(1))',
     '[x](<java\tscript:alert(1)>)',
     '[x][y]\n\n[y]: vbscript:x',
+    `[x](${' '.repeat(50)}javascript:alert(1))`,
     '<javascript:alert(1)>',
     '![x](data:image/svg+xml;base64,AAAA)',
   ])('rejects the URL in %s', (markdown) => {
@@ -175,12 +184,22 @@ describe('unsafe lesson content', () => {
     },
   )
 
+  it.each(['~'.repeat(200_000) + '\r', '~'.repeat(200_000) + '\u2028', `](${' '.repeat(200_000)}`])(
+    'stays fast on one long run',
+    (run) => {
+      const start = performance.now()
+      parse(withLessons(lesson({ contentMarkdown: `${run}\n<script>` })))
+      expect(performance.now() - start).toBeLessThan(500)
+    },
+  )
+
   it.each([
     'Use `<script>` and `javascript:` with care',
     '```html\n<script>\n  button.onclick = run\n</script>\n<a onclick="run()">\n```',
     'The data: it is [here](https://example.com/data:1), [there](#data) and [above](/x)',
     '![Oven](https://example.com/oven.png)',
     '- Item\n\n  ~~~~\n  <script>\n  ~~~\n  <iframe>\n  ~~~~',
+    '```html\r\n<script>\r\n```\r\nText',
     'A span with ``a ` and <script>`` inside',
     'Set `x` on = 1, and a < b',
   ])('accepts %s', (markdown) => {

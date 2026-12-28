@@ -2,17 +2,18 @@
 const HTML = /<(?:script|iframe)|<[a-z][^<>]*[\s"']on[a-z]+\s*=/i
 
 /** Browsers ignore line breaks and tabs inside a scheme, and Markdown drops backslashes. */
-const spelled = (word: string) => [...word].join('[\\s\\\\]{0,3}')
+const spelled = (word: string) => [...word].join('[\\s\\\\]*')
 const SCHEMES = ['javascript', 'vbscript', 'data'].map(spelled).join('|')
 /** Where a link, a definition or an autolink starts its URL. The colon can be an entity. */
-const URL = new RegExp(`(?:\\]\\(\\s{0,9}<?|\\]:\\s{0,9}<?|<)(?:${SCHEMES})[\\s\\\\]{0,3}[:&]`, 'i')
+const URL = new RegExp(`(?:\\][(:]\\s*<?|<)(?:${SCHEMES})[\\s\\\\]*[:&]`, 'i')
 
-const FENCE = /^[\s>]*(?:(?:[-*+]|\d{1,9}[.)])\s+)?(`{3,}|~{3,})(.*)$/
+/** `[^]*` accepts any rest, so a long mark is never tried again at a shorter length. */
+const FENCE = /^[\s>]*(?:(?:[-*+]|\d{1,9}[.)])\s+)?(`{3,}|~{3,})([^]*)/
 
 /** Fenced blocks and code spans, where a lesson about the web shows this syntax. */
 function withoutCode(markdown: string): string {
   let open = ''
-  const prose = markdown.split('\n').filter((line) => {
+  const prose = markdown.split(/\r\n|\r|\n/).filter((line) => {
     const [, mark = '', rest = ''] = FENCE.exec(line) ?? []
     if (open) {
       if (mark.startsWith(open) && !rest.trim()) open = ''

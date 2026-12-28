@@ -33,52 +33,66 @@ type ExportOptions = { metadata?: PackageMetadata; includeAiNotes?: boolean }
 /** The same row always gets the same key, and the key never reveals its id. */
 const deriveKey = (kind: string, id: string) => sha256(`learnia:${kind}:${id}`)
 
-/** Two copies of one installed course share source keys: only the first keeps them. */
-function keysOf(kind: string) {
+/**
+ * The key of each row, by id. Copies of one course share source keys, and the original derives the key
+ * its copies keep: the first row that has a source key keeps it, and the others get a free one.
+ */
+async function keysOf(kind: string, rows: KeyedSource[]): Promise<Map<string, string>> {
+  const keys = new Map<string, string>()
   const used = new Set<string>()
-  return ({ id, sourceKey }: KeyedSource) => {
-    if (!sourceKey || used.has(sourceKey)) return deriveKey(kind, id)
+  for (const { id, sourceKey } of rows) {
+    if (!sourceKey || used.has(sourceKey)) continue
+    keys.set(id, sourceKey)
     used.add(sourceKey)
-    return sourceKey
   }
+  await Promise.all(
+    rows.map(async ({ id }) => {
+      if (keys.has(id)) return
+      let key = await deriveKey(kind, id)
+      while (used.has(key)) key = await deriveKey(kind, key)
+      keys.set(id, key)
+    }),
+  )
+  return keys
 }
 
 async function buildCourse(course: SourceCourse, includeAiNotes: boolean) {
-  const moduleKey = keysOf('module')
-  const lessonKey = keysOf('lesson')
+  const [moduleKeys, lessonKeys] = await Promise.all([
+    keysOf('module', course.modules),
+    keysOf(
+      'lesson',
+      course.modules.flatMap((mod) => mod.lessons),
+    ),
+  ])
   return {
     title: course.title,
     description: course.description,
     coverColor: course.coverColor,
     ...(includeAiNotes && course.brief && { brief: course.brief }),
-    modules: await Promise.all(
-      course.modules.map(async (mod) => ({
-        key: await moduleKey(mod),
-        title: mod.title,
-        lessons: await Promise.all(
-          mod.lessons.map(async (lesson) => {
-            const [quiz] = lesson.quizzes
-            return {
-              key: await lessonKey(lesson),
-              title: lesson.title,
-              ...(includeAiNotes && lesson.objective && { objective: lesson.objective }),
-              contentMarkdown: lesson.contentMarkdown,
-              ...(quiz && {
-                quiz: {
-                  title: quiz.title,
-                  questions: quiz.questions.map((question) => ({
-                    prompt: question.prompt,
-                    options: question.options,
-                    correctIndex: question.correctIndex,
-                    explanation: question.explanation,
-                  })),
-                },
-              }),
-            }
+    modules: course.modules.map((mod) => ({
+      key: moduleKeys.get(mod.id),
+      title: mod.title,
+      lessons: mod.lessons.map((lesson) => {
+        const [quiz] = lesson.quizzes
+        return {
+          key: lessonKeys.get(lesson.id),
+          title: lesson.title,
+          ...(includeAiNotes && lesson.objective && { objective: lesson.objective }),
+          contentMarkdown: lesson.contentMarkdown,
+          ...(quiz && {
+            quiz: {
+              title: quiz.title,
+              questions: quiz.questions.map((question) => ({
+                prompt: question.prompt,
+                options: question.options,
+                correctIndex: question.correctIndex,
+                explanation: question.explanation,
+              })),
+            },
           }),
-        ),
-      })),
-    ),
+        }
+      }),
+    })),
   }
 }
 
@@ -107,7 +121,7 @@ export async function exportPackage(
         )
   if (issues.length) return { ok: false, problem: { reason: 'invalid', issues } }
 
-  const courseKey = keysOf('course')
+  const courseKeys = await keysOf('course', 'program' in source ? source.program.courses : [])
   const text = JSON.stringify(
     'course' in source
       ? {
@@ -125,7 +139,7 @@ export async function exportPackage(
             description: source.program.description,
             courses: await Promise.all(
               source.program.courses.map(async (course) => ({
-                key: await courseKey(course),
+                key: courseKeys.get(course.id),
                 ...(await buildCourse(course, includeAiNotes)),
               })),
             ),
@@ -133,5 +147,6 @@ export async function exportPackage(
         },
   )
   const result = parsePackage(text)
-  return result.ok ? { ...result, text } : result
+  // The validated package, not the draft: what the importer would drop never leaves.
+  return result.ok ? { ...result, text: JSON.stringify(result.package) } : result
 }

@@ -102,6 +102,25 @@ describe('exportPackage', () => {
     expect((await exported({ course: source() }, { metadata })).package.metadata).toEqual(metadata)
   })
 
+  it('leaves unknown metadata out of the file', async () => {
+    const metadata = { credit: 'Ana', privateNote: 'secret' }
+    expect((await exported({ course: source() }, { metadata })).text).not.toContain('secret')
+  })
+
+  it('exports a program that holds a course and its installed copy', async () => {
+    const program = { id: id(99), title: 'P', description: '', courses: [source(1)] }
+    const keys = async (courses: SourceCourse[]) => {
+      const { package: pkg } = await exported({ program: { ...program, courses } })
+      if (pkg.format !== 'learnia.program') throw new Error('Expected a program')
+      return pkg.program.courses.map((course) => course.key)
+    }
+    const [original] = await keys([source(1)])
+    const copy = { ...source(11), sourceKey: original! }
+    const both = await keys([source(1), copy])
+    expect(both[1]).toBe(original)
+    expect(new Set(both).size).toBe(2)
+  })
+
   it('exports a program that holds two copies of one installed course', async () => {
     const copies = [source(1), source(11)].map((course) => ({ ...course, sourceKey: 'same' }))
     const { package: pkg } = await exported({

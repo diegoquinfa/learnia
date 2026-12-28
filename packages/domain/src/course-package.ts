@@ -101,18 +101,22 @@ export type PackageResult =
 export const packageCourses = (pkg: LearniaPackage): PackageCourse[] =>
   pkg.format === 'learnia.course' ? [pkg.course] : pkg.program.courses
 
-/** Stops at the first value over the limit, so a hostile file costs no more than a large one. */
-function hasTooManyValues(root: unknown): boolean {
+/**
+ * What must be caught before the schema runs. It stops at the first value over the limit, so a hostile
+ * file costs no more than a large one, and finds `__proto__`, which a strict schema lets through.
+ */
+function hostileShape(root: unknown): 'too_many_values' | 'proto' | null {
   const pending = [root]
   let seen = 1
   for (let value = pending.pop(); value !== undefined; value = pending.pop()) {
     if (typeof value !== 'object' || value === null) continue
     for (const name in value) {
-      if (++seen > MAX_VALUES) return true
+      if (++seen > MAX_VALUES) return 'too_many_values'
+      if (name === '__proto__') return 'proto'
       pending.push((value as Record<string, unknown>)[name])
     }
   }
-  return false
+  return null
 }
 
 const countRows = (courses: PackageCourse[]) =>
@@ -172,7 +176,12 @@ export function parsePackage(text: string): PackageResult {
   if (json.schemaVersion !== PACKAGE_SCHEMA_VERSION) {
     return failed({ reason: 'unsupported_version', supported: [PACKAGE_SCHEMA_VERSION] })
   }
-  if (hasTooManyValues(json)) return failed({ reason: 'too_large', limit: 'rows' })
+  const hostile = hostileShape(json)
+  if (hostile === 'too_many_values') return failed({ reason: 'too_large', limit: 'rows' })
+  if (hostile) {
+    const path = json.format === 'learnia.course' ? 'course' : 'program'
+    return invalid([{ path, code: 'unrecognized_keys' }])
+  }
 
   const { data, error } = packageSchema.safeParse(json)
   if (error) return invalid(error.issues.map(({ path, code }) => ({ path: path.join('.'), code })))
