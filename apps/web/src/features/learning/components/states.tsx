@@ -113,9 +113,14 @@ export function NoCourses() {
       title={m.learning_no_courses_title()}
       action={
         canCreate ? (
-          <Button asChild>
-            <Link to="/courses/new">{m.common_new_course()}</Link>
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild>
+              <Link to="/courses/new">{m.common_new_course()}</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/courses/import">{m.packages_import_title()}</Link>
+            </Button>
+          </div>
         ) : undefined
       }
     >

@@ -19,6 +19,7 @@ export {
   PACKAGE_LIMITS,
   PACKAGE_SCHEMA_VERSION,
   coursePackageV1Schema,
+  type PackageCourse,
   packageCourses,
   packageDigests,
   packageMetadataSchema,

@@ -25,6 +25,7 @@ import { Route as AppAdminAnalyticsRouteImport } from './routes/_app/admin/analy
 import { Route as AppAdminInvitesRouteImport } from './routes/_app/admin/invites'
 import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
 import { Route as AppCoursesIndexRouteImport } from './routes/_app/courses/index'
+import { Route as AppCoursesImportRouteImport } from './routes/_app/courses/import'
 import { Route as AppCoursesNewRouteImport } from './routes/_app/courses/new'
 import { Route as AppStudioSplatRouteImport } from './routes/_app/studio.$'
 import { Route as AppCoursesCourseIdIndexRouteImport } from './routes/_app/courses/$courseId/index'
@@ -116,6 +117,11 @@ const AppCoursesIndexRoute = AppCoursesIndexRouteImport.update({
   path: '/courses/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCoursesImportRoute = AppCoursesImportRouteImport.update({
+  id: '/courses/import',
+  path: '/courses/import',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppCoursesNewRoute = AppCoursesNewRouteImport.update({
   id: '/courses/new',
   path: '/courses/new',
@@ -193,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/admin/analytics': typeof AppAdminAnalyticsRoute
   '/admin/invites': typeof AppAdminInvitesRoute
   '/admin/users': typeof AppAdminUsersRoute
+  '/courses/import': typeof AppCoursesImportRoute
   '/courses/new': typeof AppCoursesNewRoute
   '/studio/$': typeof AppStudioSplatRoute
   '/admin/': typeof AppAdminIndexRoute
@@ -220,6 +227,7 @@ export interface FileRoutesByTo {
   '/admin/analytics': typeof AppAdminAnalyticsRoute
   '/admin/invites': typeof AppAdminInvitesRoute
   '/admin/users': typeof AppAdminUsersRoute
+  '/courses/import': typeof AppCoursesImportRoute
   '/courses/new': typeof AppCoursesNewRoute
   '/studio/$': typeof AppStudioSplatRoute
   '/admin': typeof AppAdminIndexRoute
@@ -250,6 +258,7 @@ export interface FileRoutesById {
   '/_app/admin/analytics': typeof AppAdminAnalyticsRoute
   '/_app/admin/invites': typeof AppAdminInvitesRoute
   '/_app/admin/users': typeof AppAdminUsersRoute
+  '/_app/courses/import': typeof AppCoursesImportRoute
   '/_app/courses/new': typeof AppCoursesNewRoute
   '/_app/studio/$': typeof AppStudioSplatRoute
   '/_app/admin/': typeof AppAdminIndexRoute
@@ -280,6 +289,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/invites'
     | '/admin/users'
+    | '/courses/import'
     | '/courses/new'
     | '/studio/$'
     | '/admin/'
@@ -307,6 +317,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/invites'
     | '/admin/users'
+    | '/courses/import'
     | '/courses/new'
     | '/studio/$'
     | '/admin'
@@ -336,6 +347,7 @@ export interface FileRouteTypes {
     | '/_app/admin/analytics'
     | '/_app/admin/invites'
     | '/_app/admin/users'
+    | '/_app/courses/import'
     | '/_app/courses/new'
     | '/_app/studio/$'
     | '/_app/admin/'
@@ -476,6 +488,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCoursesIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/courses/import': {
+      id: '/_app/courses/import'
+      path: '/courses/import'
+      fullPath: '/courses/import'
+      preLoaderRoute: typeof AppCoursesImportRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/courses/new': {
       id: '/_app/courses/new'
       path: '/courses/new'
@@ -578,6 +597,7 @@ interface AppRouteChildren {
   AppAdminRouteRoute: typeof AppAdminRouteRouteWithChildren
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppCoursesImportRoute: typeof AppCoursesImportRoute
   AppCoursesNewRoute: typeof AppCoursesNewRoute
   AppStudioSplatRoute: typeof AppStudioSplatRoute
   AppCoursesIndexRoute: typeof AppCoursesIndexRoute
@@ -596,6 +616,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminRouteRoute: AppAdminRouteRouteWithChildren,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
+  AppCoursesImportRoute: AppCoursesImportRoute,
   AppCoursesNewRoute: AppCoursesNewRoute,
   AppStudioSplatRoute: AppStudioSplatRoute,
   AppCoursesIndexRoute: AppCoursesIndexRoute,

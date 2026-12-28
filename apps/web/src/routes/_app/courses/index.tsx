@@ -42,6 +42,9 @@ function CoursesPage() {
         actions={
           canCreateCourses ? (
             <>
+              <Button asChild variant="outline">
+                <Link to="/courses/import">{m.packages_import()}</Link>
+              </Button>
               <CreateProgram />
               {/* The top bar already shows this action from xl. */}
               <Button asChild className="xl:hidden">
