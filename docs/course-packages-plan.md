@@ -153,7 +153,7 @@ CREATE INDEX package_installations_digest_idx
   ON package_installations(installer_user_id, content_digest);
 ```
 
-Courses and programs share one table because an install ID must be unique across both: with one table each, a course and a program sent at once with the same ID were both installed. The receipt of a program outlives it, because its courses do and their attribution is there.
+Courses and programs share one table because an install ID must be unique across both: with one table each, a course and a program sent at once with the same ID were both installed. The receipt of a program outlives it, because its courses do and their attribution is there. A retry of a deleted program is therefore a `409`; the receipt of a course is deleted with it, so its retry installs it again.
 
 ### Canonical Digests
 
@@ -183,7 +183,7 @@ All routes are OpenAPI-documented, enforce auth before parsing, and use `@learni
    - `200 { ..., existing: true }` on replayed/raced `install_id` **only when** `preview_digest` and `allow_duplicate` match the stored receipt **and** the actor still has access to that course/program.
    - `409` (generic) if a replayed `install_id` mismatches `preview_digest`/`allow_duplicate` OR references a resource the actor can no longer access (never `201`, never leaks inaccessible IDs).
    - `409 COURSE_PACKAGE_CHANGED` if recomputed `previewDigest` mismatches `Learnia-Preview-Digest`.
-   - `409 COURSE_PACKAGE_DUPLICATE` (with accessible ID) if the actor already has an accessible default installation with the same `contentDigest` and `allowDuplicate` is not set (checked again inside the install transaction).
+   - `409 COURSE_PACKAGE_DUPLICATE` (with accessible ID) if the actor already has an accessible installation with the same `contentDigest` and `allowDuplicate` is not set (checked again inside the install transaction).
    - `413` (streamed byte cap before `JSON.parse`), `415` (non-JSON), `422` (validation errors with bounded paths, no input excerpts).
 
 ---
